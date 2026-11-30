@@ -4,6 +4,8 @@ import type { Language } from "@/domain/types";
 import { useState, type FormEvent } from "react";
 import { categoryName } from "@/data/catalog";
 import { cityLocation } from "@/domain/geography";
+import { isUsProfessional } from "@/domain/us-area";
+import { portalHref } from "@/lib/portals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -94,7 +96,25 @@ export function ProfileEditor({ language }: { language: Language }) {
     <>
       <Panel
         title={t("Mi ficha de registro", "My registration record")}
-        action={<span className="eco-badge">{person.fur}</span>}
+        action={
+          <div className="eco-actions">
+            {person.publication === "published" && isUsProfessional(person) && (
+              <a
+                className="text-link"
+                href={portalHref(
+                  "web",
+                  "/professionals/" + encodeURIComponent(person.id),
+                )}
+              >
+                {t("Ver perfil público", "View public profile")}
+              </a>
+            )}
+            <a className="text-link" href="#/workspace/contractor/coverage">
+              {t("Ver cobertura", "View service area")}
+            </a>
+            <span className="eco-badge">{person.fur}</span>
+          </div>
+        }
       >
         <form
           key={`${person.id}-${language}`}
@@ -271,6 +291,18 @@ export function ProfileEditor({ language }: { language: Language }) {
         </form>
       </Panel>
       <AttachmentsPanel targetId={professionalId} purpose="portfolio" />
+      <ContractorCredentials language={language} />
+    </>
+  );
+}
+
+export function ContractorCredentials({ language }: { language: Language }) {
+  const { state, professionalId, send } = useStore();
+  const person = state.professionals.find((p) => p.id === professionalId);
+  const t = copy(language);
+  if (!person) return null;
+  return (
+    <>
       <AttachmentsPanel targetId={professionalId} purpose="credential" />
       <Panel title={t("Credenciales y evidencias", "Credentials and evidence")}>
         <p className="eco-note">

@@ -19,6 +19,20 @@ export type WorkResource = {
   unit: string;
   quantity: number;
   rateCents: number;
+  perShift?: boolean;
+};
+export type ApuTerms = {
+  category: string;
+  yieldPerShift: number;
+  overheadBps: number;
+  profitBps: number;
+};
+export type ApuCatalogEntry = Pick<
+  WorkResource,
+  "kind" | "unit" | "description" | "rateCents"
+> & {
+  id: string;
+  crew?: { role: string; count: number; rateCents: number }[];
 };
 
 export type WorkItem = {
@@ -30,6 +44,22 @@ export type WorkItem = {
   priceSource: string;
   active: boolean;
   resources?: WorkResource[];
+  apu?: ApuTerms;
+  catalog?: {
+    subcategory: string;
+    notes: string;
+    custom: boolean;
+    review: boolean;
+  };
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export const defaultApuTerms: ApuTerms = {
+  category: "",
+  yieldPerShift: 1000,
+  overheadBps: 0,
+  profitBps: 0,
 };
 
 export type Measurement = {
@@ -112,6 +142,7 @@ export type Estimate = {
 
 export type EstimateWorkspace = {
   items: WorkItem[];
+  apuCatalog?: ApuCatalogEntry[];
   estimates: (Estimate & {
     proposalStatus?: "submitted" | "accepted" | "declined";
   })[];
@@ -150,6 +181,37 @@ export type ClientEstimate = {
 
 export function lineAmount(quantity: number, unitPriceCents: number) {
   return Number((BigInt(quantity) * BigInt(unitPriceCents) + 500n) / 1000n);
+}
+
+export function apuCosts(resources: WorkResource[], terms?: ApuTerms) {
+  const yieldPerShift = terms?.yieldPerShift || 1000;
+  const lines = resources.map((resource) => {
+    const denominator = resource.perShift ? yieldPerShift : 1000;
+    return {
+      ...resource,
+      consumption: resource.quantity / denominator,
+      amount: Number(
+        (BigInt(resource.quantity) * BigInt(resource.rateCents) +
+          BigInt(Math.floor(denominator / 2))) /
+          BigInt(denominator),
+      ),
+    };
+  });
+  const subtotals = { material: 0, labor: 0, equipment: 0 };
+  for (const line of lines) subtotals[line.kind] += line.amount;
+  const direct = subtotals.material + subtotals.labor + subtotals.equipment;
+  const percent = (amount: number, bps: number) =>
+    Number((BigInt(amount) * BigInt(bps) + 5000n) / 10000n);
+  const overhead = percent(direct, terms?.overheadBps ?? 0);
+  const profit = percent(direct + overhead, terms?.profitBps ?? 0);
+  return {
+    lines,
+    subtotals,
+    direct,
+    overhead,
+    profit,
+    total: direct + overhead + profit,
+  };
 }
 
 export function valuationQuantity(estimate: Estimate) {

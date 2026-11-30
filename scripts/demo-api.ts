@@ -39,6 +39,7 @@ import { localSeoRoutes } from "../server/local-seo/routes";
 import { serpApiConfigured } from "../server/local-seo/serpapi";
 import { catalogRoutes, loadStoredCatalog } from "../server/catalog";
 import { contractorEstimateRoutes } from "../server/contractor-estimates";
+import { contractorLeadRoute } from "../server/contractor-leads";
 import { stripeWebhook } from "../server/contractor-checkout";
 
 const port = Number(process.env.SERVINEXO_API_PORT || 5190);
@@ -335,6 +336,27 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     );
   if (isEstimateRoute && req.method === "GET" && (await estimateRoute("GET")))
     return;
+  const leadsRoute = async (method: "GET" | "POST", body?: unknown) => {
+    const professional = url.searchParams.get("professional");
+    if (professional && professional !== selectedUser?.professionalId) {
+      send(403, { error: "Solo puedes consultar los leads de tu perfil." });
+      return;
+    }
+    await contractorLeadRoute(
+      method,
+      body,
+      database,
+      selectedUser,
+      session,
+      stateFor(session),
+      (id) => accounts.ownerName(session, id),
+      send,
+    );
+  };
+  if (url.pathname === "/api/contractor/leads" && req.method === "GET") {
+    await leadsRoute("GET");
+    return;
+  }
   if (
     req.method === "GET" &&
     url.pathname.startsWith("/api/local-seo/") &&
@@ -588,6 +610,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     const body = bytes.toString("utf8");
     const data = body ? JSON.parse(body) : {};
+    if (url.pathname === "/api/contractor/leads") {
+      await leadsRoute("POST", data);
+      return;
+    }
     if (url.pathname === "/api/catalog") {
       await catalogRoutes("POST", data, database, user, send);
       return;

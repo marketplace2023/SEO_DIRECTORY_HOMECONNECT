@@ -138,6 +138,28 @@ export function Messages({
       normalize(c.name).includes(normalize(search)),
   );
   const active = shown.find((c) => c.id === requested) || shown[0];
+  const quoteId = route.params.get("quote");
+  const quote =
+    contractor && active?.id === requested && quoteId
+      ? state.proposals.find(
+          (proposal) =>
+            proposal.id === quoteId &&
+            proposal.professionalId === professionalId &&
+            proposal.status === "submitted",
+        )
+      : undefined;
+  const quotedRequest =
+    quote &&
+    state.requests.find(
+      (request) =>
+        request.id === quote.requestId && request.ownerId === requested,
+    );
+  const quoteReminder = quotedRequest
+    ? t(
+        `Hola, te recuerdo que puedes revisar mi cotización para «${quotedRequest.title}» en la sección Presupuestos de Home Connect. Si tienes alguna duda, podemos conversarla aquí.`,
+        `Hello, you can review my estimate for “${quotedRequest.title}” in the Estimates section of Home Connect. Let me know if you have any questions.`,
+      )
+    : "";
   const profile = contractor
     ? undefined
     : state.professionals.find((p) => p.id === active?.id);
@@ -377,7 +399,11 @@ export function Messages({
                 )}
               </p>
             ) : (
-              <form key={active.id} className="chat-compose" onSubmit={submit}>
+              <form
+                key={active.id + ":" + (quotedRequest ? quoteId : "")}
+                className="chat-compose"
+                onSubmit={submit}
+              >
                 {relatedRequests.length > 0 && (
                   <details className="om-docs">
                     <summary
@@ -409,6 +435,7 @@ export function Messages({
                 )}
                 <Input
                   name="message"
+                  defaultValue={quoteReminder}
                   aria-label={t("Mensaje", "Message")}
                   placeholder={t("Escribe tu mensaje…", "Write your message…")}
                   required

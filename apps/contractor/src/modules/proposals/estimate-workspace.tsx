@@ -45,15 +45,28 @@ const formatQuantity = (value: number, language: Language) =>
     maximumFractionDigits: 3,
   }).format(value / 1000);
 
-export function EstimateWorkspacePanel({ language }: { language: Language }) {
+export function EstimateWorkspacePanel({
+  language,
+  initialStage = "items",
+  initialEstimateId = "",
+  onWorkspace,
+}: {
+  language: Language;
+  initialStage?: Stage;
+  initialEstimateId?: string;
+  onWorkspace?: (workspace: EstimateWorkspace | undefined) => void;
+}) {
   const t = copy(language);
   const [workspace, setWorkspace] = useState<EstimateWorkspace>();
-  const [stage, setStage] = useState<Stage>("items");
-  const [selected, setSelected] = useState("");
+  const [stage, setStage] = useState<Stage>(initialStage);
+  const [selected, setSelected] = useState(initialEstimateId);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    onWorkspace?.(workspace);
+  }, [workspace, onWorkspace]);
   useEffect(() => {
     let active = true;
     apiRequest<EstimateWorkspace>(endpoint)
@@ -395,6 +408,8 @@ function WorkItems({
             {t("Disponible para medir", "Available for takeoffs")}
           </label>
           <ResourceEditor
+            key={editing?.id ?? "new"}
+            terms={editing?.apu}
             language={language}
             resources={resources}
             setResources={setResources}

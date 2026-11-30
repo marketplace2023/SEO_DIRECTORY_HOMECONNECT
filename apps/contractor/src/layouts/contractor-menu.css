@@ -1,0 +1,86 @@
+.portal-contractor .portal-main .dashboard-sidebar {
+  inset: 82px auto 10px 10px;
+  width: 220px;
+  padding: 8px;
+  gap: 0;
+  border: 1px solid #e3e5e7;
+  border-radius: 14px;
+  background: #f5f6f7;
+  box-shadow: 0 1px 2px #1a243014;
+}
+
+.contractor-identity.sidebar-account {
+  padding: 8px 5px 12px;
+  margin: 0 0 5px;
+  gap: 8px;
+}
+
+.contractor-identity img,
+.contractor-identity.sidebar-account > span {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.contractor-identity strong {
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.contractor-identity small {
+  color: #555d65;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.contractor-verified {
+  flex: none;
+  color: #178438;
+}
+
+.contractor-menu-items {
+  padding: 1px 2px 4px;
+}
+
+.contractor-menu-items button {
+  min-height: 33px;
+  padding: 6px 8px;
+  justify-content: flex-start;
+  gap: 9px;
+  border-radius: 0;
+  border-bottom: 1px solid #e8e9eb;
+  color: #24272b;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.contractor-menu-items button svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.contractor-menu-items button.selected,
+.contractor-menu-items button.selected:hover {
+  border-color: transparent;
+  border-radius: 8px;
+  background: linear-gradient(#d51f26, #af111a);
+  color: #fff;
+}
+
+@media (max-width: 800px) {
+  .portal-contractor .portal-main .dashboard-sidebar {
+    inset: 64px auto 0 0;
+    width: min(250px, 88vw);
+    border-radius: 0 12px 12px 0;
+  }
+
+  .portal-contractor:not(.sidebar-open) .portal-main .dashboard-sidebar {
+    visibility: hidden;
+  }
+}

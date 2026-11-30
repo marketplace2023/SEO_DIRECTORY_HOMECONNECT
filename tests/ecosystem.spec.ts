@@ -46,12 +46,17 @@ async function createRequest(page: Page) {
   return page.url();
 }
 async function propose(page: Page, amount: string) {
-  await section(page, "Solicitudes").click();
+  await section(page, "Solicitudes recibidas").click();
   await page
-    .locator(".eco-record")
+    .locator(".cl-row")
     .filter({ hasText: "Renovar cocina familiar" })
     .click();
-  await submitEstimate(page, String(Number(amount) / 2), "7");
+  await page
+    .getByRole("link", { name: "Crear cotización", exact: true })
+    .click();
+  await submitEstimate(page, String(Number(amount) / 2), "7", {
+    fromRequest: false,
+  });
 }
 
 test("catálogo normalizado, servicio y enlace compartible con filtros", async ({
@@ -142,27 +147,31 @@ test("solicitud → comparación de propuestas → proyecto → hitos, con persi
 test("credenciales: devolución con observación, reenvío y aprobación", async ({
   page,
 }) => {
+  async function openCredential() {
+    await role(page, "contractor");
+    await page
+      .getByRole("combobox", { name: "Perfil de prueba" })
+      .selectOption("gwinnett");
+    await section(page, "Licencias y seguros").click();
+    return page
+      .locator(".credential-editor")
+      .filter({ hasText: "Identidad comercial" });
+  }
+  const initial = await openCredential();
+  await initial.getByRole("button", { name: "Enviar a revisión" }).click();
+  await expect(initial.getByText("En revisión", { exact: true })).toBeVisible();
   await page.goto("/#/workspace/ally/verifications");
-  const aquafix = page
+  const review = page
     .locator(".review-card")
-    .filter({ hasText: "AquaFix Solutions" });
-  await aquafix.getByRole("button", { name: "Solicitar cambios" }).click();
-  await expect(aquafix).toBeVisible();
-  await aquafix
+    .filter({ hasText: "Gwinnett Aqua Taller" });
+  await review.getByRole("button", { name: "Solicitar cambios" }).click();
+  await expect(review).toBeVisible();
+  await review
     .getByRole("textbox", { name: "Observación de la revisión" })
     .fill("Completa la referencia del documento de muestra.");
-  await aquafix.getByRole("button", { name: "Solicitar cambios" }).click();
-  await expect(
-    page.locator(".review-card").filter({ hasText: "AquaFix Solutions" }),
-  ).toHaveCount(0);
-  await role(page, "contractor");
-  await page
-    .getByRole("combobox", { name: "Perfil de prueba" })
-    .selectOption("aquafix");
-  await section(page, "Mi ficha FUR").click();
-  const credential = page
-    .locator(".credential-editor")
-    .filter({ hasText: "Identidad comercial" });
+  await review.getByRole("button", { name: "Solicitar cambios" }).click();
+  await expect(review).toHaveCount(0);
+  const credential = await openCredential();
   await expect(
     credential.getByText("Requiere cambios", { exact: true }),
   ).toBeVisible();
@@ -177,10 +186,10 @@ test("credenciales: devolución con observación, reenvío y aprobación", async
   await section(page, "Verificaciones").click();
   await page
     .locator(".review-card")
-    .filter({ hasText: "AquaFix Solutions" })
+    .filter({ hasText: "Gwinnett Aqua Taller" })
     .getByRole("button", { name: "Aprobar en demo" })
     .click();
-  await page.goto("/#/professionals/aquafix");
+  await page.goto("/#/professionals/gwinnett");
   await expect(
     page
       .locator(".credential-public")
@@ -230,7 +239,8 @@ test("favoritos, mensajes entre roles y publicación", async ({ page }) => {
     .fill("¿Incluye visita previa?");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   await role(page, "contractor");
-  await section(page, "Mensajes").click();
+  await section(page, "CRM").click();
+  await page.getByRole("link", { name: "Mensajes", exact: true }).click();
   await expect(
     page.getByText("¿Incluye visita previa?", { exact: true }),
   ).toBeVisible();

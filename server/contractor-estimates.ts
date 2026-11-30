@@ -4,6 +4,7 @@ import type { AuthUser } from "../src/auth/types";
 import type { DemoState } from "../src/domain/types";
 import { allowedRequests, reducer } from "../src/domain/store";
 import {
+  apuCosts,
   lineAmount,
   resourceKinds,
   valuationQuantity,
@@ -13,8 +14,10 @@ import {
   type EstimateWorkspace,
   type Valuation,
   type WorkItem,
+  type ApuCatalogEntry,
 } from "../src/domain/contractor-estimates";
 import type { Database } from "./database/database";
+import { readSetting, writeSetting } from "./seo/routes";
 import {
   applyCommercialAction,
   clientEstimate,
@@ -44,6 +47,22 @@ const itemFields = z.object({
   unitPriceCents: z.number().int().min(1).max(100_000_000),
   priceSource: z.string().trim().max(160),
   active: z.boolean(),
+  catalog: z
+    .object({
+      subcategory: z.string().trim().max(80),
+      notes: z.string().trim().max(600),
+      custom: z.boolean(),
+      review: z.boolean(),
+    })
+    .optional(),
+  apu: z
+    .object({
+      category: z.string().trim().max(80),
+      yieldPerShift: quantity,
+      overheadBps: z.number().int().min(0).max(10000),
+      profitBps: z.number().int().min(0).max(10000),
+    })
+    .optional(),
   resources: z
     .array(
       z.object({
@@ -52,6 +71,7 @@ const itemFields = z.object({
         unit: title.max(20),
         quantity,
         rateCents: z.number().int().min(1).max(100_000_000),
+        perShift: z.boolean().optional(),
       }),
     )
     .max(100)
@@ -62,6 +82,26 @@ const actions = z.discriminatedUnion("action", [
     action: z.literal("item"),
     id: id.optional(),
   }),
+  z.object({ action: z.literal("remove-item"), id }),
+  z.object({
+    action: z.literal("apu-resource"),
+    id: id.optional(),
+    kind: z.enum(resourceKinds),
+    description: title,
+    unit: title.max(20),
+    rateCents: z.number().int().min(1).max(100_000_000),
+    crew: z
+      .array(
+        z.object({
+          role: title.max(80),
+          count: z.number().int().min(1).max(100),
+          rateCents: z.number().int().min(1).max(100_000_000),
+        }),
+      )
+      .max(30)
+      .optional(),
+  }),
+  z.object({ action: z.literal("remove-apu-resource"), id }),
   z.object({
     action: z.literal("import-items"),
     items: z.array(itemFields).min(1).max(500),
@@ -69,6 +109,12 @@ const actions = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("estimate"),
+    title,
+    requestId: z.string().max(160),
+  }),
+  z.object({
+    action: z.literal("duplicate"),
+    estimateId: id,
     title,
     requestId: z.string().max(160),
   }),
@@ -232,6 +278,7 @@ export async function contractorEstimateRoutes(
     return true;
   }
   const scope = [namespace, professionalId];
+  const apuKey = "contractor:apu-catalog:" + professionalId;
   const items = (
     await db.sql.query<{ data: WorkItem }>(
       "SELECT data FROM contractor_work_item WHERE namespace=$1 AND professional_id=$2 ORDER BY code",
@@ -266,7 +313,15 @@ export async function contractorEstimateRoutes(
     })),
   });
   if (method === "GET") {
-    send(200, workspace());
+    send(200, {
+      ...workspace(),
+      apuCatalog: await readSetting<ApuCatalogEntry[]>(
+        db,
+        namespace,
+        apuKey,
+        [],
+      ),
+    });
     return true;
   }
   const parsed = actions.safeParse(body);
@@ -279,6 +334,71 @@ export async function contractorEstimateRoutes(
   }
   const input = parsed.data;
   try {
+    if (
+      input.action === "apu-resource" ||
+      input.action === "remove-apu-resource"
+    ) {
+      const entries = await readSetting<ApuCatalogEntry[]>(
+        db,
+        namespace,
+        apuKey,
+        [],
+      );
+      const current = entries.find((entry) => entry.id === input.id);
+      if (input.id && !current)
+        throw new EstimateError("Recurso no disponible.", 404);
+      const remaining = entries.filter((entry) => entry.id !== input.id);
+      if (input.action === "remove-apu-resource") {
+        await writeSetting(db, namespace, apuKey, remaining);
+        send(200, { id: input.id });
+        return true;
+      }
+      if (!current && entries.length >= 500)
+        throw new EstimateError("El catálogo admite hasta 500 recursos.");
+      const { action, ...fields } = input;
+      if (fields.crew?.length && fields.kind !== "labor")
+        throw new EstimateError(
+          "La composición solo corresponde a cuadrillas.",
+        );
+      const rateCents = fields.crew?.length
+        ? fields.crew.reduce(
+            (sum, member) => sum + member.count * member.rateCents,
+            0,
+          )
+        : fields.rateCents;
+      if (rateCents > 100_000_000)
+        throw new EstimateError("La tarifa de la cuadrilla excede el límite.");
+      const entry = { ...fields, rateCents, id: current?.id ?? randomUUID() };
+      await writeSetting(db, namespace, apuKey, [entry, ...remaining]);
+      send(200, { id: entry.id });
+      return true;
+    }
+    if (input.action === "remove-item") {
+      if (!items.some((item) => item.id === input.id))
+        throw new EstimateError("Partida no disponible.", 404);
+      const used = estimates.some(
+        (estimate) =>
+          estimate.measurements.some((row) => row.itemId === input.id) ||
+          [
+            estimate.budget,
+            ...(estimate.revisions ?? []),
+            ...(estimate.changes ?? []),
+          ].some((record) =>
+            record?.lines.some((line) => line.id === input.id),
+          ),
+      );
+      if (used)
+        throw new EstimateError(
+          "La partida está vinculada a un expediente. Puedes desactivarla para conservar el historial.",
+          409,
+        );
+      await db.sql.query(
+        "DELETE FROM contractor_work_item WHERE namespace=$1 AND professional_id=$2 AND id=$3",
+        [...scope, input.id],
+      );
+      send(200, { id: input.id });
+      return true;
+    }
     if (input.action === "import-items") {
       const existing = new Map(items.map((item) => [item.code, item]));
       const codes = new Set<string>();
@@ -351,7 +471,15 @@ export async function contractorEstimateRoutes(
           "La unidad ya se usó en mediciones. Crea una partida para la nueva unidad.",
         );
       const { action: _, ...fields } = input;
-      const item = makeItem(fields, previous?.id ?? randomUUID());
+      const item = makeItem(
+        {
+          ...fields,
+          apu: fields.apu ?? previous?.apu,
+          catalog: fields.catalog ?? previous?.catalog,
+        },
+        previous?.id ?? randomUUID(),
+        previous?.createdAt,
+      );
       await db.sql.query(
         "INSERT INTO contractor_work_item(namespace,professional_id,id,code,data) VALUES($1,$2,$3,$4,$5) ON CONFLICT(namespace,professional_id,id) DO UPDATE SET code=excluded.code,data=excluded.data",
         [...scope, item.id, item.code, JSON.stringify(item)],
@@ -361,8 +489,8 @@ export async function contractorEstimateRoutes(
     }
 
     let estimate: Estimate;
-    if (input.action === "estimate") {
-      if (!items.some((item) => item.active))
+    if (input.action === "estimate" || input.action === "duplicate") {
+      if (input.action === "estimate" && !items.some((item) => item.active))
         throw new EstimateError("Carga al menos una partida activa.");
       if (estimates.length >= 200)
         throw new EstimateError("Alcanzaste el límite de expedientes.");
@@ -374,11 +502,19 @@ export async function contractorEstimateRoutes(
           "La solicitud ya no está disponible para este contratista.",
           404,
         );
+      const source =
+        input.action === "duplicate"
+          ? estimates.find((item) => item.id === input.estimateId)
+          : undefined;
+      if (input.action === "duplicate" && !source)
+        throw new EstimateError("Expediente no disponible.", 404);
       estimate = {
         id: randomUUID(),
         title: input.title,
         requestId: input.requestId,
-        measurements: [],
+        measurements:
+          source?.measurements.map((row) => ({ ...row, id: randomUUID() })) ??
+          [],
         valuations: [],
       };
     } else {
@@ -562,19 +698,31 @@ export async function contractorEstimateRoutes(
   return true;
 }
 
-function makeItem(fields: z.infer<typeof itemFields>, id: string): WorkItem {
+function makeItem(
+  fields: z.infer<typeof itemFields>,
+  id: string,
+  createdAt?: string,
+): WorkItem {
   const unitPriceCents = fields.resources?.length
-    ? fields.resources.reduce(
-        (sum, resource) =>
-          sum + lineAmount(resource.quantity, resource.rateCents),
-        0,
-      )
+    ? apuCosts(fields.resources, fields.apu).total
     : fields.unitPriceCents;
   if (unitPriceCents < 1 || unitPriceCents > 100_000_000)
     throw new EstimateError(
       "El precio calculado por APU está fuera del rango permitido.",
     );
-  return { ...fields, id, code: fields.code.toUpperCase(), unitPriceCents };
+  const updatedAt = new Date().toISOString();
+  return {
+    ...fields,
+    id,
+    code: fields.code.toUpperCase(),
+    unitPriceCents,
+    catalog: fields.catalog && {
+      ...fields.catalog,
+      review: !fields.active && fields.catalog.review,
+    },
+    createdAt: createdAt ?? updatedAt,
+    updatedAt,
+  };
 }
 
 async function ownerEstimateRoute(

@@ -1,13 +1,14 @@
 import { useAuth } from "@/auth/auth-provider";
 import { AccountClosure } from "@/auth/account-closure";
 import type { Language } from "@/domain/types";
-import { Panel } from "@/components/ecosystem/primitives";
+import { Panel, copy } from "@/components/ecosystem/primitives";
 import { Button } from "@/components/ui/button";
 export function AccountPage({ language }: { language: Language }) {
   const { user, logout } = useAuth();
+  const t = copy(language);
   return (
     <>
-      <Panel title="Mi cuenta">
+      <Panel title={t("Configuración", "Settings")}>
         <dl className="eco-definition">
           <div>
             <dt>Nombre</dt>
@@ -26,16 +27,21 @@ export function AccountPage({ language }: { language: Language }) {
             <dd>{user?.professionalId}</dd>
           </div>
         </dl>
-        <Button
-          variant="outline"
-          onClick={() =>
-            void logout().finally(() => {
-              window.location.hash = "/login";
-            })
-          }
-        >
-          Cerrar sesión
-        </Button>
+        <div className="eco-actions">
+          <a className="text-link" href="#/workspace/contractor/support">
+            {t("Ayuda y soporte", "Help and support")}
+          </a>
+          <Button
+            variant="outline"
+            onClick={() =>
+              void logout().finally(() => {
+                window.location.hash = "/login";
+              })
+            }
+          >
+            Cerrar sesión
+          </Button>
+        </div>
       </Panel>
       <AccountClosure language={language} />
     </>

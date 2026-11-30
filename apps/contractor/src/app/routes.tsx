@@ -3,17 +3,33 @@ import { SupportPanel } from "@/components/ecosystem/pilot-panels";
 import { GooglePage } from "../modules/google/google-page";
 import { lazy, Suspense } from "react";
 import {
-  PiSquaresFour,
+  PiHouse,
+  PiUsers,
+  PiCalendarBlank,
+  PiFunnel,
+  PiCalculator,
+  PiListBullets,
+  PiChartBar,
+  PiMegaphone,
+  PiStar,
+  PiInvoice,
+  PiShieldCheck,
+  PiUserGear,
+  PiAddressBook,
   PiClipboardText,
   PiFolderOpen,
-  PiChatCircleDots,
   PiIdentificationCard,
-  PiGlobeHemisphereWest,
   PiGear,
 } from "react-icons/pi";
 import type { Language } from "@/domain/types";
 import type { Route } from "@/lib/navigation";
 import { Missing } from "@/components/ecosystem/public-pages";
+import { useAuth } from "@/auth/auth-provider";
+import { Empty, copy } from "@/components/ecosystem/primitives";
+import {
+  ContractorRecords,
+  ContractorAccess,
+} from "../modules/operations/contractor-records";
 const Overview = lazy(() =>
   import("../modules/overview/overview-page").then((m) => ({
     default: m.OverviewPage,
@@ -54,55 +70,120 @@ const Coverage = lazy(() =>
     default: m.CoveragePage,
   })),
 );
+const Leads = lazy(() =>
+  import("../modules/operations/leads-page").then((m) => ({
+    default: m.LeadsPage,
+  })),
+);
+const Crm = lazy(() =>
+  import("../modules/operations/crm-page").then((m) => ({
+    default: m.CrmPage,
+  })),
+);
+const Agenda = lazy(() =>
+  import("../modules/operations/contractor-agenda").then((m) => ({
+    default: m.ContractorAgenda,
+  })),
+);
 const Account = lazy(() =>
   import("../modules/account/account-page").then((m) => ({
     default: m.AccountPage,
   })),
 );
 export const contractorModules = [
+  { key: "overview", es: "Inicio", en: "Home", icon: PiHouse },
+  { key: "leads", es: "Leads", en: "Leads", icon: PiFunnel },
+  { key: "crm", es: "CRM", en: "CRM", icon: PiAddressBook },
+  { key: "agenda", es: "Agenda", en: "Schedule", icon: PiCalendarBlank },
   {
-    key: "local-seo",
-    es: "Centro SEO local",
-    en: "Local SEO center",
-    icon: PiGlobeHemisphereWest,
-  },
-  { key: "reviews", es: "Reseñas", en: "Reviews", icon: PiChatCircleDots },
-  {
-    key: "support",
-    es: "Ayuda y soporte",
-    en: "Help and support",
-    icon: PiGear,
-  },
-  {
-    key: "google",
-    es: "Google Business Profile",
-    en: "Google Business Profile",
-    icon: PiGlobeHemisphereWest,
-  },
-  { key: "overview", es: "Resumen", en: "Overview", icon: PiSquaresFour },
-  { key: "requests", es: "Solicitudes", en: "Requests", icon: PiClipboardText },
-  {
-    key: "proposals",
-    es: "Propuestas",
-    en: "Proposals",
+    key: "requests",
+    es: "Solicitudes recibidas",
+    en: "Incoming requests",
     icon: PiClipboardText,
   },
+  {
+    key: "proposals",
+    es: "Cotizaciones",
+    en: "Estimates",
+    icon: PiClipboardText,
+  },
+  {
+    key: "apu",
+    es: "Motor APU",
+    en: "Unit price analysis",
+    icon: PiCalculator,
+  },
+  {
+    key: "catalog",
+    es: "Catálogo de partidas",
+    en: "Work item catalog",
+    icon: PiListBullets,
+  },
   { key: "projects", es: "Proyectos", en: "Projects", icon: PiFolderOpen },
+  { key: "clients", es: "Clientes", en: "Clients", icon: PiUsers },
+  {
+    key: "valuations",
+    es: "Avances y valuaciones",
+    en: "Progress and valuations",
+    icon: PiChartBar,
+  },
+  {
+    key: "local-seo",
+    es: "Marketing / SEO local",
+    en: "Marketing / local SEO",
+    icon: PiMegaphone,
+  },
   {
     key: "profile",
-    es: "Mi ficha FUR",
-    en: "My FUR profile",
+    es: "Perfil público",
+    en: "Public profile",
     icon: PiIdentificationCard,
   },
-  { key: "messages", es: "Mensajes", en: "Messages", icon: PiChatCircleDots },
+  { key: "reviews", es: "Reseñas", en: "Reviews", icon: PiStar },
+  { key: "billing", es: "Facturación", en: "Billing", icon: PiInvoice },
   {
-    key: "coverage",
-    es: "Cobertura",
-    en: "Coverage",
-    icon: PiGlobeHemisphereWest,
+    key: "credentials",
+    es: "Licencias y seguros",
+    en: "Licenses and insurance",
+    icon: PiShieldCheck,
   },
-  { key: "account", es: "Mi cuenta", en: "My account", icon: PiGear },
+  {
+    key: "permissions",
+    es: "Usuarios y permisos",
+    en: "Users and permissions",
+    icon: PiUserGear,
+  },
+  { key: "account", es: "Configuración", en: "Settings", icon: PiGear },
 ];
+const secondaryTabs: Record<string, string> = {
+  messages: "crm",
+  google: "local-seo",
+  coverage: "profile",
+  support: "account",
+};
+
+export function contractorMenuKey(tab: string) {
+  return Object.hasOwn(secondaryTabs, tab) ? secondaryTabs[tab] : tab;
+}
+
+const Credentials = lazy(() =>
+  import("../modules/profile/profile-page").then((m) => ({
+    default: m.ContractorCredentials,
+  })),
+);
+const EstimateTools = lazy(() =>
+  import("../modules/proposals/estimate-workspace").then((m) => ({
+    default: m.EstimateWorkspacePanel,
+  })),
+);
+const Apu = lazy(() =>
+  import("../modules/proposals/apu-page").then((m) => ({ default: m.ApuPage })),
+);
+const WorkCatalog = lazy(() =>
+  import("../modules/proposals/work-catalog-page").then((m) => ({
+    default: m.WorkCatalogPage,
+  })),
+);
 export function ContractorRoutes({
   route,
   language,
@@ -112,19 +193,27 @@ export function ContractorRoutes({
   language: Language;
   professionalId: string;
 }) {
+  const { user } = useAuth();
+  const t = copy(language);
+  const leadAction = route.params.get("action");
   const [, root, role, tab = "overview", id, ...rest] = route.path.split("/");
   if (
     root !== "workspace" ||
     role !== "contractor" ||
     rest.length ||
-    !contractorModules.some((m) => m.key === tab) ||
+    !contractorModules.some((m) => m.key === contractorMenuKey(tab)) ||
     (id && !["requests", "projects"].includes(tab))
   )
     return <Missing language={language} />;
   return (
     <Suspense fallback={<p role="status">Cargando módulo…</p>}>
       {tab === "local-seo" ? (
-        <LocalSeoPage />
+        <>
+          <a className="text-link" href="#/workspace/contractor/google">
+            Google Business Profile
+          </a>
+          <LocalSeoPage />
+        </>
       ) : tab === "reviews" ? (
         <ReviewsPage />
       ) : tab === "support" ? (
@@ -140,9 +229,60 @@ export function ContractorRoutes({
           key={professionalId}
           language={language}
           requestId={route.params.get("request") ?? undefined}
+          estimateId={route.params.get("estimate") ?? undefined}
+          createEstimate={route.params.get("new") === "1"}
         />
       ) : tab === "projects" ? (
         <Projects id={id} language={language} />
+      ) : tab === "leads" ? (
+        <Leads
+          key={professionalId + ":" + route.params.toString()}
+          language={language}
+          initialRequest={route.params.get("request") ?? undefined}
+          initialAction={
+            leadAction === "visit" || leadAction === "note"
+              ? leadAction
+              : undefined
+          }
+        />
+      ) : tab === "crm" ? (
+        <Crm key={professionalId} language={language} />
+      ) : tab === "agenda" ? (
+        <Agenda key={professionalId} language={language} />
+      ) : tab === "clients" ? (
+        <ContractorRecords key={professionalId} language={language} />
+      ) : tab === "apu" ||
+        tab === "catalog" ||
+        tab === "valuations" ||
+        tab === "billing" ? (
+        user?.professionalId === professionalId ? (
+          tab === "apu" ? (
+            <Apu
+              key={professionalId + ":" + (route.params.get("item") ?? "")}
+              language={language}
+              itemId={route.params.get("item") ?? undefined}
+            />
+          ) : tab === "catalog" ? (
+            <WorkCatalog key={professionalId} language={language} />
+          ) : (
+            <EstimateTools
+              key={`${professionalId}-${tab}`}
+              language={language}
+              initialStage={tab === "valuations" ? "valuation" : "billing"}
+            />
+          )
+        ) : (
+          <Empty
+            title={t(
+              "Selecciona el perfil vinculado a tu cuenta para consultar este módulo.",
+              "Choose the profile linked to your account to open this module.",
+            )}
+          />
+        )
+      ) : tab === "credentials" ? (
+        <Credentials key={professionalId} language={language} />
+      ) : tab === "permissions" ? (
+        <ContractorAccess language={language} />
       ) : tab === "profile" ? (
         <Profile key={`${professionalId}-${language}`} language={language} />
       ) : tab === "messages" ? (

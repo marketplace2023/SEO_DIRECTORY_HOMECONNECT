@@ -62,7 +62,7 @@ test("las aplicaciones comparten la demo y sincronizan propuestas entre pestaña
   const contractor = await context.newPage();
   await contractor.goto("/contractor/#/workspace/contractor/requests");
   await expect(contractor.getByRole("heading", { level: 1 })).toHaveText(
-    "Panel del contratista",
+    "Solicitudes recibidas",
   );
   await consumer.goto("/#/quote");
   await consumer
@@ -84,10 +84,13 @@ test("las aplicaciones comparten la demo y sincronizan propuestas entre pestaña
     consumer.getByRole("heading", { name: "Conectar tres aplicaciones" }),
   ).toBeVisible();
   await contractor
-    .locator(".eco-record")
+    .locator(".cl-row")
     .filter({ hasText: "Conectar tres aplicaciones" })
     .click();
-  await submitEstimate(contractor, "350.25", "3");
+  await contractor
+    .getByRole("link", { name: "Crear cotización", exact: true })
+    .click();
+  await submitEstimate(contractor, "350.25", "3", { fromRequest: false });
   await expect(consumer.locator(".proposal-card")).toHaveCount(1);
   await expect(consumer.locator(".proposal-card")).toContainText(
     "Construcciones Ruiz",
@@ -123,7 +126,7 @@ test("las aplicaciones comparten la demo y sincronizan propuestas entre pestaña
   await expect(payment).toHaveAttribute("target", "_blank");
   await contractor
     .getByRole("navigation", { name: "Secciones del espacio" })
-    .getByRole("button", { name: "Propuestas", exact: true })
+    .getByRole("button", { name: "Cotizaciones", exact: true })
     .click();
   await contractor
     .getByRole("combobox", { name: "Solicitud para medir y presupuestar" })
@@ -141,10 +144,16 @@ test("las aplicaciones comparten la demo y sincronizan propuestas entre pestaña
   ]);
   await contractor.reload();
   await expect(contractor.getByText(/40% · Período/)).toBeVisible();
+  await expect(
+    contractor
+      .locator(".cqt-table tbody tr")
+      .filter({ hasText: "Conectar tres aplicaciones" }),
+  ).toContainText("Aprobada");
   await contractor
     .getByRole("navigation", { name: "Secciones del espacio" })
     .getByRole("button", { name: "Proyectos", exact: true })
     .click();
+  await expect(contractor).toHaveURL(/#\/workspace\/contractor\/projects$/);
   await expect(
     contractor.getByRole("button", { name: /Conectar tres aplicaciones/ }),
   ).toBeVisible();
@@ -177,7 +186,10 @@ test("portales móviles separados sin desbordamiento horizontal", async ({
       ).toHaveAttribute("aria-expanded", "true");
       await page
         .getByRole("navigation", { name: "Secciones del espacio" })
-        .getByRole("button", { name: "Cobertura", exact: true })
+        .getByRole("button", {
+          name: path === "/contractor/" ? "Perfil público" : "Cobertura",
+          exact: true,
+        })
         .click();
       await expect(
         page.getByRole("button", { name: "Abrir menú", exact: true }),

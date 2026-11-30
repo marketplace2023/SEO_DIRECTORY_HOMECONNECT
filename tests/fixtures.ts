@@ -45,8 +45,14 @@ export const test = base.extend<{ demoSession: string; autoLogin: boolean }>({
 });
 export { expect };
 
-export async function submitEstimate(page: Page, price: string, days: string) {
-  await page.getByRole("button", { name: "Preparar presupuesto" }).click();
+export async function submitEstimate(
+  page: Page,
+  price: string,
+  days: string,
+  { fromRequest = true } = {},
+) {
+  if (fromRequest)
+    await page.getByRole("button", { name: "Preparar presupuesto" }).click();
   await expect(
     page.getByRole("button", { name: "Enviar presupuesto" }),
   ).toHaveCount(0);

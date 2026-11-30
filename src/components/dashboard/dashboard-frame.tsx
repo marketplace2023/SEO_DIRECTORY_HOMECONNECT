@@ -28,6 +28,7 @@ export function DashboardFrame({
   items,
   active,
   path,
+  sidebarIdentity,
   children,
 }: {
   application: "contractor" | "admin";
@@ -38,6 +39,7 @@ export function DashboardFrame({
   items: SidebarItem[];
   active: string;
   path: string;
+  sidebarIdentity?: ReactNode;
   children: ReactNode;
 }) {
   const { user, logout } = useAuth(),
@@ -122,24 +124,35 @@ export function DashboardFrame({
             language === "es" ? "Secciones del espacio" : "Workspace sections"
           }
         >
-          <div className="sidebar-account">
-            <span>{user?.name.slice(0, 2).toUpperCase()}</span>
-            <div>
-              <strong>{user?.name}</strong>
-              <small>{user?.email}</small>
+          {sidebarIdentity ?? (
+            <div className="sidebar-account">
+              <span>{user?.name.slice(0, 2).toUpperCase()}</span>
+              <div>
+                <strong>{user?.name}</strong>
+                <small>{user?.email}</small>
+              </div>
             </div>
-          </div>
-          <Separator className="my-3" />
-          <p className="mb-3 px-3 text-[10px] font-semibold tracking-[.14em] text-neutral-400 uppercase">
-            {language === "es" ? "Tu espacio de trabajo" : "Your workspace"}
-          </p>
+          )}
+          {!sidebarIdentity && <Separator className="my-3" />}
+          {!sidebarIdentity && (
+            <p className="mb-3 px-3 text-[10px] font-semibold tracking-[.14em] text-neutral-400 uppercase">
+              {language === "es" ? "Tu espacio de trabajo" : "Your workspace"}
+            </p>
+          )}
           <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-1 pr-2">
+            <div
+              className={
+                sidebarIdentity ? "contractor-menu-items" : "space-y-1 pr-2"
+              }
+            >
               {items.map((item) => (
                 <Button
                   variant="ghost"
                   key={item.key}
-                  onClick={() => navigate(`${path}/${item.key}`)}
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(`${path}/${item.key}`);
+                  }}
                   aria-label={item.label}
                   aria-current={item.key === active ? "page" : undefined}
                   className={`h-auto w-full justify-start gap-3 rounded-lg px-3 py-3 text-left text-[13px] font-medium ${item.key === active ? "selected bg-accent text-accent-foreground hover:bg-accent" : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"}`}

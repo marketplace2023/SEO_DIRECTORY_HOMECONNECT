@@ -1,13 +1,19 @@
 import { Button } from "@/components/ui/button";
 import { copy } from "@/components/ecosystem/primitives";
-import { PiCrown, PiHardHat } from "react-icons/pi";
+import { PiCrown, PiHardHat, PiSealCheckFill } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
 import { useStore } from "@/domain/store";
 import { DashboardFrame } from "@/components/dashboard/dashboard-frame";
 import { PageTitle } from "@/components/ecosystem/primitives";
 import { navigate, type Route } from "@/lib/navigation";
 import type { Language } from "@/domain/types";
-import { ContractorRoutes, contractorModules } from "../app/routes";
+import { categoryName } from "@/data/catalog";
+import {
+  ContractorRoutes,
+  contractorModules,
+  contractorMenuKey,
+} from "../app/routes";
+import "./contractor-menu.css";
 export function ContractorLayout({
   route,
   language,
@@ -22,6 +28,17 @@ export function ContractorLayout({
   const person = state.professionals.find((p) => p.id === professionalId);
   const t = copy(language);
   const tab = route.path.split("/")[3] || "overview";
+  const compactModule =
+    [
+      "overview",
+      "leads",
+      "crm",
+      "agenda",
+      "proposals",
+      "apu",
+      "catalog",
+    ].includes(tab) ||
+    (tab === "requests" && !route.path.split("/")[4]);
   if (!user?.demo && professionalId !== user?.professionalId)
     return <p role="status">Preparando tu espacio profesional…</p>;
   return (
@@ -32,25 +49,70 @@ export function ContractorLayout({
       language={language}
       onLanguage={onLanguage}
       items={contractorModules.map((m) => ({ ...m, label: m[language] }))}
-      active={tab}
+      active={contractorMenuKey(tab)}
       path="/workspace/contractor"
+      sidebarIdentity={
+        <div className="sidebar-account contractor-identity">
+          {person?.img ? (
+            <img src={person.img} alt="" />
+          ) : (
+            <span aria-hidden="true">
+              {user?.name.slice(0, 2).toUpperCase()}
+            </span>
+          )}
+          <div>
+            <strong>{user?.name}</strong>
+            <small>
+              {person?.name && person.name !== user?.name
+                ? person.name
+                : person && categoryName(person.categoryId, language)}
+            </small>
+          </div>
+          {person?.credentials.some(
+            (credential) => credential.status === "verified",
+          ) && (
+            <PiSealCheckFill
+              className="contractor-verified"
+              role="img"
+              aria-label={t("Credencial verificada", "Verified credential")}
+            />
+          )}
+        </div>
+      }
     >
-      <PageTitle
-        eyebrow=""
-        title={
-          language === "es" ? "Panel del contratista" : "Contractor dashboard"
-        }
-        description={person?.name || user?.name}
-        action={
-          <span
-            className={`eco-badge ${person?.publication === "published" ? "published" : "pending"}`}
-          >
-            {person?.publication === "published"
-              ? "Ficha publicada"
-              : "Ficha en borrador"}
-          </span>
-        }
-      />
+      {(!compactModule || tab === "overview") && (
+        <div
+          className={
+            tab === "overview" ? "contractor-overview-title" : undefined
+          }
+        >
+          <PageTitle
+            eyebrow=""
+            title={
+              language === "es"
+                ? "Panel del contratista"
+                : "Contractor dashboard"
+            }
+            description={person?.name || user?.name}
+            action={
+              <span
+                className={`eco-badge ${person?.publication === "published" ? "published" : "pending"}`}
+              >
+                {person?.publication === "published"
+                  ? "Ficha publicada"
+                  : "Ficha en borrador"}
+              </span>
+            }
+          />
+        </div>
+      )}
+      {compactModule && person && (
+        <ContractorRoutes
+          route={route}
+          language={language}
+          professionalId={professionalId}
+        />
+      )}
       {user?.demo && (
         <div className="workspace-role-bar">
           <div className="portal-account-label">
@@ -130,15 +192,14 @@ export function ContractorLayout({
               )}
         </section>
       )}
-      {person ? (
+      {person && !compactModule && (
         <ContractorRoutes
           route={route}
           language={language}
           professionalId={professionalId}
         />
-      ) : (
-        <p role="status">Preparando tu ficha…</p>
       )}
+      {!person && <p role="status">Preparando tu ficha…</p>}
     </DashboardFrame>
   );
 }

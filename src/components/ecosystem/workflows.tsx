@@ -23,7 +23,7 @@ import { Panel, Empty, copy } from "./primitives";
 import { Missing } from "./public-pages";
 import { ClientEstimatePanel } from "./client-estimate";
 
-function OpportunityClock({
+export function OpportunityClock({
   release,
   language,
 }: {

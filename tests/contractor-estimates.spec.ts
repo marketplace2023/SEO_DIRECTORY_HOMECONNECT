@@ -42,7 +42,10 @@ test("Propuestas: crea partidas propias, mide, cierra un presupuesto y valúa av
   await page.getByRole("button", { name: "Reabrir como borrador" }).click();
   await expect(page.getByText("Versiones del presupuesto")).toBeVisible();
   const pdf = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Descargar PDF" }).click();
+  await page
+    .getByRole("tabpanel", { name: "Presupuestos" })
+    .getByRole("button", { name: "Descargar PDF" })
+    .click();
   expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
   const excel = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar Excel" }).click();
