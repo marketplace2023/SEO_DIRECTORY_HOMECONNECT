@@ -1,0 +1,182 @@
+.owner-billing {
+  background: white;
+  border: 1px solid #dedfe3;
+  border-top: 4px solid #b91822;
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  min-width: 0;
+  container-type: inline-size;
+}
+.ob-head,
+.ob-head h2,
+.ob-metrics,
+.ob-metrics button,
+.ob-tools,
+.ob-tools > div,
+.ob-tools button,
+.ob-actions,
+.ob-history,
+.ob-external > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ob-head,
+.ob-tools,
+.ob-history,
+.ob-external > div {
+  justify-content: space-between;
+}
+.ob-head,
+.ob-tools,
+.ob-tools > div,
+.ob-metrics,
+.ob-actions,
+.ob-external > div {
+  flex-wrap: wrap;
+}
+.ob-head h2 {
+  font-weight: 750;
+  font-size: 1.4rem;
+}
+.ob-head h2 svg,
+.ob-metrics svg {
+  color: #b81923;
+  font-size: 1.65rem;
+}
+.owner-billing p {
+  font-size: 0.81rem;
+  color: #545b62;
+  padding: 5px 0;
+}
+.ob-metrics button {
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 0.73rem;
+}
+.ob-metrics button[aria-pressed="true"] {
+  background: #fff1f1;
+  border-color: #dc9a9c;
+}
+.ob-metrics b {
+  display: block;
+  font-size: 1.1rem;
+}
+.ob-tools {
+  margin: 14px 0;
+}
+.ob-tools button,
+.ob-tools select,
+.ob-actions button,
+.ob-scroll button,
+.ob-history button {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  max-width: 100%;
+}
+.ob-tools button[aria-pressed="true"],
+.ob-pay {
+  background: #b91822;
+  color: white;
+}
+.owner-billing button:disabled {
+  opacity: 0.5;
+}
+.ob-scroll {
+  overflow: auto;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+}
+.ob-scroll table {
+  width: 100%;
+  min-width: 620px;
+  font-size: 0.77rem;
+  text-align: left;
+}
+.ob-scroll th,
+.ob-scroll td {
+  padding: 8px;
+  border-bottom: 1px solid #eee;
+}
+.ob-scroll th {
+  background: #f3f4f5;
+}
+.ob-scroll tr[data-current="true"] {
+  background: #fff8f8;
+}
+.ob-status {
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: #fff1c9;
+}
+.ob-status.overdue {
+  background: #ffdddd;
+}
+.ob-status.paid {
+  background: #daf2df;
+}
+.ob-bottom {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.ob-bottom section,
+.ob-external {
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  padding: 9px;
+  min-width: 0;
+}
+.owner-billing h3 {
+  border-radius: 6px;
+  background: #b91822;
+  color: white;
+  padding: 6px 9px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+.ob-bottom h4,
+.ob-external strong,
+.ob-history strong {
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.ob-bottom dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px;
+  border-bottom: 1px solid #eee;
+  font-size: 0.8rem;
+}
+.ob-bottom dl div:last-child {
+  font-weight: bold;
+}
+.ob-actions,
+.ob-external {
+  margin-top: 10px;
+}
+.owner-billing a {
+  font-size: 0.78rem;
+  color: #9f202b;
+  font-weight: 650;
+}
+.ob-history,
+.ob-external > div {
+  padding: 7px 0;
+  border-bottom: 1px solid #eee;
+}
+@container (max-width:640px) {
+  .ob-bottom {
+    grid-template-columns: 1fr;
+  }
+  .ob-metrics {
+    gap: 4px;
+  }
+}

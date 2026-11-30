@@ -13,7 +13,7 @@ import type {
 } from "../../src/auth/types";
 import { demoAccounts } from "../../src/data/demo-accounts";
 import { EmailService } from "./email";
-type Account = StoredAccount;
+type Account = StoredAccount & { recentLogins?: string[] };
 type LoginSession = { accountId: string; namespace: string; expires: number };
 export class Accounts {
   private accounts: Account[] = [];
@@ -45,6 +45,9 @@ export class Accounts {
       seoAccess,
       demo,
       emailVerified: account.demo || account.emailVerified === true,
+      ...(account.role === "owner" && account.settings
+        ? { settings: account.settings }
+        : {}),
     };
   }
   private issue(account: Account): AuthSession {
@@ -149,7 +152,59 @@ export class Accounts {
       throw Error(
         "Esta cuenta pertenece a otro portal. Usa el acceso correspondiente.",
       );
+    if (account.role === "owner") {
+      account.recentLogins = [
+        new Date().toISOString(),
+        ...(account.recentLogins ?? []),
+      ].slice(0, 10);
+      await this.persist([account]);
+    }
     return this.issue(account);
+  }
+  async updateOwner(
+    namespace: string,
+    userId: string,
+    name: string | undefined,
+    settings: NonNullable<AuthUser["settings"]>,
+  ) {
+    const account = this.accounts.find(
+      (a) => a.namespace === namespace && a.id === userId && a.role === "owner",
+    );
+    if (!account) throw Error("Cuenta no disponible.");
+    const updated = {
+      ...account,
+      name: name ?? account.name,
+      settings: { ...account.settings, ...settings },
+    };
+    await this.persist([updated]);
+    Object.assign(account, updated);
+  }
+  security(
+    namespace: string,
+    userId: string,
+    current: string,
+    revokeOthers = false,
+  ) {
+    const sessions = [];
+    for (const [key, s] of this.sessions) {
+      if (
+        s.namespace !== namespace ||
+        s.accountId !== userId ||
+        s.expires <= Date.now()
+      )
+        continue;
+      if (revokeOthers && key !== current) {
+        this.sessions.delete(key);
+        continue;
+      }
+      sessions.push({ current: key === current, expires: s.expires });
+    }
+    return {
+      sessions,
+      recent:
+        this.accounts.find((a) => a.namespace === namespace && a.id === userId)
+          ?.recentLogins ?? [],
+    };
   }
   user(namespace: string, token: string): AuthUser | null {
     const session = this.sessions.get(token);

@@ -58,7 +58,12 @@ export const commercialActions = [
     approved: z.boolean(),
     note,
   }),
-  z.object({ action: z.literal("invoice"), estimateId: id, recordId: id }),
+  z.object({
+    action: z.literal("invoice"),
+    estimateId: id,
+    recordId: id,
+    dueDate: z.iso.date().optional(),
+  }),
   z.object({ action: z.literal("release-retention"), estimateId: id }),
   z.object({
     action: z.literal("payment"),
@@ -266,6 +271,7 @@ export async function applyCommercialAction(
         id: randomUUID(),
         number: `HC-${estimate.id.slice(0, 8).toUpperCase()}-${invoices.length + 1}`,
         valuationId: valuation.id,
+        ...(input.dueDate ? { dueDate: input.dueDate } : {}),
         issuedAt: now,
         grossCents: valuation.amountCents,
         retainedCents,
@@ -428,6 +434,7 @@ export function clientEstimate(
     invoices: (estimate.invoices ?? []).map(
       ({ checkout, payments, ...invoice }) => ({
         ...invoice,
+        payments,
         paidCents: payments.reduce(
           (sum, payment) => sum + payment.amountCents,
           0,

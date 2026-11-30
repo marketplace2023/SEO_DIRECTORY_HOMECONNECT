@@ -10,7 +10,7 @@ export function downloadDocument(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function pdf(name: string, title: string, paragraphs: string[]) {
+export async function downloadPdf(name: string, title: string, paragraphs: string[]) {
   const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const document = await PDFDocument.create();
   const heading = await document.embedFont(StandardFonts.HelveticaBold);
@@ -71,7 +71,7 @@ export async function exportBudget(
   const total = lines.reduce((sum, line) => sum + line.amountCents, 0);
   const name = `home-connect-${es ? "presupuesto" : "estimate"}-${id.slice(0, 8)}`;
   if (format === "pdf") {
-    await pdf(name, `${es ? "Presupuesto" : "Estimate"} · ${title}`, [
+    await downloadPdf(name, `${es ? "Presupuesto" : "Estimate"} · ${title}`, [
       revision,
       ...lines.map(
         (line) =>
@@ -140,7 +140,7 @@ export function exportInvoice(
   language: Language,
 ) {
   const es = language === "es";
-  return pdf(
+  return downloadPdf(
     invoice.number,
     `${es ? "Factura de obra" : "Project invoice"} · ${invoice.number}`,
     [

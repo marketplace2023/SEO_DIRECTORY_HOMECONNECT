@@ -1,6 +1,10 @@
 import type { DemoState } from "./types";
 
-export function consumerNotifications(state: DemoState, ownerId: string) {
+export function consumerNotifications(
+  state: DemoState,
+  ownerId: string,
+  notices?: { message: boolean; proposal: boolean },
+) {
   const requests = state.requests.filter(
     (request) => request.ownerId === ownerId,
   );
@@ -35,5 +39,7 @@ export function consumerNotifications(state: DemoState, ownerId: string) {
           "#/workspace/owner/messages?professional=" +
           encodeURIComponent(message.professionalId),
       })),
-  ].sort((a, b) => b.at.localeCompare(a.at));
+  ]
+    .filter((item) => notices?.[item.kind] !== false)
+    .sort((a, b) => b.at.localeCompare(a.at));
 }

@@ -1,0 +1,232 @@
+.owner-overview {
+  --owner-red: #be1820;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.owner-finder {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(80px, 25%) auto;
+  align-items: center;
+  gap: 8px;
+  background: var(--owner-red);
+  color: white;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.owner-finder > svg {
+  width: 22px;
+  height: 22px;
+}
+.owner-finder input {
+  background: white;
+  color: #182533;
+  min-width: 0;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 0.85rem;
+}
+.owner-finder button {
+  padding: 8px;
+}
+.owner-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(20px, 3vw, 38px);
+  border-radius: 12px;
+  background:
+    linear-gradient(90deg, #151a20ed 0%, #151a2088 55%, #151a2022),
+    url("/images/hero.jpg") center 55% / cover;
+  color: white;
+}
+.owner-hero h2 {
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+  font-weight: 750;
+  line-height: 1.12;
+  color: white;
+}
+.owner-hero p {
+  max-width: 36ch;
+  margin: 8px 0 15px;
+  color: white;
+}
+.owner-hero > div > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--owner-red);
+  border: 1px solid white;
+  padding: 8px 15px;
+  border-radius: 24px;
+  color: white;
+  font-weight: 650;
+}
+.owner-hero ul {
+  flex: none;
+  background: #fffffff2;
+  color: #202837;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.owner-hero li a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 0.78rem;
+}
+.owner-hero li svg {
+  color: #278444;
+}
+.owner-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.owner-metrics > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fbf3f2;
+}
+.owner-metrics svg {
+  width: 28px;
+  height: 28px;
+  color: var(--owner-red);
+  flex: none;
+}
+.owner-metrics span {
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+.owner-metrics strong {
+  display: block;
+  font-size: 1.4rem;
+}
+.owner-activity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.owner-activity-card {
+  min-width: 0;
+  border: 1px solid #e4dedc;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.owner-activity-card > header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px;
+  background: #fcf8f7;
+  border-bottom: 1px solid #eee7e6;
+}
+.owner-activity-card header svg,
+.owner-summary-row > svg {
+  color: var(--owner-red);
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.owner-activity-card h3 {
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.owner-activity-card header a {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: #a41018;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.owner-activity-list {
+  padding: 0 12px;
+}
+.owner-activity-list > p {
+  padding: 18px 0;
+  font-size: 0.85rem;
+  color: #546170;
+}
+.owner-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 0;
+  font-size: 0.84rem;
+}
+.owner-summary-row + .owner-summary-row {
+  border-top: 1px solid #eee;
+}
+.owner-summary-row > div {
+  min-width: 0;
+  flex: 1;
+}
+.owner-summary-row strong,
+.owner-summary-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.owner-summary-row small {
+  color: #56606c;
+  font-size: 0.75rem;
+}
+.owner-summary-row img {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.owner-summary-row time {
+  padding: 6px;
+  background: #f4f2f1;
+  border-radius: 7px;
+  font-weight: 650;
+}
+.owner-summary-row progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: #31864b;
+  margin-top: 4px;
+}
+.owner-summary-row:hover strong,
+.owner-activity-card header a:hover,
+.owner-hero li a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 1000px) {
+  .owner-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .owner-activity-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .owner-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .owner-hero ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .owner-finder > svg {
+    display: none;
+  }
+  .owner-finder {
+    grid-template-columns: minmax(0, 1fr) minmax(64px, 24%) auto;
+    padding: 8px;
+  }
+  .owner-metrics > a {
+    gap: 8px;
+    padding: 9px;
+  }
+}

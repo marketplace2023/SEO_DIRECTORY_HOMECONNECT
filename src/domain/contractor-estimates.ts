@@ -83,6 +83,7 @@ export type Invoice = {
   number: string;
   valuationId?: string;
   issuedAt: string;
+  dueDate?: string;
   grossCents: number;
   retainedCents: number;
   dueCents: number;
@@ -140,7 +141,7 @@ export type ClientEstimate = {
       description: string;
     })[];
   })[];
-  invoices: (Omit<Invoice, "checkout" | "payments"> & {
+  invoices: (Omit<Invoice, "checkout"> & {
     paidCents: number;
     canPay: boolean;
     hasCheckout: boolean;

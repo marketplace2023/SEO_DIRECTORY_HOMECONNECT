@@ -136,6 +136,7 @@ const value = z
       "measurement",
       "budget",
       "valuation",
+      "proposalReview",
       "accept",
       "cancel",
       "milestone",
@@ -182,6 +183,7 @@ const fields: Record<string, z.ZodType> = {
   measurement: z.object({ value: measurementInput }),
   budget: z.object({ value: budgetInput }),
   valuation: z.object({ value: valuationInput }),
+  proposalReview: z.object({proposalId:text,decision:z.enum(["changes","reject"]),note:z.string().trim().min(1).max(1600)}),
   accept: z.object({ proposalId: text }),
   cancel: z.object({ requestId: text }),
   milestone: z.object({ projectId: text, milestoneId: text }),
@@ -481,6 +483,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     send(200, { tables: result.rows.map((row) => row.table_name) });
     return;
   }
+  if(req.method==="GET" && url.pathname==="/api/auth/security"){
+    if(user?.role!=="owner"){send(403,{error:"Acceso restringido."});return;}
+    send(200,accounts.security(session,user.id,token));return;
+  }
   if (req.method === "GET" && url.pathname === "/api/auth/me") {
     send(
       user ? 200 : 401,
@@ -774,6 +780,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       send(200, { ticket });
       return;
     }
+    if(url.pathname==="/api/auth/owner-settings" || url.pathname==="/api/auth/revoke-others"){
+      if(user?.role!=="owner"){send(403,{error:"Acceso restringido."});return;}
+      if(url.pathname.endsWith("revoke-others")){send(200,accounts.security(session,user.id,token,true));return;}
+      const {name,...settings}=z.object({name:z.string().trim().min(2).max(100).optional(),phone:z.string().trim().max(32).optional(),area:z.string().trim().max(160).optional(),language:z.enum(["es","en"]).optional(),timeZone:z.string().max(90).refine(v=>{try{new Intl.DateTimeFormat("en",{timeZone:v});return true}catch{return false}}).optional(),notices:z.object({message:z.boolean(),proposal:z.boolean()}).optional()}).strict().parse(data);
+      await accounts.updateOwner(session,user.id,name,settings);send(200,{ok:true});return;
+    }
     if (url.pathname === "/api/auth/resend-verification") {
       if (!user) {
         send(401, { error: "Inicia sesión." });
@@ -999,9 +1011,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       const state = stateFor(session);
-      if (action.type === "accept" || action.type === "cancel") {
+      if (action.type === "accept" || action.type === "proposalReview" || action.type === "cancel") {
         const target =
-          action.type === "accept"
+          action.type !== "cancel"
             ? state.proposals.find((p) => p.id === action.proposalId)?.requestId
             : action.requestId;
         if (

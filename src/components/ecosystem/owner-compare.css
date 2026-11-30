@@ -1,0 +1,238 @@
+.owner-compare {
+  background: white;
+  border: 1px solid #dedfe3;
+  border-radius: 14px;
+  min-width: 0;
+  overflow: hidden;
+  color: #25262a;
+  box-shadow: 0 3px 12px #15182208;
+}
+.oc-scroll {
+  overflow-x: auto;
+}
+.owner-compare table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  min-width: 660px;
+  font-size: 0.81rem;
+  line-height: 1.35;
+}
+.owner-compare th,
+.owner-compare td {
+  overflow-wrap: anywhere;
+}
+.owner-compare thead th {
+  vertical-align: top;
+  padding: 8px 5px;
+}
+.owner-compare thead .oc-intro {
+  padding: 18px;
+  text-align: left;
+  width: 23%;
+}
+.oc-intro > svg {
+  color: #bd1821;
+  width: 34px;
+  height: 34px;
+}
+.oc-intro h2 {
+  font-weight: 750;
+  line-height: 1.12;
+  font-size: clamp(1.05rem, 1.45vw, 1.5rem);
+  margin: 10px 0;
+}
+.oc-intro p {
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #505864;
+}
+.oc-card {
+  height: 100%;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: left;
+  background: #fff;
+}
+.oc-photo {
+  position: relative;
+}
+.oc-photo img {
+  width: 100%;
+  height: 104px;
+  object-fit: cover;
+}
+.oc-photo button {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  background: #fff;
+  color: #a3161e;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 5px #0003;
+}
+.oc-photo span {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 650;
+  font-size: 0.65rem;
+  background: #fff;
+  border-radius: 10px;
+  color: #146837;
+  padding: 3px 6px;
+}
+.oc-person {
+  padding: 8px 9px 3px;
+}
+.oc-person strong {
+  display: block;
+  font-size: 0.95rem;
+}
+.oc-person small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #535861;
+  font-weight: 450;
+}
+.oc-card select {
+  width: calc(100% - 16px);
+  margin: 6px 8px 8px;
+  border: 1px solid #d6d8dc;
+  border-radius: 5px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.73rem;
+  padding: 4px;
+}
+.oc-placeholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  min-height: 149px;
+  background: #f7f8fa;
+  color: #505764;
+}
+.owner-compare tbody th,
+.owner-compare tbody td,
+.owner-compare tfoot th,
+.owner-compare tfoot td {
+  padding: 8px;
+  border: 1px solid #e1e3e7;
+  text-align: center;
+  vertical-align: middle;
+}
+.owner-compare tbody th,
+.owner-compare tfoot th {
+  text-align: left;
+  font-weight: 630;
+}
+.owner-compare tbody th span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.owner-compare tbody th svg {
+  color: #b81822;
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.owner-compare tbody tr:nth-child(odd) {
+  background: #f5f6f8;
+}
+.oc-rating {
+  color: #a61820;
+}
+.owner-compare tfoot a {
+  display: block;
+  padding: 7px 3px;
+  border-radius: 6px;
+  border: 1px solid #ced0d4;
+  font-weight: 650;
+  font-size: 0.76rem;
+}
+.owner-compare tfoot a + a {
+  background: #be1821;
+  border-color: #be1821;
+  color: white;
+  margin-top: 5px;
+}
+@media (max-width: 700px) {
+  .owner-compare tbody th,
+  .owner-compare thead .oc-intro,
+  .owner-compare tfoot th {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 1;
+    box-shadow: 1px 0 #d8d9db;
+  }
+  .owner-compare thead .oc-intro {
+    width: 135px;
+    padding: 10px;
+  }
+}
+.oc-find {
+  display: inline-block;
+  margin-top: 12px;
+  color: #a61820;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.oc-empty {
+  padding: clamp(24px, 5vw, 64px);
+  border: 1px solid #dedfe3;
+  border-radius: 14px;
+  background: white;
+  text-align: center;
+}
+.oc-empty > svg {
+  margin: auto;
+  width: 40px;
+  height: 40px;
+  color: #bd1821;
+}
+.oc-empty h2 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  margin: 10px 0;
+}
+.oc-empty p {
+  max-width: 45ch;
+  margin: auto;
+}
+.oc-person:has(.oc-exclude) {
+  position: relative;
+  padding-right: 32px;
+}
+.oc-exclude {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  color: #62656b;
+  padding: 5px;
+}
+.oc-exclude:hover,
+.oc-exclude:focus-visible {
+  color: #a61820;
+}
+.owner-compare .oc-criteria-band th {
+  background: linear-gradient(90deg, #f7f7f8, #ffe9e9);
+  padding: 7px 12px;
+}
+.owner-requests .oc-photo span{color:#ac1722;top:6px;bottom:auto}
+.owner-requests tfoot a.or-contact{background:transparent;border-color:transparent;color:#95202b}
+.proposal-card[id]{scroll-margin-top:130px}
+.proposal-card[id]:focus{outline:2px solid #bb1a24;outline-offset:2px}

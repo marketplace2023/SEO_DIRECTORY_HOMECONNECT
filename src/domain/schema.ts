@@ -180,6 +180,7 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       days: z.number().int().positive(),
       description: text,
       createdAt: text,
+      ownerReview: z.object({decision:z.enum(["changes","reject"]),note:z.string().max(1600)}).optional(),
       status: z.enum(["submitted", "accepted", "declined"]),
     }),
   ),

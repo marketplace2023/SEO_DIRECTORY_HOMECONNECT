@@ -9,6 +9,14 @@ import type { Database } from "../database/database";
 import type { AuthUser } from "../../src/auth/types";
 import type { DemoState } from "../../src/domain/types";
 import { readSetting, writeSetting } from "../seo/routes";
+const score = z.number().int().min(1).max(5);
+const reviewInput = z.object({
+  rating: score,
+  text: z.string().trim().min(20).max(2000),
+  aspects: z
+    .object({ quality: score, timing: score, communication: score })
+    .optional(),
+});
 export async function pilotRoutes(
   path: string,
   method: string,
@@ -23,6 +31,7 @@ export async function pilotRoutes(
   if (
     ![
       "/api/reviews",
+      "/api/reviews/mine",
       "/api/reviews/moderate",
       "/api/reviews/reply",
       "/api/projects/confirm",
@@ -62,6 +71,55 @@ export async function pilotRoutes(
   if (!user) {
     send(401, { error: "Inicia sesión para continuar." });
     return true;
+  }
+  if (path === "/api/reviews/mine") {
+    if (user.role !== "owner") {
+      send(403, { error: "Solo el propietario puede gestionar sus reseñas." });
+      return true;
+    }
+    if (method === "GET") {
+      const rows = await db.sql.query<{ data: any }>(
+        "SELECT data FROM rating_rating WHERE namespace=$1 AND data->>'ownerId'=$2 ORDER BY data->>'createdAt' DESC",
+        [namespace, user.id],
+      );
+      send(200, { reviews: rows.rows.map((r) => r.data) });
+      return true;
+    }
+    if (method === "POST") {
+      const input = z
+        .discriminatedUnion("action", [
+          reviewInput.extend({ action: z.literal("edit"), id: z.uuid() }),
+          z.object({ action: z.literal("delete"), id: z.uuid() }),
+        ])
+        .parse(body);
+      const where =
+        " WHERE namespace=$1 AND id=$2 AND data->>'ownerId'=$3 RETURNING id";
+      const args = [namespace, input.id, user.id];
+      if (input.action === "edit" && !user.emailVerified) {
+        send(403, { error: "Confirma tu correo antes de editar." });
+        return true;
+      }
+      const result =
+        input.action === "delete"
+          ? await db.sql.query("DELETE FROM rating_rating" + where, args)
+          : await db.sql.query(
+              "UPDATE rating_rating SET data=(data - 'aspects' - 'moderationNote' - 'moderatedAt') || $4::jsonb" +
+                where,
+              [
+                ...args,
+                JSON.stringify({
+                  ...reviewInput.parse(input),
+                  status: "pending",
+                  updatedAt: new Date().toISOString(),
+                }),
+              ],
+            );
+      send(
+        result.rows.length ? 200 : 404,
+        result.rows.length ? { ok: true } : { error: "Reseña no disponible." },
+      );
+      return true;
+    }
   }
   if (method === "GET" && path === "/api/support") {
     const rows = (
@@ -108,13 +166,7 @@ export async function pilotRoutes(
     return true;
   }
   if (path === "/api/reviews") {
-    const input = z
-        .object({
-          projectId: z.string(),
-          rating: z.number().int().min(1).max(5),
-          text: z.string().trim().min(20).max(2000),
-        })
-        .parse(body),
+    const input = reviewInput.extend({ projectId: z.string() }).parse(body),
       project = state.projects.find((p) => p.id === input.projectId),
       confirmation = await readSetting<any>(
         db,

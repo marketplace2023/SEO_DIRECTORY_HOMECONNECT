@@ -323,8 +323,21 @@ export function ValuationActions({
             "Emitir factura de esta valuación",
             "Invoice this valuation",
           )}
-          save={action("invoice")}
-        />
+          save={async (data) => {
+            const dueDate = String(data.get("dueDate") || "");
+            await save({
+              action: "invoice",
+              estimateId: estimate.id,
+              recordId: valuation.id,
+              ...(dueDate ? { dueDate } : {}),
+            });
+          }}
+        >
+          <label>
+            {t("Vencimiento (opcional)", "Due date (optional)")}{" "}
+            <input type="date" name="dueDate" />
+          </label>
+        </EntryForm>
       )}
     </div>
   );

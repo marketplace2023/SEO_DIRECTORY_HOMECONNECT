@@ -114,6 +114,7 @@ export type Proposal = {
   description: string;
   lines?: BudgetLine[];
   createdAt: string;
+  ownerReview?: { decision: "changes" | "reject"; note: string };
   status: "submitted" | "accepted" | "declined";
 };
 export type Project = {

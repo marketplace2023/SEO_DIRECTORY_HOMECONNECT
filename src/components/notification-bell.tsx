@@ -19,7 +19,7 @@ export function NotificationBell({
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = es ? "Notificaciones" : "Notifications";
-  const items = user ? consumerNotifications(state, user.id) : [];
+  const items = user ? consumerNotifications(state, user.id, user.settings?.notices) : [];
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -137,7 +137,7 @@ export function NotificationBell({
                         </span>
                         <time dateTime={item.at}>
                           {new Date(item.at).toLocaleString(language, {
-                            dateStyle: "medium",
+                            timeZone:user?.settings?.timeZone,dateStyle: "medium",
                             timeStyle: "short",
                           })}
                         </time>

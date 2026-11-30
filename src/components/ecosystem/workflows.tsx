@@ -206,9 +206,11 @@ export function RequestRow({
 }
 export function RequestDetail({
   id,
+  selectedProposal,
   language,
   contractor = false,
 }: {
+  selectedProposal?: string | null;
   id: string;
   language: Language;
   contractor?: boolean;
@@ -217,6 +219,9 @@ export function RequestDetail({
   const t = copy(language);
   const request = state.requests.find((r) => r.id === id);
   const accepting = useRef(false);
+  useEffect(() => {
+    if (selectedProposal) document.getElementById("proposal-" + selectedProposal)?.focus();
+  }, [selectedProposal, state.proposals]);
   const canView =
     request &&
     (!contractor ||
@@ -339,7 +344,7 @@ export function RequestDetail({
                   (p) => p.id === proposal.professionalId,
                 );
                 return (
-                  <article className="proposal-card" key={proposal.id}>
+                  <article className="proposal-card" tabIndex={-1} id={"proposal-" + proposal.id} key={proposal.id}>
                     <span className={`eco-badge ${proposal.status}`}>
                       {proposal.status === "submitted"
                         ? t("Recibida", "Submitted")

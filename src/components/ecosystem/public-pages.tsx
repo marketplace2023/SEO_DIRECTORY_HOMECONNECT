@@ -156,7 +156,7 @@ export function DirectoryPage({
     const params = new URLSearchParams(route.params);
     value ? params.set(key, value) : params.delete(key);
     if (key === "category") params.delete("subcategory");
-    navigate("/professionals", params);
+    navigate(route.path, params);
   };
   const matched = findProfessionals(state, {
     ...filtersFromParams(route.params),
@@ -201,7 +201,7 @@ export function DirectoryPage({
               const params = new URLSearchParams(route.params);
               for (const name of ["us", "state", "county", "areaCity"])
                 params.delete(name);
-              navigate("/professionals", params);
+              navigate(route.path, params);
             }}
           >
             {t("Quitar filtro de zona", "Remove area filter")}
@@ -234,7 +234,7 @@ export function DirectoryPage({
             params.delete(key);
           for (const [key, value] of searchParams(query, city, country))
             params.set(key, value);
-          navigate("/professionals", params);
+          navigate(route.path, params);
         }}
       />
       <div className="filter-toolbar">
@@ -305,7 +305,7 @@ export function DirectoryPage({
           <PiMapPin />
           {t("Ver en el mapa", "View on map")}
         </Button>
-        <Button variant="ghost" onClick={() => navigate("/professionals")}>
+        <Button variant="ghost" onClick={() => navigate(route.path)}>
           {t("Limpiar filtros", "Clear filters")}
         </Button>
       </div>

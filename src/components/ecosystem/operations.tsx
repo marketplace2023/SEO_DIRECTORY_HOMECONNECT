@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   PiArrowLeft,
   PiMagnifyingGlass,
   PiPaperPlaneTilt,
+  PiChatCircleDots,
+  PiSealCheckFill,
+  PiPhone,
+  PiPaperclip,
+  PiUserCircle,
 } from "react-icons/pi";
 import { useStore } from "@/domain/store";
 import { isGuestOwner } from "@/domain/guest-quotes";
@@ -42,6 +47,23 @@ export function Messages({
   const requested = route.params.get(param);
   const path = "/workspace/" + role + "/messages";
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  useEffect(() => {
+    if (requested) {
+      setSearch("");
+      setFilter("all");
+    }
+  }, [requested]);
+  const projectsFor = (id: string) =>
+    state.projects.filter((p) => p.professionalId === id);
+  const requestsFor = (id: string) =>
+    state.requests.filter(
+      (r) =>
+        r.professionalId === id ||
+        state.proposals.some(
+          (q) => q.requestId === r.id && q.professionalId === id,
+        ),
+    );
   const history = useRef<HTMLDivElement>(null);
   const threads = new Map<string, Message[]>();
   for (const m of state.messages) {
@@ -89,7 +111,38 @@ export function Messages({
       latest(a.id)?.createdAt || "",
     ),
   );
-  const active = contacts.find((c) => c.id === requested) || contacts[0];
+  const groups = [
+    ["all", t("Todas", "All")],
+    ["projects", t("Proyectos", "Projects")],
+    ["requests", t("Solicitudes", "Requests")],
+    ["other", t("Otros", "Other")],
+  ];
+  const groupOf = (id: string) =>
+    projectsFor(id).length
+      ? "projects"
+      : requestsFor(id).length
+        ? "requests"
+        : "other";
+  const inbox = contractor
+    ? contacts
+    : contacts.filter(
+        (c) =>
+          threads.has(c.id) ||
+          groupOf(c.id) !== "other" ||
+          c.id === requested ||
+          search.trim(),
+      );
+  const shown = inbox.filter(
+    (c) =>
+      (contractor || filter === "all" || groupOf(c.id) === filter) &&
+      normalize(c.name).includes(normalize(search)),
+  );
+  const active = shown.find((c) => c.id === requested) || shown[0];
+  const profile = contractor
+    ? undefined
+    : state.professionals.find((p) => p.id === active?.id);
+  const relatedProject = profile && projectsFor(profile.id)[0];
+  const relatedRequests = profile ? requestsFor(profile.id) : [];
   const messages = active ? threads.get(active.id) || [] : [];
   const last = messages.at(-1);
   useEffect(() => {
@@ -110,9 +163,6 @@ export function Messages({
     });
     e.currentTarget.reset();
   };
-  const shown = contacts.filter((c) =>
-    normalize(c.name).includes(normalize(search)),
-  );
   const time = (at: string) =>
     new Date(at).toLocaleTimeString(language, {
       hour: "2-digit",
@@ -120,13 +170,30 @@ export function Messages({
     });
   return (
     <section
-      className="chat-shell"
+      className={contractor ? "chat-shell" : "chat-shell owner-messages"}
       data-open={Boolean(requested && active?.id === requested)}
       aria-label={t("Mensajería", "Messaging")}
     >
       <aside className="chat-sidebar" aria-label={t("Contactos", "Contacts")}>
         <header>
-          <h2>{t("Conversaciones", "Conversations")}</h2>
+          <h2>
+            {contractor ? (
+              t("Conversaciones", "Conversations")
+            ) : (
+              <>
+                <PiChatCircleDots />
+                {t("Mensajes", "Messages")}
+              </>
+            )}
+          </h2>
+          {!contractor && (
+            <p className="om-intro">
+              {t(
+                "Conversa con tus contratistas y coordina los detalles de cada proyecto.",
+                "Talk with your contractors and coordinate each project.",
+              )}
+            </p>
+          )}
           <label className="chat-search">
             <PiMagnifyingGlass aria-hidden="true" />
             <input
@@ -137,6 +204,31 @@ export function Messages({
               aria-label={t("Buscar contacto", "Search contacts")}
             />
           </label>
+          {!contractor && (
+            <div
+              className="om-filters"
+              role="group"
+              aria-label={t("Filtrar conversaciones", "Filter conversations")}
+            >
+              {groups.map(([id, label]) => (
+                <button
+                  key={id}
+                  aria-pressed={filter === id}
+                  onClick={() => {
+                    setFilter(id);
+                    if (requested) navigate(path);
+                  }}
+                >
+                  {label} (
+                  {
+                    inbox.filter((c) => id === "all" || groupOf(c.id) === id)
+                      .length
+                  }
+                  )
+                </button>
+              ))}
+            </div>
+          )}
         </header>
         <div className="chat-contacts">
           {shown.map((c) => (
@@ -151,6 +243,15 @@ export function Messages({
               <Avatar name={c.name} image={c.image} />
               <span>
                 <strong>{c.name}</strong>
+                {!contractor && latest(c.id) && (
+                  <time>
+                    {new Date(latest(c.id)!.createdAt).toLocaleDateString(
+                      language,
+                      { month: "short", day: "numeric" },
+                    )}{" "}
+                    · {time(latest(c.id)!.createdAt)}
+                  </time>
+                )}
                 <small>
                   {latest(c.id)?.text ||
                     t("Iniciar conversación", "Start conversation")}
@@ -182,7 +283,50 @@ export function Messages({
                 <PiArrowLeft />
               </button>
               <Avatar name={active.name} image={active.image} />
-              <h3>{active.name}</h3>
+              <div className="om-person">
+                <h3>{active.name}</h3>
+                {profile?.credentials.some((c) => c.status === "verified") && (
+                  <small>
+                    <PiSealCheckFill />
+                    {t("Credencial verificada", "Verified credential")}
+                  </small>
+                )}
+                {relatedProject ? (
+                  <a href={"#/workspace/owner/projects/" + relatedProject.id}>
+                    {relatedProject.title}
+                  </a>
+                ) : (
+                  relatedRequests[0] && (
+                    <a
+                      href={
+                        "#/workspace/owner/requests/" + relatedRequests[0].id
+                      }
+                    >
+                      {relatedRequests[0].title}
+                    </a>
+                  )
+                )}
+              </div>
+              {profile && (
+                <div className="om-contact-tools">
+                  {profile.phone && (
+                    <a
+                      aria-label={t("Llamar al contratista", "Call contractor")}
+                      title={t("Llamar", "Call")}
+                      href={"tel:" + profile.phone.replace(/[^+\d]/g, "")}
+                    >
+                      <PiPhone />
+                    </a>
+                  )}
+                  <a
+                    aria-label={t("Ver perfil", "View profile")}
+                    title={t("Ver perfil", "View profile")}
+                    href={"#/professionals/" + profile.id}
+                  >
+                    <PiUserCircle />
+                  </a>
+                </div>
+              )}
             </header>
             <div
               className="chat-history"
@@ -190,18 +334,34 @@ export function Messages({
               role="log"
               aria-label={t("Historial de mensajes", "Message history")}
             >
-              {messages.map((m) => (
-                <article
-                  key={m.id}
-                  className="message-bubble"
-                  data-outgoing={m.sender === role}
-                >
-                  <p>{m.text}</p>
-                  <time dateTime={m.createdAt}>
-                    {new Date(m.createdAt).toLocaleDateString(language)} ·{" "}
-                    {time(m.createdAt)}
-                  </time>
-                </article>
+              {messages.map((m, index) => (
+                <Fragment key={m.id}>
+                  {!contractor &&
+                    (!index ||
+                      new Date(messages[index - 1].createdAt).toDateString() !==
+                        new Date(m.createdAt).toDateString()) && (
+                      <span className="om-date">
+                        {new Date(m.createdAt).toLocaleDateString(language, {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </span>
+                    )}
+                  <article
+                    key={m.id}
+                    className="message-bubble"
+                    data-outgoing={m.sender === role}
+                  >
+                    <p>{m.text}</p>
+                    <time dateTime={m.createdAt}>
+                      {contractor &&
+                        new Date(m.createdAt).toLocaleDateString(language) +
+                          " · "}
+                      {time(m.createdAt)}
+                    </time>
+                  </article>
+                </Fragment>
               ))}
               {!messages.length && (
                 <p className="chat-empty">
@@ -218,6 +378,35 @@ export function Messages({
               </p>
             ) : (
               <form key={active.id} className="chat-compose" onSubmit={submit}>
+                {relatedRequests.length > 0 && (
+                  <details className="om-docs">
+                    <summary
+                      title={t(
+                        "Documentos de la solicitud",
+                        "Request documents",
+                      )}
+                      aria-label={t(
+                        "Documentos de la solicitud",
+                        "Request documents",
+                      )}
+                    >
+                      <PiPaperclip />
+                    </summary>
+                    <div>
+                      <strong>
+                        {t("Documentos de la solicitud", "Request documents")}
+                      </strong>
+                      {relatedRequests.map((r) => (
+                        <a
+                          key={r.id}
+                          href={"#/workspace/owner/requests/" + r.id}
+                        >
+                          {r.title}
+                        </a>
+                      ))}
+                    </div>
+                  </details>
+                )}
                 <Input
                   name="message"
                   aria-label={t("Mensaje", "Message")}

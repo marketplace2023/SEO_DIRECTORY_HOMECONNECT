@@ -178,7 +178,7 @@ export function NotificationsPage({ language }: { language: Language }) {
   const { user } = useAuth();
   const { state } = useStore();
   const t = copy(language);
-  const notifications = user ? consumerNotifications(state, user.id) : [];
+  const notifications = user ? consumerNotifications(state, user.id, user.settings?.notices) : [];
   return (
     <>
       <PageTitle

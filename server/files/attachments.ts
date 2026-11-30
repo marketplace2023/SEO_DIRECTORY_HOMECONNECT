@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync, readFileSync, renameSync } from "node:fs";
+import {
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
 import type { Database } from "../database/database";
@@ -7,6 +13,13 @@ import type { AuthUser } from "../../src/auth/types";
 import type { DemoState } from "../../src/domain/types";
 import type { ServerResponse } from "node:http";
 import { allowedRequests } from "../../src/domain/store";
+const documentKind = z.enum([
+  "contract",
+  "plan",
+  "estimate",
+  "invoice",
+  "other",
+]);
 export function fileMime(bytes: Buffer) {
   if (
     bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
@@ -110,6 +123,51 @@ export class Attachments {
       send(200, { files: files.map(({ ownerId, ...file }) => file) });
       return true;
     }
+    if (method === "POST" && path === "/api/files/manage") {
+      const input = z
+        .discriminatedUnion("action", [
+          z.object({
+            action: z.literal("edit"),
+            id: z.uuid(),
+            name: z.string().trim().min(1).max(120),
+            category: documentKind,
+          }),
+          z.object({ action: z.literal("delete"), id: z.uuid() }),
+        ])
+        .parse(body);
+      const predicate =
+        "namespace=$1 AND id=$2 AND data->>'ownerId'=$3 AND data->>'purpose' IN ('request','reference')";
+      if (user.role !== "owner") {
+        send(403, {
+          error: "Solo el propietario puede gestionar estos documentos.",
+        });
+        return true;
+      }
+      const args = [namespace, input.id, user.id];
+      const result =
+        input.action === "edit"
+          ? await this.db.sql.query(
+              "UPDATE ir_attachment SET data=data || $4::jsonb WHERE " +
+                predicate +
+                " RETURNING id",
+              [
+                ...args,
+                JSON.stringify({ name: input.name, category: input.category }),
+              ],
+            )
+          : await this.db.sql.query(
+              "DELETE FROM ir_attachment WHERE " + predicate + " RETURNING id",
+              args,
+            );
+      if (!result.rows.length) {
+        send(404, { error: "Documento no disponible." });
+        return true;
+      }
+      if (input.action === "delete")
+        rmSync(resolve(this.directory, input.id + ".bin"), { force: true });
+      send(200, { ok: true });
+      return true;
+    }
     if (method === "POST" && path === "/api/files") {
       if (!user.emailVerified) {
         send(403, { error: "Confirma tu correo antes de cargar archivos." });
@@ -122,6 +180,7 @@ export class Attachments {
           purpose: z.enum(["credential", "portfolio", "request", "reference"]),
           targetId: z.string().max(100),
           publicConsent: z.boolean().optional(),
+          category: documentKind.optional(),
         })
         .parse(body);
       if (
@@ -182,6 +241,9 @@ export class Attachments {
           targetId: input.targetId,
           purpose: input.purpose,
           name: input.name,
+          ...(input.category && input.purpose === "request"
+            ? { category: input.category }
+            : {}),
           mime,
           size: bytes.length,
           createdAt: new Date().toISOString(),

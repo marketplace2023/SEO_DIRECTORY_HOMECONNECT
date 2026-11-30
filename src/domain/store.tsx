@@ -56,6 +56,7 @@ type Command =
   | { type: "measurement"; value: z.input<typeof measurementInput> }
   | { type: "budget"; value: z.input<typeof budgetInput> }
   | { type: "valuation"; value: z.input<typeof valuationInput> }
+  | { type: "proposalReview"; proposalId: string; decision: "reject" | "changes"; note: string }
   | { type: "accept"; proposalId: string }
   | { type: "cancel"; requestId: string }
   | { type: "milestone"; projectId: string; milestoneId: string }
@@ -334,6 +335,17 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         },
         action.id,
       );
+    }
+    case "proposalReview": {
+      const proposal = state.proposals.find(p => p.id === action.proposalId && p.status === "submitted");
+      const request = state.requests.find(r => r.id === proposal?.requestId && r.ownerId === action.actorId && r.status === "open");
+      const note = action.note.trim();
+      if (action.actor !== "owner" || !proposal || !request || !note || note.length > 1600 || state.messages.some(m=>m.id===action.id)) return state;
+      return audit({
+        ...state,
+        proposals: state.proposals.map(p => p.id !== proposal.id ? p : {...p, status: action.decision === "reject" ? "declined" : p.status, ownerReview: { decision: action.decision, note }}),
+        messages: [...state.messages, {id:action.id,ownerId:request.ownerId,professionalId:proposal.professionalId,sender:"owner",createdAt:action.at,text:(action.decision==="reject"?"Presupuesto rechazado":"Solicitud de cambios")+" · "+request.title+"\n"+note}],
+      },proposal.id);
     }
     case "accept": {
       const proposal = state.proposals.find(

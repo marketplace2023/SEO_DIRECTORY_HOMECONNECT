@@ -110,6 +110,7 @@ function Ecosystem() {
   const { user, checking } = useAuth();
   const { state, role, setRole, storageError, syncError } = useStore();
   const [language, setLanguage] = useState<Language>("es");
+  useEffect(()=>{if(user?.settings?.language)setLanguage(user.settings.language)},[user?.id,user?.settings?.language]);
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [country, setCountry] = useState("");
