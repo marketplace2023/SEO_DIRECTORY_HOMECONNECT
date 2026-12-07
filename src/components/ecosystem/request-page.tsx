@@ -1,9 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
+import { isUsProfessional } from "@/domain/us-area";
+import type { LeadOrigin } from "@/domain/lead-distribution";
+import { useState, type FormEvent } from "react";
 import { useAuth } from "@/auth/auth-provider";
-import { VerificationNotice } from "@/auth/email-pages";
-import { demoPost } from "@/domain/demo-client";
-import { PiArrowRight, PiArrowUpRight } from "react-icons/pi";
-import { categories, services } from "@/data/catalog";
+import { PiArrowRight, PiArrowUpRight, PiImage } from "react-icons/pi";
+import { publicCategories as categories, publicServices as services } from "@/data/catalog";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { navigate, type Route } from "@/lib/navigation";
@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, PageTitle, Panel, copy } from "./primitives";
 import { Missing } from "./public-pages";
+import { readFileData } from "./attachments-panel";
+import { apiRequest } from "@/lib/http";
 
 export function RequestPage({
   route,
@@ -22,7 +24,6 @@ export function RequestPage({
 }) {
   const { state, send } = useStore();
   const { user } = useAuth();
-  const guest = !user;
   const t = copy(language);
   const draftKey = "homeconnect.quote-draft." + route.params.toString();
   const [draft] = useState<Record<string, string>>(() => {
@@ -41,38 +42,31 @@ export function RequestPage({
       return {};
     }
   });
-  const [submissionId] = useState(
-    () => draft.submissionId || crypto.randomUUID(),
-  );
-  const [skipAccount, setSkipAccount] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
-  const accountNext = "/quote" + (route.params.size ? "?" + route.params : "");
-  const accountHref = (path: string) =>
-    "#" + path + "?next=" + encodeURIComponent(accountNext);
   const recipient = state.professionals.find(
     (p) =>
       p.id === route.params.get("professional") &&
-      p.publication === "published",
+      p.publication === "published" &&
+      isUsProfessional(p),
   );
+  const offers = services.filter((service) => !recipient || recipient.serviceIds.includes(service.id));
   const initial =
-    services.find(
-      (s) =>
-        s.id === (draft.serviceId || route.params.get("service")) &&
-        (!recipient || recipient.serviceIds.includes(s.id)),
-    ) ||
-    services.find((s) => s.id === recipient?.serviceIds[0]) ||
-    services.find(
-      (s) =>
-        s.categoryId === route.params.get("category") &&
-        (!recipient || recipient.serviceIds.includes(s.id)),
-    ) ||
-    services[0];
-  const [categoryId, setCategory] = useState(initial.categoryId);
-  const [serviceId, setService] = useState(initial.id);
+    offers.find((s) => s.id === (draft.serviceId || route.params.get("service"))) ||
+    offers.find((s) => s.categoryId === route.params.get("category")) ||
+    offers[0];
+  const [selectedCategory, setCategory] = useState(initial?.categoryId ?? "");
+  const [selectedService, setService] = useState(initial?.id ?? "");
+  const categoryId = offers.some((s) => s.categoryId === selectedCategory) ? selectedCategory : initial?.categoryId ?? "";
+  const available = offers.filter((s) => s.categoryId === categoryId);
+  const serviceId = available.some((s) => s.id === selectedService) ? selectedService : available[0]?.id ?? "";
   const [error, setError] = useState("");
-  if (user && !user.emailVerified) return <VerificationNotice />;
+  const [dragging, setDragging] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [posted, setPosted] = useState("");
+  if (!user?.emailVerified || user.role !== "owner") return null;
+  if (!initial) return <Panel title={t("Sin servicios disponibles", "No available services")}>
+    <a className="text-link" href="#/catalog">{t("Consultar el catálogo", "Browse the catalog")}</a>
+  </Panel>;
   if (
     (route.params.has("professional") && !recipient) ||
     (route.params.has("service") &&
@@ -83,13 +77,31 @@ export function RequestPage({
       ))
   )
     return <Missing language={language} />;
-  const available = services.filter(
-    (s) =>
-      s.categoryId === categoryId &&
-      (!recipient || recipient.serviceIds.includes(s.id)),
-  );
+  function addPhotos(additions: File[]) {
+    if (!additions.length) return;
+    if (
+      photos.length + additions.length > 2 ||
+      additions.some(
+        (file) =>
+          !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+          !file.size ||
+          file.size > 5 * 1024 * 1024,
+      )
+    ) {
+      setError(
+        t(
+          "Selecciona hasta dos imágenes JPEG, PNG o WebP de hasta 5 MB cada una.",
+          "Select up to two JPEG, PNG or WebP images, up to 5 MB each.",
+        ),
+      );
+      return;
+    }
+    setError("");
+    setPhotos([...photos, ...additions]);
+  }
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     const data = new FormData(event.currentTarget);
     const title = String(data.get("title")).trim();
     const location = String(data.get("location")).trim();
@@ -110,6 +122,12 @@ export function RequestPage({
       );
       return;
     }
+    const urlParams = new URLSearchParams(window.location.search);
+    const campaign = (key: string) => (route.params.get(key) ?? urlParams.get(key) ?? "").trim().toLowerCase();
+    let origin: LeadOrigin = recipient ? "profile" : "marketplace";
+    if (route.params.get("source") === "directory") origin = "directory";
+    else if (campaign("gclid") || ["paid", "cpc", "ppc", "paid_social"].includes(campaign("utm_medium"))) origin = "advertising";
+    else if (["google", "gbp", "google_business_profile"].includes(campaign("utm_source"))) origin = "google";
     const value = {
       title,
       location,
@@ -118,89 +136,51 @@ export function RequestPage({
       categoryId,
       serviceId,
       date: String(data.get("date")),
+      origin,
       ...(recipient ? { professionalId: recipient.id } : {}),
     };
-    if (guest) {
-      if (submitting.current) return;
-      submitting.current = true;
-      setBusy(true);
-      setError("");
-      try {
-        const remote = await demoPost("/api/demo/guest-requests", {
-          id: submissionId,
-          value,
-          contact: {
-            name: String(data.get("contactName")).trim(),
-            email: String(data.get("contactEmail")).trim(),
-            phone: String(data.get("contactPhone")).trim(),
-          },
+    setBusy(true);
+    setError("");
+    let id = posted;
+    try {
+      if (!id) {
+        let saved: Promise<unknown> | undefined;
+        id = send({ type: "request", value }, (promise) => {
+          saved = promise;
         });
-        if (!remote.requests.some((request) => request.id === submissionId))
-          throw Error("Request missing");
-        try {
-          sessionStorage.removeItem(draftKey);
-        } catch {
-          /* Submission is already saved. */
-        }
-        setSubmitted(true);
-      } catch {
-        setError(
-          t(
-            "No se pudo enviar la solicitud. Revisa la conexión e inténtalo de nuevo.",
-            "Could not submit the request. Check your connection and try again.",
-          ),
-        );
-      } finally {
-        submitting.current = false;
-        setBusy(false);
+        if (!id) return;
+        await saved;
+        setPosted(id);
       }
-    } else {
-      const id = send({ type: "request", value });
-      try {
-        sessionStorage.removeItem(draftKey);
-      } catch {
-        /* Continue without draft storage. */
+      for (const photo of photos) {
+        await apiRequest("/api/files", {
+          targetId: id,
+          purpose: "reference",
+          name: photo.name.slice(0, 120),
+          data: await readFileData(photo),
+        });
+        setPhotos((items) => items.filter((item) => item !== photo));
       }
-      navigate(`/workspace/owner/requests/${id}`);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : t(
+              "No se pudo completar el envío.",
+              "Unable to complete submission.",
+            ),
+      );
+      return;
+    } finally {
+      setBusy(false);
     }
+    try {
+      sessionStorage.removeItem(draftKey);
+    } catch {
+      /* The request can continue without browser storage. */
+    }
+    navigate(`/workspace/owner/requests/${id}`);
   };
-  if (submitted)
-    return (
-      <Panel title={t("Solicitud enviada", "Request submitted")}>
-        <p role="status" className="eco-success">
-          {recipient
-            ? t(
-                `Tu solicitud se ha guardado para ${recipient.name}.`,
-                `Your request has been saved for ${recipient.name}.`,
-              )
-            : t(
-                "Tu solicitud se ha guardado para los contratistas de la especialidad.",
-                "Your request has been saved for contractors in this specialty.",
-              )}
-        </p>
-        <p>
-          {t(
-            "El contratista podrá consultar tus datos de contacto para responderte.",
-            "The contractor can use your contact details to respond.",
-          )}
-        </p>
-        <p className="eco-note">
-          {t("Referencia", "Reference")} {submissionId}
-        </p>
-        <div className="eco-actions">
-          <Button asChild>
-            <a href="#/register">
-              {t("Crear una cuenta", "Create an account")}
-            </a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href="#/professionals">
-              {t("Omitir y seguir explorando", "Skip and keep exploring")}
-            </a>
-          </Button>
-        </div>
-      </Panel>
-    );
   return (
     <>
       <PageTitle
@@ -221,53 +201,12 @@ export function RequestPage({
                 new FormData(event.currentTarget).entries(),
               );
               try {
-                sessionStorage.setItem(
-                  draftKey,
-                  JSON.stringify({ ...values, submissionId }),
-                );
+                sessionStorage.setItem(draftKey, JSON.stringify(values));
               } catch {
                 /* The form remains usable without draft storage. */
               }
             }}
           >
-            {guest && !skipAccount && (
-              <div className="eco-notice">
-                <h3>
-                  {t(
-                    "¿Quieres usar tu cuenta?",
-                    "Would you like to use your account?",
-                  )}
-                </h3>
-                <p>
-                  {t(
-                    "Puedes solicitar tu presupuesto como invitado o iniciar sesión para gestionarlo desde tu espacio.",
-                    "Request a quote as a guest or sign in to manage it in your workspace.",
-                  )}
-                </p>
-                <div className="eco-actions">
-                  <Button asChild variant="outline">
-                    <a href={accountHref("/login")}>
-                      {t("Iniciar sesión", "Sign in")}
-                    </a>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <a href={accountHref("/register")}>
-                      {t("Crear cuenta", "Create account")}
-                    </a>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setSkipAccount(true)}
-                  >
-                    {t(
-                      "Omitir y continuar como invitado",
-                      "Skip and continue as guest",
-                    )}
-                  </Button>
-                </div>
-              </div>
-            )}
             {recipient && (
               <div className="eco-notice">
                 {t("Solicitud dirigida a", "Request addressed to")}{" "}
@@ -295,11 +234,11 @@ export function RequestPage({
                   onChange={(e) => {
                     setCategory(e.target.value);
                     setService(
-                      services.find((s) => s.categoryId === e.target.value)!.id,
+                      offers.find((s) => s.categoryId === e.target.value)?.id ?? "",
                     );
                   }}
                 >
-                  {categories.map((c) => (
+                  {categories.filter((c) => offers.some((s) => s.categoryId === c.id)).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name[language]}
                     </option>
@@ -327,6 +266,7 @@ export function RequestPage({
                 maxLength={160}
                 defaultValue={
                   draft.location ??
+                  route.params.get("location")?.slice(0, 160) ??
                   (recipient ? `${recipient.city}, ${recipient.country}` : "")
                 }
                 placeholder="Caracas, Venezuela"
@@ -370,53 +310,96 @@ export function RequestPage({
                 <Input
                   name="date"
                   type="date"
-                  defaultValue={draft.date ?? ""}
+                  defaultValue={draft.date ?? route.params.get("date") ?? ""}
                 />
               </Field>
             </div>
-            {guest && (
-              <fieldset>
-                <legend className="font-semibold">
-                  {t("Tus datos de contacto", "Your contact details")}
-                </legend>
-                <p className="eco-note">
+            <fieldset className="grid gap-2" disabled={busy || Boolean(posted)}>
+              <legend className="mb-2 font-semibold">
+                {t(
+                  "Imágenes de referencia (opcional)",
+                  "Reference images (optional)",
+                )}
+              </legend>
+              <label
+                className="request-photo-drop"
+                data-dragging={dragging}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!busy && !posted) setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  if (!busy && !posted)
+                    addPhotos(Array.from(event.dataTransfer.files));
+                }}
+              >
+                <PiImage aria-hidden="true" size={30} />
+                <strong>
                   {t(
-                    "El contratista utilizará estos datos para responder a tu solicitud.",
-                    "The contractor will use these details to respond to your request.",
+                    "Arrastra y suelta tus imágenes aquí",
+                    "Drag and drop your images here",
                   )}
-                </p>
-                <div className="eco-form-grid">
-                  <Field label={t("Nombre de contacto", "Contact name")}>
-                    <Input
-                      name="contactName"
-                      defaultValue={draft.contactName ?? ""}
-                      autoComplete="name"
-                      required
-                      minLength={2}
-                      maxLength={100}
-                    />
-                  </Field>
-                  <Field label={t("Correo electrónico", "Email address")}>
-                    <Input
-                      name="contactEmail"
-                      defaultValue={draft.contactEmail ?? ""}
-                      type="email"
-                      autoComplete="email"
-                      required
-                      maxLength={160}
-                    />
-                  </Field>
-                  <Field label={t("Teléfono (opcional)", "Phone (optional)")}>
-                    <Input
-                      name="contactPhone"
-                      defaultValue={draft.contactPhone ?? ""}
-                      type="tel"
-                      autoComplete="tel"
-                      maxLength={40}
-                    />
-                  </Field>
+                </strong>
+                <span>
+                  {t(
+                    "o selecciona archivos de tu dispositivo",
+                    "or choose files from your device",
+                  )}
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label={t(
+                    "Añade hasta dos imágenes del proyecto",
+                    "Add up to two project images",
+                  )}
+                  onChange={(event) => {
+                    addPhotos(Array.from(event.currentTarget.files || []));
+                    event.currentTarget.value = "";
+                  }}
+                />
+              </label>
+              <small>
+                {t(
+                  "JPEG, PNG o WebP · 5 MB por imagen. Los contratistas que reciban la solicitud podrán verlas.",
+                  "JPEG, PNG or WebP · 5 MB per image. Contractors who receive the request can view them.",
+                )}
+              </small>
+              {photos.map((photo, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="break-all">{photo.name}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() =>
+                      setPhotos(photos.filter((_, index) => index !== i))
+                    }
+                  >
+                    {t("Quitar", "Remove")}
+                  </Button>
                 </div>
-              </fieldset>
+              ))}
+            </fieldset>
+            {posted && !busy && (
+              <p>
+                {t(
+                  "Solicitud creada. Puedes reintentar la carga o abrir su detalle.",
+                  "Request created. Retry the upload or open the request.",
+                )}{" "}
+                <a
+                  className="underline"
+                  href={"#/workspace/owner/requests/" + posted}
+                >
+                  {t("Ver solicitud", "View request")}
+                </a>
+              </p>
             )}
             {error && (
               <p role="alert" className="eco-error">
@@ -426,33 +409,24 @@ export function RequestPage({
             <Button type="submit" disabled={busy}>
               {busy
                 ? t("Enviando…", "Sending…")
-                : guest
-                  ? t("Enviar solicitud de presupuesto", "Submit quote request")
+                : posted
+                  ? t("Reintentar carga", "Retry upload")
                   : t("Publicar solicitud de prueba", "Post demo request")}
               <PiArrowRight />
             </Button>
             <p className="eco-note">
               {t(
-                "Solicitud de demostración guardada en el proyecto. Los profesionales y presupuestos son de prueba.",
-                "Demo request saved in the project. Professionals and quotes are sample data.",
+                recipient
+                  ? "Esta solicitud se envía al contratista seleccionado."
+                  : "Los contratistas VIP compatibles reciben tu solicitud primero. Cinco minutos después se abre a los demás profesionales compatibles.",
+                recipient
+                  ? "Your request goes to the selected contractor."
+                  : "Matching VIP contractors receive your request first. Other matching contractors can see it after five minutes.",
               )}
             </p>
           </form>
         </Panel>
         <aside className="request-help">
-          {guest && (
-            <div className="eco-notice">
-              <p>
-                {t(
-                  "Puedes continuar como invitado. Si prefieres usar tu espacio, inicia sesión cuando quieras.",
-                  "You can continue as a guest. Sign in at any time to use your workspace.",
-                )}
-              </p>
-              <a className="underline" href={accountHref("/login")}>
-                {t("Iniciar sesión", "Sign in")}
-              </a>
-            </div>
-          )}
           <span className="request-help-icon">
             <PiArrowUpRight />
           </span>
@@ -471,12 +445,8 @@ export function RequestPage({
             </li>
             <li>
               {t(
-                guest
-                  ? "Deja tus datos para que el contratista pueda responderte."
-                  : "Recibe propuestas en tu espacio.",
-                guest
-                  ? "Leave your contact details so the contractor can respond."
-                  : "Receive proposals in your workspace.",
+                "Recibe propuestas en tu espacio.",
+                "Receive proposals in your workspace.",
               )}
             </li>
             <li>
@@ -488,12 +458,8 @@ export function RequestPage({
           </ol>
           <p>
             {t(
-              guest
-                ? "Puedes completar y enviar tu solicitud sin crear una cuenta."
-                : "Sigue las respuestas y los avances de tu proyecto desde el dashboard del consumidor.",
-              guest
-                ? "You can complete and submit your request without creating an account."
-                : "Follow responses and project progress from your consumer dashboard.",
+              "Sigue las respuestas desde tu dashboard.",
+              "Follow replies from your dashboard.",
             )}
           </p>
         </aside>

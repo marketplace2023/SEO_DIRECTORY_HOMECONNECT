@@ -1,0 +1,230 @@
+.owner-admin {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.owner-admin-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  font-weight: 750;
+  color: #1d2934;
+}
+.owner-admin-title svg,
+.owner-activity svg {
+  color: #b41020;
+  flex: none;
+}
+.owner-intro {
+  margin: -5px 0 0;
+  color: #46566a;
+  font-size: 0.82rem;
+}
+.owner-admin .owner-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.owner-toolbar,
+.owner-controls,
+.owner-tabs,
+.owner-shortcuts,
+.owner-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.owner-toolbar,
+.owner-pagination {
+  justify-content: space-between;
+}
+.owner-tabs [aria-pressed="true"] {
+  background: #af1020;
+  border-color: #af1020;
+  color: #fff;
+}
+.owner-controls input {
+  width: min(245px, 68vw);
+  padding: 6px 9px;
+  border: 1px solid #d6dee7;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 0.76rem;
+}
+.owner-controls input::placeholder {
+  color: #536371;
+}
+.owner-filters {
+  background: #f7f9fb;
+  border: 1px solid #e4ebf2;
+  border-radius: 8px;
+  padding: 10px;
+}
+.owner-filters[hidden] {
+  display: none;
+}
+.owner-filters > button {
+  align-self: end;
+}
+.owner-admin .adm-button {
+  white-space: normal;
+}
+.owner-main,
+.owner-analytics {
+  display: grid;
+  gap: 10px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.8fr) minmax(248px, 1fr);
+}
+.owner-analytics {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.owner-main > *,
+.owner-analytics > * {
+  min-width: 0;
+}
+.owner-main td {
+  vertical-align: middle;
+}
+.owner-main .adm-table-scroll td:last-child {
+  min-width: 100px;
+}
+.owner-main .adm-table-scroll .adm-actions {
+  gap: 4px;
+}
+.owner-main .adm-table-scroll .adm-button {
+  padding: 3px 6px;
+}
+.owner-person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  min-width: 92px;
+}
+.owner-person > span {
+  display: grid;
+  place-items: center;
+  background: #edf2fa;
+  color: #145180;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.owner-person[aria-pressed="true"] b {
+  text-decoration: underline;
+  color: #8d0a15;
+}
+.owner-pagination {
+  margin-top: 8px;
+  font-size: 0.75rem;
+}
+.owner-pagination > span {
+  margin-right: auto;
+}
+.owner-detail-heading {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.owner-detail-heading small {
+  display: block;
+  color: #536371;
+}
+.owner-detail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0 9px;
+  margin: 9px 0;
+  font-size: 0.77rem;
+}
+.owner-detail :is(dt, dd) {
+  border-bottom: 1px solid #edf0f3;
+  padding: 5px 1px;
+  overflow-wrap: anywhere;
+}
+.owner-detail dt {
+  font-weight: 650;
+}
+.owner-detail a,
+.owner-history a {
+  text-decoration: underline;
+  color: #8c1020;
+}
+.owner-history {
+  margin-top: 12px;
+  font-size: 0.77rem;
+}
+.owner-history h3 {
+  font-weight: 700;
+}
+.owner-history ul {
+  max-height: 280px;
+  overflow: auto;
+}
+.owner-history li,
+.owner-activity li {
+  border-bottom: 1px solid #edf0f3;
+  padding: 5px 0;
+}
+.owner-history small {
+  display: block;
+  color: #536371;
+}
+.owner-registration {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0 0 5px;
+  gap: 6px;
+  text-align: center;
+  font-size: 0.73rem;
+}
+.owner-registration li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.owner-registration-cell {
+  height: 88px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  gap: 3px;
+  border-bottom: 1px solid #ccd7e0;
+}
+.owner-registration-cell i {
+  margin: 0 auto;
+  width: 75%;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#6bb1f2, #1477cf);
+}
+.owner-activity {
+  margin-bottom: 8px;
+  font-size: 0.77rem;
+}
+.owner-activity li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 1100px) {
+  .owner-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 860px) {
+  .owner-analytics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 610px) {
+  .owner-admin .owner-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

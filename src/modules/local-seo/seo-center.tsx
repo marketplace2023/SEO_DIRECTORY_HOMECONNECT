@@ -30,7 +30,10 @@ import {
   TextField,
 } from "./management-panels";
 import { exportSeoJson, exportSeoCsv } from "./export";
-type Profile = { id: string; name: string; city: string };
+import { AdminSeoOverview } from "./admin-overview";
+import { countyById } from "@/domain/us-area";
+import { normalize } from "@/domain/types";
+type Profile = { id: string; name: string; city: string; county?: string; zip?: string };
 const sections = [
   ["overview", "Resumen"],
   ["profile", "NAP y perfil"],
@@ -42,11 +45,19 @@ const sections = [
   ["observations", "Citaciones y competidores"],
   ["reports", "Reportes e historial"],
 ];
-export function LocalSeoPage({ admin = false }: { admin?: boolean }) {
+export function LocalSeoPage({ admin = false, focusTeam = false, initialProfessional = "", initialSection = "" }: {
+  admin?: boolean;
+  focusTeam?: boolean;
+  initialProfessional?: string;
+  initialSection?: string;
+}) {
   const { user } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]),
-    [selected, setSelected] = useState(""),
+    [selected, setSelected] = useState(initialProfessional),
     [search, setSearch] = useState(""),
+    [county, setCounty] = useState(""),
+    [city, setCity] = useState(""),
+    [zip, setZip] = useState(""),
     [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -61,9 +72,16 @@ export function LocalSeoPage({ admin = false }: { admin?: boolean }) {
       active = false;
     };
   }, [user?.id]);
-  const professional = admin
-    ? profiles.find((p) => p.id === selected)?.id || profiles[0]?.id
-    : user?.professionalId;
+  const candidates = profiles.filter((p) => normalize([p.name, p.city, p.zip, p.county].join(" ")).includes(normalize(search.trim())));
+  const counties = [...new Set(candidates.flatMap(({ county }) => county ? [county] : []))].sort();
+  const countyProfiles = candidates.filter((p) => !county || p.county === county);
+  const cities = [...new Set(countyProfiles.map((p) => p.city).filter(Boolean))].sort();
+  const cityProfiles = countyProfiles.filter((p) => !city || p.city === city);
+  const zips = [...new Set(cityProfiles.flatMap(({ zip }) => zip ? [zip] : []))].sort();
+  const visible = cityProfiles.filter((p) => !zip || p.zip === zip);
+  const profile = visible.find((p) => p.id === selected) ?? visible[0];
+  const professional = admin ? profile?.id : user?.professionalId;
+  const internal = admin && user?.role === "admin";
   return (
     <section className="min-w-0 space-y-6" aria-label="Centro SEO local">
       <header className="flex flex-wrap items-start justify-between gap-5">
@@ -72,7 +90,7 @@ export function LocalSeoPage({ admin = false }: { admin?: boolean }) {
             <PiChartLineUp /> HOME CONNECT · SEO LOCAL
           </p>
           <h2 className="text-3xl font-bold tracking-tight">
-            {admin ? "Centro SEO local" : "Mi SEO local"}
+            {internal ? "SEO local / GBP" : admin ? "Centro SEO local" : "Mi SEO local"}
           </h2>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-neutral-500">
             {admin
@@ -81,12 +99,12 @@ export function LocalSeoPage({ admin = false }: { admin?: boolean }) {
           </p>
         </div>
         {admin && (
-          <div className="grid w-full gap-3 sm:w-80">
+          <div className="seo-admin-profile-filters">
             <Field label="Buscar contratista">
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Nombre o ciudad"
+                placeholder="Nombre, ciudad o ZIP"
               />
             </Field>
             <Field label="Negocio a gestionar">
@@ -94,45 +112,53 @@ export function LocalSeoPage({ admin = false }: { admin?: boolean }) {
                 value={professional || ""}
                 onChange={(e) => setSelected(e.target.value)}
               >
-                {profiles
-                  .filter(
-                    (p) =>
-                      p.id === professional ||
-                      `${p.name} ${p.city}`
-                        .toLowerCase()
-                        .includes(search.toLowerCase()),
-                  )
-                  .map((p) => (
+                {!visible.length && <option value="">Sin coincidencias</option>}
+                {visible.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} · {p.city}
                     </option>
                   ))}
               </NativeSelect>
             </Field>
+            {internal && <>
+              <Field label="Condado"><NativeSelect value={county} onChange={(event) => { setCounty(event.target.value); setCity(""); setZip(""); }}>
+                <option value="">Todos</option>{counties.map((id) => <option key={id} value={id}>{countyById.get(id) ?? id}</option>)}
+              </NativeSelect></Field>
+              <Field label="Ciudad"><NativeSelect value={city} onChange={(event) => { setCity(event.target.value); setZip(""); }}>
+                <option value="">Todas</option>{cities.map((name) => <option key={name}>{name}</option>)}
+              </NativeSelect></Field>
+              <Field label="ZIP"><NativeSelect value={zip} onChange={(event) => setZip(event.target.value)}>
+                <option value="">Todos</option>{zips.map((code) => <option key={code}>{code}</option>)}
+              </NativeSelect></Field>
+            </>}
           </div>
         )}
       </header>
       {error && <p role="alert">{error}</p>}
+      {focusTeam && user?.role === "admin" && !user.platformAccess && <SeoUsers profiles={profiles} initiallyOpen />}
       {professional ? (
-        <Workspace key={professional} professional={professional} />
+        <Workspace key={professional} professional={professional} initialSection={initialSection} internal={internal}
+          territory={profile ? [profile.county && countyById.get(profile.county), profile.city, profile.zip].filter(Boolean).join(", ") : ""} />
       ) : (
         <Empty
           title={
             admin
-              ? "No tienes contratistas asignados"
+              ? profiles.length ? "No hay contratistas para estos filtros" : "No tienes contratistas asignados"
               : "Tu cuenta necesita una ficha profesional vinculada"
           }
         />
       )}
-      {user?.role === "admin" && <SeoUsers profiles={profiles} />}
+      {!focusTeam && user?.role === "admin" && !user.platformAccess && <SeoUsers profiles={profiles} />}
     </section>
   );
 }
-function Workspace({ professional }: { professional: string }) {
+function Workspace({ professional, initialSection, internal, territory }: {
+  professional: string; initialSection: string; internal: boolean; territory: string;
+}) {
   const [data, setData] = useState<SeoWorkspace | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [tab, setTab] = useState("overview"),
+    [tab, setTab] = useState(sections.some(([value]) => value === initialSection) ? initialSection : "overview"),
     [message, setMessage] = useState("");
   const [from, setFrom] = useState(""),
     [until, setUntil] = useState(""),
@@ -241,6 +267,7 @@ function Workspace({ professional }: { professional: string }) {
           </TabsList>
         </div>
         <TabsContent value="overview" className="space-y-6">
+          {internal ? <AdminSeoOverview workspace={data} openTab={setTab} territory={territory} /> : <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat
               label="Perfil SEO"
@@ -318,6 +345,7 @@ function Workspace({ professional }: { professional: string }) {
               métricas de Google.
             </p>
           </Panel>
+          </>}
         </TabsContent>
         <TabsContent value="profile">
           <NapPanel workspace={data} act={act} busy={busy} />
@@ -584,7 +612,7 @@ function LocalInvitation({ id }: { id: string }) {
     </div>
   );
 }
-function SeoUsers({ profiles }: { profiles: Profile[] }) {
+function SeoUsers({ profiles, initiallyOpen = false }: { profiles: Profile[]; initiallyOpen?: boolean }) {
   const [users, setUsers] = useState<AuthUser[]>([]),
     [selected, setSelected] = useState<AuthUser | null>(null),
     [busy, setBusy] = useState(false),
@@ -595,7 +623,7 @@ function SeoUsers({ profiles }: { profiles: Profile[] }) {
       .catch(() => {});
   }, []);
   return (
-    <details className="rounded-xl border bg-white p-5">
+    <details className="rounded-xl border bg-white p-5" open={initiallyOpen || undefined}>
       <summary className="cursor-pointer font-semibold">
         Equipo SEO · usuarios y asignaciones
       </summary>

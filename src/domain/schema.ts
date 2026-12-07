@@ -1,7 +1,14 @@
 import { z } from "zod";
+import { leadMetadata, leadOrigin } from "./lead-distribution";
+import { budgetCents, budgetLineSchema, estimatingSchema } from "./estimating";
 import { socialLinksSchema } from "./social-links";
+import { profileDetails } from "./public-profile";
+import { privateCompany } from "./contractor-settings";
 import { guestContactSchema } from "./quote-input";
+import { projectPlan, projectUpdate } from "./project-tracking";
 import type { DemoState } from "./types";
+import { territorySchema } from "./coverage-network";
+import { credentialAlertWindow, credentialDetails, credentialReview, verificationBadgeKinds } from "./credentials";
 import { categories, services } from "@/data/catalog";
 const text = z.string();
 const localized = z.object({ es: text, en: text });
@@ -11,10 +18,12 @@ const credential = z.object({
   status: z.enum(["declared", "pending", "verified", "rejected"]),
   reference: text,
   note: text,
+  details: credentialDetails.optional(),
+  review: credentialReview.optional(),
 });
 
 /** Validate references as well as shape when restoring local demo data. */
-export function hasValidRelations(state: DemoState): boolean {
+export function hasValidRelations(state: DemoState, allowEmptyDirectory = false): boolean {
   const unique = (items: { id: string }[]) =>
     items.every((item) => item.id.length > 0) &&
     new Set(items.map((item) => item.id)).size === items.length;
@@ -27,8 +36,10 @@ export function hasValidRelations(state: DemoState): boolean {
   const proposals = new Map(
     state.proposals.map((proposal) => [proposal.id, proposal]),
   );
+  const estimating = state.estimating;
+  const parts = new Map(estimating?.parts.map((part) => [part.id, part]));
   return (
-    state.professionals.length > 0 &&
+    (allowEmptyDirectory || state.professionals.length > 0) &&
     [
       state.professionals,
       state.requests,
@@ -61,8 +72,32 @@ export function hasValidRelations(state: DemoState): boolean {
     ) &&
     state.proposals.every(
       (proposal) =>
-        people.has(proposal.professionalId) && requests.has(proposal.requestId),
+        people.has(proposal.professionalId) &&
+        requests.has(proposal.requestId) &&
+        (!proposal.lines ||
+          (proposal.lines.length > 0 &&
+            new Set(proposal.lines.map((line) => line.partId)).size ===
+              proposal.lines.length &&
+            budgetCents(proposal.lines) / 100 === proposal.amount)),
     ) &&
+    (!estimating ||
+      (unique(estimating.parts) &&
+        unique(estimating.valuations) &&
+        estimating.parts.every((part) => people.has(part.professionalId)) &&
+        estimating.measurements.every(
+          (row) =>
+            row.quantity > 0 &&
+            requests.has(row.requestId) &&
+            parts.get(row.partId)?.professionalId === row.professionalId,
+        ) &&
+        new Set(
+          estimating.measurements.map((row) =>
+            JSON.stringify([row.requestId, row.partId]),
+          ),
+        ).size === estimating.measurements.length &&
+        estimating.valuations.every(
+          (row) => proposals.get(row.proposalId)?.status === "accepted",
+        ))) &&
     state.projects.every((project) => {
       const proposal = proposals.get(project.proposalId);
       return (
@@ -87,6 +122,9 @@ export function hasValidRelations(state: DemoState): boolean {
 export const stateSchema: z.ZodType<DemoState> = z.object({
   version: z.literal(1),
   seedRevision: z.number().optional(),
+  credentialAlertDays: credentialAlertWindow.optional(),
+  territory: territorySchema.optional(),
+  estimating: estimatingSchema.optional(),
   professionals: z.array(
     z.object({
       id: text,
@@ -98,6 +136,9 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       serviceAreaBusiness: z.boolean().optional(),
       categoryId: text,
       socialLinks: socialLinksSchema.optional(),
+      publicProfile: profileDetails.optional(),
+      company: privateCompany.optional(),
+      suspension: z.object({ reason: text, at: z.iso.datetime(), until: z.iso.datetime().optional() }).optional(),
       serviceIds: z.array(text),
       city: text,
       region: text,
@@ -115,9 +156,20 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       rating: z.number().min(0).max(5),
       img: text,
       bio: localized,
+      vip: z.boolean().optional(),
+      vipWindows: z.array(z.object({start: z.iso.date(), end: z.iso.date()})).optional(),
+      vipRequested: z.boolean().optional(),
       publication: z.enum(["published", "draft"]),
+      verifiedBadgeKinds: z.array(z.enum(verificationBadgeKinds)).optional(),
       credentials: z.array(credential),
-      portfolio: z.array(z.object({ id: text, title: localized, image: text })),
+      portfolio: z.array(
+        z.object({
+          id: text,
+          title: localized,
+          image: text,
+          kind: z.enum(["work", "photo"]).optional(),
+        }),
+      ),
     }),
   ),
   requests: z.array(
@@ -134,7 +186,11 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       budget: z.number().nonnegative().nullable(),
       date: text,
       createdAt: text,
+      publicAt: z.string().datetime().optional(),
+      origin: leadOrigin.optional(),
+      lead: leadMetadata.optional(),
       status: z.enum(["open", "awarded", "cancelled"]),
+      assignedArea: text.optional(),
     }),
   ),
   proposals: z.array(
@@ -145,9 +201,16 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       professionalId: text,
       amount: z.number().positive(),
       currency: z.literal("USD"),
+      lines: z.array(budgetLineSchema).optional(),
       days: z.number().int().positive(),
       description: text,
       createdAt: text,
+      ownerReview: z
+        .object({
+          decision: z.enum(["changes", "reject"]),
+          note: z.string().max(1600),
+        })
+        .optional(),
       status: z.enum(["submitted", "accepted", "declined"]),
     }),
   ),
@@ -160,8 +223,25 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       professionalId: text,
       amount: z.number().positive(),
       status: z.enum(["active", "completed"]),
+      createdAt: z.iso.datetime().optional(),
+      plan: projectPlan.optional(),
+      updates: z
+        .array(
+          projectUpdate.extend({
+            id: text,
+            at: z.iso.datetime(),
+            editedAt: z.iso.datetime().optional(),
+          }),
+        )
+        .max(200)
+        .optional(),
       milestones: z.array(
-        z.object({ id: text, title: localized, done: z.boolean() }),
+        z.object({
+          id: text,
+          title: localized,
+          done: z.boolean(),
+          due: z.iso.date().optional(),
+        }),
       ),
     }),
   ),
@@ -171,8 +251,11 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
     z.object({
       id: text,
       professionalId: text,
+      ownerName: text.optional(),
       sender: z.enum(["owner", "contractor"]),
       ownerId: text.optional(),
+      reviewProjectId: text.optional(),
+      billing: z.object({ projectId: text, invoiceId: z.uuid() }).optional(),
       text,
       createdAt: text,
     }),
@@ -191,6 +274,7 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
     z.object({
       id: text,
       at: text,
+      actorId: text.optional(),
       actor: z.enum([
         "visitor",
         "owner",

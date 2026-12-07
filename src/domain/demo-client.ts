@@ -23,6 +23,6 @@ export async function demoPost(
   });
   if (!response.ok) throw Error("Demo service unavailable");
   const parsed = stateSchema.parse(await response.json());
-  if (!hasValidRelations(parsed)) throw Error("Invalid shared demo state");
+  if (!hasValidRelations(parsed, true)) throw Error("Invalid shared demo state");
   return parsed;
 }

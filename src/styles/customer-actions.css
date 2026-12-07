@@ -12,7 +12,7 @@
   height: 23px;
 }
 .header-icon-action:hover {
-  background: #fff1f1;
+  background: var(--brand-tint);
   color: var(--primary);
 }
 .header-action-count {
@@ -62,7 +62,7 @@
 }
 .header-services-menu a:hover {
   color: var(--primary);
-  background: #fff5f5;
+  background: #eff6fc;
 }
 .header-services-menu .header-all-services {
   display: flex;
@@ -78,13 +78,55 @@
 .site-header.has-search .header-actions .account-button > span {
   display: none;
 }
+.profile-services-grid.service-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
 .profile-service-choice {
   display: grid;
-  gap: 9px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 5px;
   min-width: 0;
 }
 .profile-service-choice .service-tile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
+  min-height: 44px;
+  padding: 7px 8px;
+  border-radius: 8px;
+}
+.profile-service-choice .service-tile h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: .78rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.profile-service-choice .service-tile > svg {
+  position: static;
+  flex: none;
+  width: .8rem;
+  height: .8rem;
+}
+.profile-service-choice > button:last-child {
+  height: auto;
+  min-height: 28px;
+  padding: 3px 4px;
+  white-space: normal;
+  font-size: .74rem;
+  line-height: 1.15;
+}
+@media (max-width: 520px) {
+  .profile-services-grid.service-grid { gap: 5px; }
+  .profile-service-choice .service-tile { padding: 6px; }
+  .profile-service-choice .service-tile > span,
+  .profile-service-choice .service-tile > svg { display: none; }
+  .profile-service-choice > button:last-child { font-size: .68rem; }
 }
 .cart-services {
   padding: 0;
@@ -121,6 +163,131 @@
 }
 .notification-list p {
   overflow-wrap: anywhere;
+}
+.header-notifications {
+  position: relative;
+}
+.header-notifications > button[aria-expanded="true"] {
+  background: #edf5fc;
+  color: var(--primary);
+}
+.header-notifications-panel {
+  position: absolute;
+  z-index: 65;
+  top: calc(100% + 10px);
+  right: -12px;
+  width: min(365px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid #eee7e7;
+  border-radius: 16px;
+  background: white;
+  color: #231b1c;
+  box-shadow: 0 16px 48px #25171928;
+}
+.notification-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid #f1eeee;
+}
+.notification-panel-heading h2 {
+  font-size: 1.23rem;
+  font-weight: 750;
+}
+.notification-panel-heading a,
+.notification-panel-empty a {
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.notification-panel-heading a:hover,
+.notification-panel-empty a:hover {
+  text-decoration: underline;
+}
+.notification-panel-list {
+  display: grid;
+  max-height: min(440px, 48dvh);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.notification-panel-entry {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  border-radius: 10px;
+}
+.notification-panel-entry:hover,
+.notification-panel-entry:focus-visible {
+  background: #edf5fc;
+}
+.notification-panel-avatar {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f6eded;
+}
+.notification-panel-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.notification-panel-type {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #a71e36;
+  color: white;
+  font-size: 13px;
+}
+.notification-panel-copy {
+  display: grid;
+  gap: 3px;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+.notification-panel-copy > span {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: #51474a;
+}
+.notification-panel-copy time {
+  color: #78585e;
+  font-size: 0.72rem;
+}
+.notification-panel-empty {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  color: #51474a;
+  font-size: 0.86rem;
+}
+@media (max-width: 900px) {
+  .header-notifications {
+    position: static;
+  }
+  .header-notifications-panel {
+    top: 100%;
+    right: 12px;
+  }
 }
 @media (max-width: 1100px) {
   .site-header .header-inner {

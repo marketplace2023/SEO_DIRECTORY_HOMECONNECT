@@ -1,6 +1,9 @@
 import { AttachmentsPanel } from "./attachments-panel";
 import { ProjectFeedback } from "./pilot-panels";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useEffect, useState } from "react";
+import { lineCents } from "@/domain/estimating";
+import { isGuestOwner } from "@/domain/guest-quotes";
+import { projectProgress } from "@/domain/project-tracking";
 import {
   PiArrowRight,
   PiCheck,
@@ -8,8 +11,6 @@ import {
   PiChatCircleDots,
 } from "react-icons/pi";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useStore, allowedRequests } from "@/domain/store";
 import {
   money,
@@ -19,9 +20,51 @@ import {
 } from "@/domain/types";
 import { categoryName, serviceName } from "@/data/catalog";
 import { navigate } from "@/lib/navigation";
-import { Field, Panel, Empty, copy } from "./primitives";
+import { Panel, Empty, copy } from "./primitives";
 import { Missing } from "./public-pages";
 import { ClientEstimatePanel } from "./client-estimate";
+
+export function OpportunityClock({
+  release,
+  language,
+}: {
+  release: string;
+  language: Language;
+}) {
+  const deadline = Date.parse(release);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (deadline <= Date.now()) return;
+    const timer = setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= deadline) clearInterval(timer);
+    }, 500);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const t = copy(language);
+  if (!seconds)
+    return (
+      <small>
+        {t(
+          "Abierta a contratistas compatibles",
+          "Open to matching contractors",
+        )}
+      </small>
+    );
+  const time =
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  return (
+    <span className="eco-badge active">
+      {t(
+        "Acceso VIP · apertura general en ",
+        "VIP access · general release in ",
+      )}
+      {time}
+    </span>
+  );
+}
 
 export function RequestList({
   language,
@@ -53,6 +96,15 @@ export function RequestList({
         )
       }
     >
+      {contractor &&
+        state.professionals.find((p) => p.id === professionalId)?.vip && (
+          <p className="eco-note">
+            {t(
+              "VIP activo · Recibes las oportunidades de tu especialidad y zona cinco minutos antes de la apertura general.",
+              "VIP active · See matching opportunities in your area five minutes before general release.",
+            )}
+          </p>
+        )}
       {rows.length ? (
         <div className="eco-records">
           {rows.map((request) => (
@@ -130,6 +182,9 @@ export function RequestRow({
           {categoryName(request.categoryId, language)}
         </span>
         <h3>{request.title}</h3>
+        {request.status === "open" && request.publicAt && (
+          <OpportunityClock release={request.publicAt} language={language} />
+        )}
         <p>
           {request.location} · {serviceName(request.serviceId, language)}
         </p>
@@ -152,9 +207,11 @@ export function RequestRow({
 }
 export function RequestDetail({
   id,
+  selectedProposal,
   language,
   contractor = false,
 }: {
+  selectedProposal?: string | null;
   id: string;
   language: Language;
   contractor?: boolean;
@@ -162,8 +219,10 @@ export function RequestDetail({
   const { state, professionalId, send } = useStore();
   const t = copy(language);
   const request = state.requests.find((r) => r.id === id);
-  const [error, setError] = useState("");
   const accepting = useRef(false);
+  useEffect(() => {
+    if (selectedProposal) document.getElementById("proposal-" + selectedProposal)?.focus();
+  }, [selectedProposal, state.proposals]);
   const canView =
     request &&
     (!contractor ||
@@ -178,42 +237,23 @@ export function RequestDetail({
       (!contractor || p.professionalId === professionalId),
   );
   const own = proposals.find((p) => p.professionalId === professionalId);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const amount = Number(data.get("amount"));
-    const days = Number(data.get("days"));
-    const description = String(data.get("description")).trim();
-    if (
-      !Number.isFinite(amount) ||
-      amount <= 0 ||
-      !Number.isInteger(days) ||
-      days <= 0 ||
-      !description
-    ) {
-      setError(
-        t(
-          "Revisa el importe, el plazo y el alcance.",
-          "Check the amount, timeframe and scope.",
-        ),
-      );
-      return;
-    }
-    send({
-      type: "proposal",
-      value: { requestId: id, amount, days, description },
-    });
-    setError("");
-  };
   return (
     <div className="detail-columns">
       <div>
+        <AttachmentsPanel
+          targetId={request.id}
+          purpose="reference"
+          canUpload={!contractor}
+        />
         <AttachmentsPanel
           targetId={request.id}
           purpose="request"
           canUpload={!contractor}
         />
         <Panel title={request.title}>
+          {request.status === "open" && request.publicAt && (
+            <OpportunityClock release={request.publicAt} language={language} />
+          )}
           <span className={`eco-badge ${request.status}`}>
             {request.status === "open"
               ? t("Solicitud abierta", "Open request")
@@ -268,6 +308,20 @@ export function RequestDetail({
               )}
             </div>
           )}
+          {contractor &&
+            isGuestOwner(request.ownerId) &&
+            (request.professionalId === professionalId || own) && (
+              <Button asChild variant="outline">
+                <a
+                  href={`#/workspace/contractor/messages?${new URLSearchParams({ owner: request.ownerId })}`}
+                >
+                  {t(
+                    "Consultar conversación anterior",
+                    "Read past conversation",
+                  )}
+                </a>
+              </Button>
+            )}
           {!contractor && request.status === "open" && (
             <Button
               variant="outline"
@@ -291,7 +345,7 @@ export function RequestDetail({
                   (p) => p.id === proposal.professionalId,
                 );
                 return (
-                  <article className="proposal-card" key={proposal.id}>
+                  <article className="proposal-card" tabIndex={-1} id={"proposal-" + proposal.id} key={proposal.id}>
                     <span className={`eco-badge ${proposal.status}`}>
                       {proposal.status === "submitted"
                         ? t("Recibida", "Submitted")
@@ -301,7 +355,7 @@ export function RequestDetail({
                     </span>
                     <h3>{professional?.name}</h3>
                     <strong className="proposal-amount">
-                      {money(proposal.amount, language)}
+                      {money(proposal.amount, language, 2)}
                     </strong>
                     <p className="eco-note">
                       {proposal.days}{" "}
@@ -310,6 +364,17 @@ export function RequestDetail({
                     <p className="eco-body whitespace-pre-wrap">
                       {proposal.description}
                     </p>
+                    {proposal.lines && (
+                      <ul className="space-y-1">
+                        {proposal.lines.map((line) => (
+                          <li key={line.partId}>
+                            {line.name} · {line.quantity} {line.unit} ×{" "}
+                            {money(line.unitCents / 100, language, 2)} ={" "}
+                            {money(lineCents(line) / 100, language, 2)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {!contractor &&
                       proposal.status === "submitted" &&
                       request.status === "open" && (
@@ -365,49 +430,22 @@ export function RequestDetail({
       <aside>
         {contractor && !own && request.status === "open" ? (
           <Panel title={t("Prepara tu propuesta", "Prepare your proposal")}>
-            <form className="eco-form" onSubmit={submit}>
-              <Field label={t("Importe total · USD", "Total amount · USD")}>
-                <Input
-                  name="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                />
-              </Field>
-              <Field
-                label={t("Plazo estimado · días", "Estimated timeframe · days")}
-              >
-                <Input name="days" type="number" min="1" step="1" required />
-              </Field>
-              <Field
-                label={t(
-                  "Alcance, materiales y condiciones",
-                  "Scope, materials and terms",
-                )}
-              >
-                <Textarea
-                  name="description"
-                  rows={5}
-                  required
-                  maxLength={3000}
-                />
-              </Field>
-              {error && (
-                <p role="alert" className="eco-error">
-                  {error}
-                </p>
+            <p className="eco-body">
+              {t(
+                "Carga tus partidas y registra las mediciones para calcular el presupuesto de esta solicitud.",
+                "Add your line items and record measurements to calculate the estimate for this request.",
               )}
-              <Button type="submit">
-                {t("Enviar propuesta de prueba", "Send demo proposal")}
-              </Button>
-              <p className="eco-note">
-                {t(
-                  "No se contacta a personas reales. El propietario podrá comparar tu propuesta en su espacio.",
-                  "No real people are contacted. The homeowner can compare your proposal in their workspace.",
-                )}
-              </p>
-            </form>
+            </p>
+            <Button
+              onClick={() =>
+                navigate(
+                  "/workspace/contractor/proposals",
+                  new URLSearchParams({ request: request.id }),
+                )
+              }
+            >
+              {t("Preparar presupuesto", "Prepare estimate")}
+            </Button>
           </Panel>
         ) : (
           <Panel title={t("El siguiente paso", "The next step")}>
@@ -458,33 +496,30 @@ export function Projects({
     const professional = state.professionals.find(
       (p) => p.id === project.professionalId,
     );
-    const progress = Math.round(
-      (project.milestones.filter((m) => m.done).length /
-        project.milestones.length) *
-        100,
-    );
+    const progress = projectProgress(project);
     return (
       <div className="detail-columns">
         <Panel title={project.title}>
           <span className={`eco-badge ${project.status}`}>
             {project.status === "completed"
               ? t("Completado", "Completed")
-              : t("En marcha", "In progress")}
+              : project.plan?.paused ? t("En pausa", "Paused") : t("En marcha", "In progress")}
           </span>
           <p className="eco-body">
-            {professional?.name} · {money(project.amount, language)}
+            {professional?.name} · {money(project.amount, language, 2)}
           </p>
           <div className="project-progress">
             <progress value={progress} max={100} />
             <strong>{progress}%</strong>
           </div>
+          {project.updates?.[0] && <p className="eco-body">{project.updates[0].note}</p>}
           <div className="milestones">
             {project.milestones.map((m) => (
               <label key={m.id} className={m.done ? "done" : ""}>
                 <input
                   type="checkbox"
                   checked={m.done}
-                  disabled={!contractor || project.status === "completed"}
+                  disabled={!contractor || project.status === "completed" || project.plan?.paused}
                   onChange={() =>
                     send({
                       type: "milestone",
@@ -522,20 +557,20 @@ export function Projects({
               </div>
               <div>
                 <dt>{t("Importe · USD", "Amount · USD")}</dt>
-                <dd>{money(project.amount, language)}</dd>
+                <dd>{money(project.amount, language, 2)}</dd>
               </div>
               <div>
                 <dt>{t("Pago", "Payment")}</dt>
                 <dd>
-                  {hasEstimate
-                    ? t(
-                        "Según facturas de obra",
-                        "As shown on project invoices",
-                      )
-                    : t(
-                        "Sin cobro · demostración",
-                        "No charge · demonstration",
-                      )}
+                  {hasEstimate ? (
+                    t("Según facturas de obra", "As shown on project invoices")
+                  ) : contractor ? (
+                    t("En la web del contratista", "On the contractor website")
+                  ) : (
+                    <a className="text-link" href="#/cart">
+                      {t("Ir al carrito para pagar", "Go to cart to pay")}
+                    </a>
+                  )}
                 </dd>
               </div>
             </dl>
@@ -610,11 +645,7 @@ function ProjectCard({
   contractor: boolean;
 }) {
   const t = copy(language);
-  const progress = Math.round(
-    (project.milestones.filter((m) => m.done).length /
-      project.milestones.length) *
-      100,
-  );
+  const progress = projectProgress(project);
   return (
     <button
       className="project-card"
@@ -630,7 +661,7 @@ function ProjectCard({
           : t("En marcha", "In progress")}
       </span>
       <h3>{project.title}</h3>
-      <p>{money(project.amount, language)}</p>
+      <p>{money(project.amount, language, 2)}</p>
       <div className="project-progress">
         <progress value={progress} max={100} />
         <strong>{progress}%</strong>

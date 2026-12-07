@@ -1,0 +1,147 @@
+import { expect, test } from "./fixtures";
+
+test("El directorio muestra servicios cotizados, contratistas filtrados, mapa y cotización", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    "/#/professionals?category=remodeling&city=Miami&region=Florida",
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /remodelación.*Miami/i,
+  );
+  const filters = page.getByRole("complementary", {
+    name: "Filtros de contratistas",
+  });
+  const tools = page.getByRole("complementary", { name: "Cotización y mapa" });
+  const featured = page.getByRole("region", {
+    name: "Servicios más cotizados",
+  });
+  const results = page.getByRole("region", {
+    name: "Contratistas disponibles",
+  });
+  await expect(
+    featured.locator('a[href="#/services/remodeling-1"]'),
+  ).toBeVisible();
+  await expect(featured.locator("img")).toHaveCount(0);
+  await expect(
+    results.getByRole("button", { name: "Construcciones Ruiz", exact: true }),
+  ).toBeVisible();
+  await expect(
+    results.getByRole("button", { name: "Estudio Habita", exact: true }),
+  ).toBeVisible();
+  const preview = tools.getByRole("region", { name: "Mapa de contratistas" });
+  await expect(preview.locator(".leaflet-interactive").first()).toBeVisible();
+  const [left, middle, bottom, right] = await Promise.all([
+    filters.boundingBox(),
+    featured.boundingBox(),
+    results.boundingBox(),
+    tools.boundingBox(),
+  ]);
+  expect(left!.x).toBeLessThan(middle!.x);
+  expect(middle!.x).toBeLessThan(right!.x);
+  expect(middle!.y).toBeLessThan(bottom!.y);
+
+  await filters
+    .getByRole("combobox", { name: "Subcategoría", exact: true })
+    .selectOption("remodeling-installation");
+  await expect(page).toHaveURL(/subcategory=remodeling-installation/);
+  await expect(
+    results.getByRole("button", { name: "Construcciones Ruiz", exact: true }),
+  ).toBeVisible();
+
+  await tools
+    .getByRole("combobox", { name: "Servicio para cotizar" })
+    .selectOption("remodeling-1");
+  await tools.getByLabel("Ciudad o ZIP del proyecto").fill("33101");
+  await tools.getByLabel("Fecha deseada (opcional)").fill("2030-01-15");
+  await tools.getByRole("button", { name: "Comenzar cotización" }).click();
+  await expect(page).toHaveURL(
+    /#\/quote\?category=remodeling&service=remodeling-1&location=33101&date=2030-01-15/,
+  );
+  await expect(
+    page.getByRole("combobox", { name: "Servicio", exact: true }),
+  ).toHaveValue("remodeling-1");
+  await expect(page.getByLabel("Ciudad y país")).toHaveValue("33101");
+  await expect(page.getByLabel("Fecha deseada (opcional)")).toHaveValue(
+    "2030-01-15",
+  );
+});
+
+test("En móvil se pueden abrir los filtros y los resultados sin desbordar la página", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(
+    "/#/professionals?category=remodeling&city=Miami&region=Florida",
+  );
+  const filters = page.getByRole("complementary", {
+    name: "Filtros de contratistas",
+  });
+  await expect(filters).toHaveCSS("position", "static");
+  await expect(
+    page.getByRole("complementary", { name: "Cotización y mapa" }),
+  ).toHaveCSS("position", "static");
+  const category = filters.getByRole("combobox", {
+    name: "Categoría",
+    exact: true,
+  });
+  await expect(category).toBeHidden();
+  await filters.getByRole("button", { name: "Mostrar filtros" }).click();
+  await expect(category).toBeVisible();
+  await expect(category).toHaveValue("remodeling");
+  const results = page.getByRole("region", {
+    name: "Contratistas disponibles",
+  });
+  await results
+    .getByRole("button", { name: "Construcciones Ruiz", exact: true })
+    .click();
+  await expect(page).toHaveURL(/#\/professionals\/ruiz$/);
+  await page.goBack();
+  await expect(results).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
+test("Al bajar y subir el directorio, el listado se mueve y los laterales quedan fijos", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/professionals");
+  const filters = page.getByRole("complementary", {
+    name: "Filtros de contratistas",
+  });
+  const tools = page.getByRole("complementary", { name: "Cotización y mapa" });
+  const results = page.getByRole("region", {
+    name: "Contratistas disponibles",
+  });
+  await expect(results.getByRole("article").first()).toBeVisible();
+  await expect(tools.locator(".leaflet-interactive").first()).toBeVisible();
+
+  const columns = [filters, tools];
+  const readTop = () =>
+    Promise.all(
+      columns.map((column) =>
+        column.evaluate((element) => element.getBoundingClientRect().top),
+      ),
+    );
+  for (const column of columns) {
+    await expect(column).toHaveCSS("position", "sticky");
+    await expect(column).toHaveCSS("overflow-y", "visible");
+    await expect(column).toHaveCSS("max-height", "none");
+  }
+  const original = await readTop();
+  await page.evaluate(() => window.scrollTo({ top: 360, behavior: "instant" }));
+  const pinned = await readTop();
+  const contentTop = (await results.boundingBox())!.y;
+  await page.evaluate(() => window.scrollBy({ top: 180, behavior: "instant" }));
+  expect((await results.boundingBox())!.y).toBeLessThan(contentTop - 100);
+  expect(await readTop()).toEqual(pinned);
+  await page.evaluate(() =>
+    window.scrollBy({ top: -180, behavior: "instant" }),
+  );
+  expect(await readTop()).toEqual(pinned);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  expect(await readTop()).toEqual(original);
+});

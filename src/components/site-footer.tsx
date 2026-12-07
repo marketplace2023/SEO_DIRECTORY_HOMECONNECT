@@ -51,7 +51,7 @@ export function SiteFooter({
         ["#/workspace/owner/projects", es ? "Mis proyectos" : "My projects"],
         [
           "#/workspace/owner/favorites",
-          es ? "Profesionales guardados" : "Saved professionals",
+          es ? "Profesionales favoritos" : "Favorite professionals",
         ],
         ["#/register", es ? "Crear una cuenta" : "Create an account"],
       ],
@@ -170,7 +170,7 @@ export function SiteFooter({
           </div>
         </div>
         <div className="footer-directory-bottom">
-          <Brand onClick={() => onNavigate("/")} />
+          <Brand full onClick={() => onNavigate("/")} />
           <div>
             <p>© {new Date().getFullYear()} HOME CONNECT</p>
             <p>

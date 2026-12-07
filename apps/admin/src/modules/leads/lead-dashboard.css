@@ -1,0 +1,322 @@
+.lead-dashboard {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.lead-heading,
+.lead-actions,
+.lead-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.lead-heading {
+  justify-content: space-between;
+}
+.lead-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.lead-heading h1 svg {
+  color: #b81220;
+}
+.lead-heading p,
+.lead-note {
+  color: #475569;
+}
+.lead-filters {
+  align-items: end;
+}
+.lead-search {
+  flex: 1 1 230px;
+}
+.lead-filters label,
+.lead-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.lead-filters :is(input, select),
+.lead-form :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  padding: 6px 8px;
+  min-height: 35px;
+  color: #1e293b;
+  font-weight: 450;
+}
+.lead-metrics,
+.lead-trio,
+.lead-work {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.lead-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.lead-trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+.lead-work {
+  grid-template-columns: minmax(0, 2.35fr) minmax(235px, 1fr);
+  align-items: start;
+}
+.lead-trio > *,
+.lead-work > * {
+  min-width: 0;
+}
+.lead-metric {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto auto;
+  gap: 1px 9px;
+  align-items: center;
+  min-width: 0;
+  min-height: 74px;
+  padding: 8px;
+  border: 1px solid #dfe6ed;
+  border-radius: 9px;
+  background: linear-gradient(#fff, #f2f6fb);
+  text-align: left;
+  color: #152033;
+}
+.lead-metric[aria-pressed="true"] {
+  border-color: #bd1822;
+  box-shadow: 0 0 0 1px #bd1822;
+}
+.lead-metric svg {
+  grid-row: span 3;
+  font-size: 1.65rem;
+  color: #1877c6;
+}
+.lead-metric[data-tone="assigned"] svg {
+  color: #28801a;
+}
+.lead-metric[data-tone="pending"] svg {
+  color: #995700;
+}
+.lead-metric[data-tone="following"] svg {
+  color: #7634a4;
+}
+.lead-metric[data-tone="unqualified"] svg {
+  color: #b81220;
+}
+.lead-metric span,
+.lead-metric small {
+  font-size: 0.74rem;
+  color: #475569;
+}
+.lead-metric strong {
+  font-size: 1.46rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.lead-months {
+  min-height: 126px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 5px;
+  margin: 0;
+}
+.lead-months li {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  text-align: center;
+  grid-template-rows: auto auto 28px;
+  gap: 3px;
+}
+.lead-months li > div {
+  width: min(90%, 36px);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#68b6ff, #1578ca);
+}
+.lead-months small {
+  align-self: start;
+  font-size: 0.67rem;
+}
+.lead-funnel {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  margin: 0;
+}
+.lead-funnel li {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  align-items: center;
+  width: calc(100% - var(--step) * 8%);
+  background: #176cb7;
+  color: white;
+  padding: 4px 7px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.lead-funnel li:nth-child(2) {
+  background: #237620;
+}
+.lead-funnel li:nth-child(3) {
+  background: #56408b;
+}
+.lead-funnel li:nth-child(4) {
+  background: #b81220;
+}
+.lead-conversion {
+  text-align: center;
+  font-size: 0.8rem;
+}
+.lead-conversion strong {
+  color: #216820;
+}
+.lead-status {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 2px 7px;
+  background: #edf0f3;
+  color: #344458;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.lead-status[data-tone="assigned"] {
+  background: #def5dc;
+  color: #166534;
+}
+.lead-status[data-tone="pending"] {
+  background: #fff0bd;
+  color: #704300;
+}
+.lead-status[data-tone="following"] {
+  background: #deecfc;
+  color: #1764a0;
+}
+.lead-status[data-tone="unqualified"] {
+  background: #ffe2e5;
+  color: #9b1720;
+}
+.lead-work h2 > span {
+  margin-left: auto;
+  font-size: 0.72rem;
+}
+.lead-detail-list {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.lead-detail-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e8ecf0;
+}
+.lead-detail-list dt {
+  color: #475569;
+}
+.lead-detail-list dd {
+  text-align: end;
+  font-weight: 650;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lead-contractors {
+  display: grid;
+  gap: 5px;
+}
+.lead-contractors li {
+  display: grid;
+  grid-template-columns: minmax(78px, 1fr) minmax(35px, 0.7fr) auto;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+}
+.lead-contractors progress {
+  width: 100%;
+  accent-color: #176cb7;
+}
+.lead-dialog {
+  max-height: 90vh;
+  overflow: auto;
+}
+.lead-dialog h3 {
+  font-weight: 750;
+  margin-bottom: 5px;
+}
+.lead-form fieldset,
+.lead-history {
+  display: grid;
+  gap: 8px;
+}
+.lead-form fieldset > button {
+  justify-self: start;
+}
+.lead-description {
+  background: #f4f7fb;
+  padding: 8px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lead-history li {
+  border-bottom: 1px solid #e8ecf0;
+  padding-bottom: 4px;
+}
+.lead-history small {
+  color: #475569;
+  display: block;
+}
+.lead-note {
+  font-size: 0.75rem;
+}
+.lead-paused {
+  max-height: 115px;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+}
+.lead-paused label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 0;
+}
+.lead-dashboard [role="alert"],
+.lead-dialog [role="alert"] {
+  color: #a21625;
+}
+
+@media (max-width: 1050px) {
+  .lead-trio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lead-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .lead-trio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lead-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 450px) {
+  .lead-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

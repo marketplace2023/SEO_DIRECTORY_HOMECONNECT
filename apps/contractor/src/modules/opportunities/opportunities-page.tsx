@@ -1,6 +1,7 @@
-import { RequestList, RequestDetail } from "@/components/ecosystem/workflows";
+import { RequestDetail } from "@/components/ecosystem/workflows";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
+import { LeadsPage } from "../operations/leads-page";
 export function OpportunitiesPage({
   id,
   language,
@@ -17,6 +18,6 @@ export function OpportunitiesPage({
       contractor
     />
   ) : (
-    <RequestList language={language} contractor />
+    <LeadsPage key={professionalId} language={language} mode="requests" />
   );
 }

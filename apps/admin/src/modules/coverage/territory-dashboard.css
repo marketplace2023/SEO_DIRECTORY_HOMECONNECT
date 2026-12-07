@@ -1,0 +1,89 @@
+.territory-main {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr);
+  align-items: start;
+}
+.territory-main > * {
+  min-width: 0;
+}
+.territory-main .exec-county-map {
+  max-height: 205px;
+}
+.territory-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.territory-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.territory-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.territory-legend [aria-pressed="true"] {
+  border-color: #af1020;
+  color: #8d0a15;
+}
+.territory-zone-options {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #dde5ed;
+  border-radius: 6px;
+}
+.territory-zone-categories {
+  grid-column: 1 / -1;
+  font-size: 0.78rem;
+}
+.territory-zone-categories summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.territory-zone-categories > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px 10px;
+  max-height: 160px;
+  overflow: auto;
+  padding: 5px;
+}
+.territory-zone-categories label {
+  display: flex;
+  gap: 5px;
+  align-items: start;
+}
+.territory-zone-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+}
+.territory-file {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0;
+  font-size: 0.78rem;
+}
+.territory-file input {
+  max-width: 100%;
+}
+.territory-registrations summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 0.85rem;
+}
+@media (max-width: 1050px) {
+  .territory-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

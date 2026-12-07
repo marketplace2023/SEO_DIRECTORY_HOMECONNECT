@@ -168,7 +168,9 @@ test("registro profesional crea ficha propia, permite completarla y publicarla d
   await expect(
     page.getByText("Ficha en borrador", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Mi ficha FUR", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Perfil público", exact: true })
+    .click();
   await expect(
     page.getByRole("textbox", { name: "Nombre profesional", exact: true }),
   ).toHaveValue("Taller Color Caracas");

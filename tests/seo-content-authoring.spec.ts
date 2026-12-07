@@ -147,7 +147,7 @@ test("Contenido SEO: registrar post, reseña y noticia desde acciones visibles y
   });
   await mobile.getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(mobile).toHaveCount(0);
-  await page.goto(origins.contractor + "/#/workspace/contractor/local-seo");
+  await page.goto(origins.contractor + "/#/workspace/contractor/local-seo?section=center");
   await page.getByRole("tab", { name: "Contenido", exact: true }).click();
   await expect(
     page.getByRole("button", {

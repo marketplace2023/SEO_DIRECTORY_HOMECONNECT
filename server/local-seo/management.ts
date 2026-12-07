@@ -26,6 +26,7 @@ export const directorySchema = z.object({
   url: safeUrl.refine(Boolean),
   description: z.string().trim().max(2000),
   active: z.boolean(),
+  type: z.enum(["directory", "maps", "social", "profile", "community"]).optional(),
 });
 export function managementAction(
   project: SeoProject,
@@ -165,7 +166,7 @@ export function managementAction(
     const input = z
       .object({
         id: z.string().uuid().optional(),
-        type: z.enum(["post", "review", "news"]),
+        type: z.enum(["post", "review", "news", "update"]),
         title: text,
         body: z.string().trim().min(1).max(15000),
         image: safeUrl,

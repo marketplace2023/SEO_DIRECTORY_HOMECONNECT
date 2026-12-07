@@ -1,39 +1,86 @@
 import { SupportPanel } from "./pilot-panels";
+import { OwnerSearch } from "./owner-search";
+import { OwnerOverview } from "./owner-overview";
+import { OwnerSettingsPage } from "./owner-settings";
+import { useState } from "react";
+import { CompareProfessionals } from "./owner-compare";
+import { OwnerReviews } from "./owner-reviews";
+import "./owner-menu.css";
 import {
-  PiSquaresFour,
+  PiHouse,
+  PiMagnifyingGlass,
+  PiUsers,
+  PiFiles,
+  PiCalendarBlank,
+  PiShieldCheck,
+  PiCreditCard,
+  PiStar,
+  PiSealCheckFill,
+  PiCaretDown,
+  PiGear,
   PiClipboardText,
   PiFolderOpen,
   PiHeart,
   PiChatCircleDots,
-  PiGlobeHemisphereWest,
-  PiArrowUpRight,
 } from "react-icons/pi";
-import { useStore } from "@/domain/store";
 import { useAuth } from "@/auth/auth-provider";
 import { navigate, type Route } from "@/lib/navigation";
 import type { Language } from "@/domain/types";
-import { PageTitle, Panel, Stat, Empty, copy } from "./primitives";
-import { PersonCard, Missing } from "./public-pages";
+import { PageTitle, copy } from "./primitives";
+import { Missing } from "./public-pages";
+import { OwnerBilling } from "./owner-billing";
+import { OwnerDocuments } from "./owner-documents";
+import { OwnerApprovals } from "./owner-approvals";
+import { OwnerAgenda } from "./owner-agenda";
+import { OwnerProjects } from "./owner-projects";
+import { OwnerQuotes } from "./owner-quotes";
+import { OwnerRequests } from "./owner-requests";
 import { RequestList, RequestDetail, Projects } from "./workflows";
 import { Messages, CoveragePanel } from "./operations";
-import { Button } from "@/components/ui/button";
 const sections = [
+  { key: "overview", es: "Inicio", en: "Home", icon: PiHouse },
   {
-    key: "support",
-    es: "Ayuda y soporte",
-    en: "Help and support",
-    icon: PiChatCircleDots,
+    key: "search",
+    es: "Buscar contratistas",
+    en: "Find contractors",
+    icon: PiMagnifyingGlass,
   },
-  { key: "overview", es: "Resumen", en: "Overview", icon: PiSquaresFour },
+  {
+    key: "compare",
+    es: "Comparar perfiles",
+    en: "Compare profiles",
+    icon: PiUsers,
+  },
+  { key: "favorites", es: "Favoritos", en: "Favorites", icon: PiHeart },
   { key: "requests", es: "Solicitudes", en: "Requests", icon: PiClipboardText },
-  { key: "projects", es: "Proyectos", en: "Projects", icon: PiFolderOpen },
-  { key: "favorites", es: "Guardados", en: "Saved", icon: PiHeart },
+  { key: "quotes", es: "Presupuestos", en: "Estimates", icon: PiClipboardText },
+  {
+    key: "projects",
+    es: "Mis proyectos",
+    en: "My projects",
+    icon: PiFolderOpen,
+  },
+  { key: "agenda", es: "Agenda", en: "Schedule", icon: PiCalendarBlank },
   { key: "messages", es: "Mensajes", en: "Messages", icon: PiChatCircleDots },
   {
-    key: "coverage",
-    es: "Cobertura",
-    en: "Coverage",
-    icon: PiGlobeHemisphereWest,
+    key: "approvals",
+    es: "Aprobaciones",
+    en: "Approvals",
+    icon: PiShieldCheck,
+  },
+  {
+    key: "billing",
+    es: "Pagos y facturas",
+    en: "Payments and invoices",
+    icon: PiCreditCard,
+  },
+  { key: "documents", es: "Documentos", en: "Documents", icon: PiFiles },
+  { key: "reviews", es: "Reseñas", en: "Reviews", icon: PiStar },
+  {
+    key: "settings",
+    es: "Perfil y seguridad",
+    en: "Profile and security",
+    icon: PiGear,
   },
 ];
 export function Workspace({
@@ -43,15 +90,18 @@ export function Workspace({
   route: Route;
   language: Language;
 }) {
-  const { state } = useStore(),
-    { user } = useAuth(),
+  const { user } = useAuth(),
     t = copy(language);
   const [, root, role, tab = "overview", id, ...rest] = route.path.split("/");
+  const [menuOpen, setMenuOpen] = useState(false);
   if (
     root !== "workspace" ||
     role !== "owner" ||
     rest.length ||
-    !sections.some((s) => s.key === tab) ||
+    !(
+      sections.some((s) => s.key === tab) ||
+      ["support", "coverage"].includes(tab)
+    ) ||
     (id && !["requests", "projects"].includes(tab))
   )
     return <Missing language={language} />;
@@ -71,125 +121,84 @@ export function Workspace({
       />
       <div className="workspace-shell workspace-owner">
         <nav
-          className="workspace-tabs"
+          className="workspace-tabs owner-menu"
+          data-expanded={menuOpen}
           aria-label={t("Secciones del espacio", "Workspace sections")}
         >
-          {sections.map((item) => (
-            <button
-              key={item.key}
-              aria-label={item[language]}
-              aria-current={item.key === tab ? "page" : undefined}
-              className={item.key === tab ? "selected" : ""}
-              onClick={() => navigate("/workspace/owner/" + item.key)}
-            >
-              <item.icon />
-              {item[language]}
-            </button>
-          ))}
+          <div className="owner-identity">
+            <span className="owner-avatar" aria-hidden="true">
+              {user?.name
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase()}
+            </span>
+            <div>
+              <strong>{user?.name}</strong>
+              <small>
+                {t("Consumidor", "Consumer")}{" "}
+                {user?.emailVerified && (
+                  <PiSealCheckFill
+                    aria-label={t("Correo verificado", "Verified email")}
+                    role="img"
+                  />
+                )}
+              </small>
+            </div>
+          </div>
+          <button
+            className="owner-menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="owner-sections"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {t("Menú del perfil", "Profile menu")} <PiCaretDown />
+          </button>
+          <div className="owner-sections" id="owner-sections">
+            {sections.map((item) => (
+              <button
+                key={item.key}
+                aria-label={item[language]}
+                aria-current={item.key === tab ? "page" : undefined}
+                className={item.key === tab ? "selected" : ""}
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate("/workspace/owner/" + item.key);
+                }}
+              >
+                <item.icon />
+                {item[language]}
+              </button>
+            ))}
+          </div>
         </nav>
         <div className="workspace-content">
           {tab === "support" && <SupportPanel />}
-          {tab === "overview" && (
-            <>
-              <div className="eco-stats-grid">
-                <Stat
-                  label={t("Solicitudes abiertas", "Open requests")}
-                  value={
-                    state.requests.filter((r) => r.status === "open").length
-                  }
-                />
-                <Stat
-                  label={t("Propuestas recibidas", "Received proposals")}
-                  value={
-                    state.proposals.filter(
-                      (p) =>
-                        state.requests.some((r) => r.id === p.requestId) &&
-                        p.status === "submitted",
-                    ).length
-                  }
-                />
-                <Stat
-                  label={t("Proyectos en marcha", "Active projects")}
-                  value={
-                    state.projects.filter((p) => p.status === "active").length
-                  }
-                />
-                <Stat
-                  label={t("Perfiles guardados", "Saved profiles")}
-                  value={state.favorites.length}
-                />
-              </div>
-              <div className="workspace-welcome">
-                <div>
-                  <p className="eyebrow">
-                    {t("UN PASO A LA VEZ", "ONE STEP AT A TIME")}
-                  </p>
-                  <h2>
-                    {t(
-                      "Dale espacio a tu próxima idea.",
-                      "Make room for your next idea.",
-                    )}
-                  </h2>
-                  <p>
-                    {t(
-                      "Publica una solicitud, revisa propuestas y sigue cada avance desde un mismo lugar.",
-                      "Post a request, review proposals and follow every milestone in one place.",
-                    )}
-                  </p>
-                </div>
-                <Button onClick={() => navigate("/quote")}>
-                  {t("Publicar proyecto", "Post project")}
-                  <PiArrowUpRight />
-                </Button>
-              </div>
-              <RequestList language={language} />
-            </>
+          {tab === "settings" && user && <OwnerSettingsPage key={user.id} language={language} user={user} />}
+          {tab === "search" && (
+            <OwnerSearch route={route} language={language} />
           )}
+          {tab === "compare" && <CompareProfessionals route={route} language={language} />}
+          {tab === "reviews" && <OwnerReviews key={user?.id} language={language} />}
+          {tab === "quotes" && <OwnerQuotes route={route} language={language} />}
+          {tab === "approvals" && <OwnerApprovals language={language} />}
+          {tab === "documents" && <OwnerDocuments key={user?.id} language={language} />}
+          {tab === "billing" && <OwnerBilling key={user?.id + ":" + route.params.toString()} language={language}
+            projectId={route.params.get("project") ?? undefined} invoiceId={route.params.get("invoice") ?? undefined} />}
+          {tab === "agenda" && user && <OwnerAgenda key={user.id} ownerId={user.id} language={language} />}
+          {tab === "overview" && <OwnerOverview language={language} />}
           {tab === "requests" &&
             (id ? (
-              <RequestDetail key={id} id={id} language={language} />
+              <RequestDetail key={id} id={id} language={language} selectedProposal={route.params.get("proposal")} />
             ) : (
-              <RequestList language={language} />
+              <><OwnerRequests language={language}/><RequestList language={language} /></>
             ))}
-          {tab === "projects" && <Projects id={id} language={language} />}
+          {tab === "projects" && (id ? <Projects id={id} language={language} /> : <OwnerProjects language={language} />)}
           {tab === "messages" && <Messages route={route} language={language} />}
           {tab === "coverage" && <CoveragePanel language={language} />}
-          {tab === "favorites" && (
-            <Panel title={t("Profesionales guardados", "Saved professionals")}>
-              {state.professionals.some(
-                (p) =>
-                  state.favorites.includes(p.id) &&
-                  p.publication === "published",
-              ) ? (
-                <div className="eco-people-grid">
-                  {state.professionals
-                    .filter(
-                      (p) =>
-                        state.favorites.includes(p.id) &&
-                        p.publication === "published",
-                    )
-                    .map((p) => (
-                      <PersonCard key={p.id} person={p} language={language} />
-                    ))}
-                </div>
-              ) : (
-                <Empty
-                  title={t(
-                    "Guarda una buena conexión",
-                    "Save a good connection",
-                  )}
-                  description={t(
-                    "Abre una ficha y pulsa Guardar para encontrarla aquí.",
-                    "Open a profile and choose Save to find it here.",
-                  )}
-                >
-                  <Button onClick={() => navigate("/professionals")}>
-                    {t("Explorar profesionales", "Explore professionals")}
-                  </Button>
-                </Empty>
-              )}
-            </Panel>
-          )}
+          {tab === "favorites" && <CompareProfessionals favoritesOnly route={route} language={language} />}
         </div>
       </div>
     </>

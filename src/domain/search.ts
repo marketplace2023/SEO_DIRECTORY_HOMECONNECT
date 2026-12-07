@@ -1,4 +1,7 @@
-import { categories, services } from "@/data/catalog";
+import {
+  publicCategories as categories,
+  publicServices as services,
+} from "@/data/catalog";
 import { usCities, usStates, usCounties } from "@/data/us-areas";
 import { normalize, type Professional } from "./types";
 import { parseAreaQuery, usAreaParams, stateByCode } from "./us-area";

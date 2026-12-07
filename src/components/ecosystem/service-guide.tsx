@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   PiArrowUpRight,
   PiCaretRight,
@@ -8,7 +8,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Category, Language, Service, Subcategory } from "@/domain/types";
-import { serviceGuide, serviceScope } from "@/data/service-guides";
+import { serviceGuide } from "@/data/service-guides";
+import { serviceIcon } from "@/components/category-icons";
+import { ServiceBox } from "@/components/service-box";
 import { copy } from "./primitives";
 
 export function ServiceGuideCard({
@@ -18,36 +20,12 @@ export function ServiceGuideCard({
   service: Service;
   language: Language;
 }) {
-  const name = service.name[language];
-  const descriptionId = useId();
-  const description = (service.scope ?? serviceScope(service.id))?.[language];
   return (
-    <Card className="group gap-0 rounded-lg border-transparent bg-transparent py-0 shadow-none transition-colors hover:bg-primary/5">
-      <a
-        href={`#/services/${service.id}`}
-        aria-label={name}
-        aria-describedby={description ? descriptionId : undefined}
-        className="flex h-full items-start justify-between gap-4 rounded-xl p-4 outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary sm:p-5"
-      >
-        <div className="min-w-0">
-          <p className="text-base font-semibold group-hover:text-primary">
-            {name}
-          </p>
-          {description && (
-            <p
-              id={descriptionId}
-              className="mt-2 text-sm leading-6 text-neutral-600"
-            >
-              {description}
-            </p>
-          )}
-        </div>
-        <PiArrowUpRight
-          aria-hidden="true"
-          className="mt-0.5 size-4 shrink-0 text-primary"
-        />
-      </a>
-    </Card>
+    <ServiceBox
+      href={`#/services/${service.id}`}
+      icon={serviceIcon(service)}
+      name={service.name[language]}
+    />
   );
 }
 

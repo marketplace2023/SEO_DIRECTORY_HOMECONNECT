@@ -149,6 +149,54 @@ const records = [
     "Roswell|Alpharetta|Atlanta",
     1,
   ],
+  [
+    "demo-gwinnett",
+    "Gwinnett Home Demo",
+    "roofing",
+    "Dacula",
+    "Georgia",
+    "Estados Unidos",
+    8,
+    4.7,
+    "Dacula|Gwinnett County",
+    5,
+  ],
+  [
+    "demo-fulton",
+    "Fulton Home Demo",
+    "electrical",
+    "Alpharetta",
+    "Georgia",
+    "Estados Unidos",
+    7,
+    4.6,
+    "Alpharetta|Fulton County",
+    1,
+  ],
+  [
+    "demo-dekalb",
+    "DeKalb Home Demo",
+    "plumbing",
+    "Chamblee",
+    "Georgia",
+    "Estados Unidos",
+    6,
+    4.7,
+    "Chamblee|DeKalb County",
+    2,
+  ],
+  [
+    "demo-cobb",
+    "Cobb Home Demo",
+    "painting",
+    "Marietta",
+    "Georgia",
+    "Estados Unidos",
+    6,
+    4.7,
+    "Marietta|Cobb County",
+    3,
+  ],
 ] as const;
 export function createSeed(): DemoState {
   const sample = structuredClone(scenarios);
@@ -192,6 +240,7 @@ export function createSeed(): DemoState {
         image === 5
           ? "/images/process.jpg"
           : `/images/professional-${image}.jpg`,
+      ...(id === "ruiz" ? {vip: true} : {}),
       publication: "published",
       bio: {
         es: `Un equipo dedicado a ${categories.find((c) => c.id === categoryId)!.name.es.toLowerCase()}, con atención en ${city} y zonas cercanas. Planificamos cada trabajo contigo, desde el primer diagnóstico hasta la entrega.`,
@@ -230,7 +279,7 @@ export function createSeed(): DemoState {
   );
   return {
     version: 1,
-    seedRevision: 2,
+    seedRevision: 6,
     professionals,
     requests: sample.requests as DemoState["requests"],
     proposals: sample.proposals as DemoState["proposals"],

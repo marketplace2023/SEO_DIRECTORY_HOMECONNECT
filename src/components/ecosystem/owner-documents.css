@@ -1,0 +1,237 @@
+.owner-docs {
+  background: white;
+  border: 1px solid #dedfe3;
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  min-width: 0;
+  container-type: inline-size;
+}
+.od-head,
+.od-head h2,
+.od-metrics,
+.od-metrics > div,
+.od-controls,
+.od-toolbar,
+.od-toolbar > div,
+.owner-docs button,
+.od-bottom h3,
+.od-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.od-head,
+.od-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.od-head h2 {
+  font-size: 1.45rem;
+  font-weight: 750;
+}
+.od-head h2 svg,
+.od-metrics svg {
+  font-size: 1.6rem;
+  color: #b71922;
+}
+.od-head p,
+.owner-docs > p,
+.od-bottom p {
+  font-size: 0.82rem;
+  color: #555d65;
+}
+.od-metrics,
+.od-controls,
+.od-toolbar > div {
+  flex-wrap: wrap;
+}
+.od-metrics > div {
+  background: #fff8f8;
+  border: 1px solid #e5dcde;
+  border-radius: 9px;
+  padding: 6px 9px;
+  font-size: 0.73rem;
+}
+.od-metrics b {
+  display: block;
+  font-size: 1.1rem;
+}
+.od-controls,
+.od-toolbar {
+  margin: 12px 0;
+}
+.od-controls input,
+.od-controls select,
+.od-form input,
+.od-form select,
+.od-controls button,
+.od-form button,
+.od-toolbar button {
+  border: 1px solid #d9dade;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 0.77rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.od-controls input:first-child {
+  flex: 1;
+  min-width: 155px;
+}
+.od-controls select {
+  max-width: min(100%, 240px);
+}
+.od-toolbar button[aria-pressed="true"],
+.od-primary {
+  background: #b71922;
+  color: white;
+}
+.od-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  background: #fff8f8;
+  border-radius: 9px;
+  padding: 12px;
+}
+.od-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  min-width: 0;
+}
+.od-form p {
+  width: 100%;
+  font-size: 0.76rem;
+}
+.od-form button {
+  background: white;
+}
+.od-list {
+  border: 1px solid #e0e1e4;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.od-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 1.3fr) minmax(
+      95px,
+      1fr
+    ) 0.66fr 0.45fr 0.65fr 110px;
+  gap: 6px;
+  padding: 8px;
+  align-items: center;
+  font-size: 0.78rem;
+  border-bottom: 1px solid #eee;
+  overflow-wrap: anywhere;
+}
+.od-row[data-active="true"] {
+  background: #fff5f5;
+}
+.od-row.od-labels {
+  background: #f3f4f5;
+}
+.od-title {
+  text-align: left;
+  font-weight: 650;
+  min-width: 0;
+}
+.od-title svg,
+.od-folder svg {
+  flex: none;
+  font-size: 1.15rem;
+  color: #af1822;
+}
+.od-kind {
+  justify-self: start;
+  border-radius: 10px;
+  background: #e8edf5;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+}
+.od-actions {
+  gap: 2px;
+}
+.od-actions button {
+  padding: 5px;
+}
+.od-list[data-view="cards"] {
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr));
+  gap: 8px;
+}
+.od-list[data-view="cards"] article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+.od-bottom {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+.od-bottom section {
+  min-width: 0;
+  border: 1px solid #e1e2e3;
+  border-radius: 9px;
+  padding: 9px;
+  align-self: start;
+}
+.od-bottom h3 {
+  background: #b71922;
+  color: white;
+  padding: 6px 9px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  border-radius: 6px;
+  margin-bottom: 9px;
+}
+.od-bottom section > small,
+.od-bottom section > strong {
+  display: block;
+  font-size: 0.81rem;
+  overflow-wrap: anywhere;
+}
+.od-bottom img,
+.od-bottom iframe {
+  width: 100%;
+  height: 220px;
+  object-fit: contain;
+  background: #f7f7f8;
+  margin-top: 7px;
+}
+.od-folder {
+  width: 100%;
+  padding: 6px;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+  font-size: 0.79rem;
+}
+.od-folder svg {
+  color: #a66a00;
+}
+.od-folder[aria-pressed="true"] {
+  background: #fff3e1;
+}
+@container (max-width:650px) {
+  .od-bottom {
+    grid-template-columns: 1fr;
+  }
+  .od-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .od-row.od-labels {
+    display: none;
+  }
+  .od-row .od-actions {
+    justify-self: end;
+  }
+  .od-controls input:first-child {
+    width: 100%;
+  }
+}

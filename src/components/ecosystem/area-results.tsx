@@ -1,3 +1,4 @@
+import { MapViewport } from "./map-viewport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import type { MultiPolygon, Polygon } from "geojson";
@@ -14,10 +15,11 @@ import { PiMapPin } from "react-icons/pi";
 import { ProfessionalCard } from "@/components/professional-card";
 import { categoryName } from "@/data/catalog";
 import { professionalLocations } from "@/data/locations";
-import { locationOf } from "@/domain/geography";
+import { contains, locationOf, type MapBounds } from "@/domain/geography";
 import { usCities, usCounties } from "@/data/us-areas";
 import { normalize, type Language, type Professional } from "@/domain/types";
-import type { UsArea } from "@/domain/us-area";
+import { matchesTerritory, type Territory } from "@/domain/coverage-network";
+import { professionalState, type UsArea } from "@/domain/us-area";
 import { navigate } from "@/lib/navigation";
 import { Empty, copy } from "./primitives";
 import "leaflet/dist/leaflet.css";
@@ -90,7 +92,7 @@ function ContractorPin({
       : undefined;
   useEffect(() => {
     if (!requested) return;
-    map.panInside(pin.position, { padding: [48, 48] });
+    map.setView(pin.position, Math.max(map.getZoom(), 8), { animate: false });
     marker.current?.openPopup();
   }, [map, pin.position, requested]);
 
@@ -124,12 +126,14 @@ export default function AreaResults({
   language,
   people,
   getHref,
+  territory,
 }: {
   area: UsArea;
   heading: string;
   language: Language;
   people: Professional[];
   getHref: (area: UsArea) => string;
+  territory?: Territory;
 }) {
   const t = copy(language);
   const [geography, setGeography] = useState<Geography>();
@@ -152,13 +156,14 @@ export default function AreaResults({
     };
   }, []);
 
+  const [viewport, setViewport] = useState<MapBounds>();
   const mapped = new Set<string>();
   const pins = new Map<string, Pin>();
   if (geography) {
     for (const person of people) {
       const city = usCities.find(
         ([, en, es, state]) =>
-          state === area.state &&
+          state === professionalState(person) &&
           [en, es].some((name) => normalize(name) === normalize(person.city)),
       );
       const declared = locationOf(person);
@@ -170,7 +175,15 @@ export default function AreaResults({
             : ((city && geography.cities[city[0]]) ??
               professionalLocations[person.id]);
       if (!position) continue;
-      mapped.add(person.id);
+      if (
+        viewport &&
+        contains(viewport, {
+          latitude: position[0],
+          longitude: position[1],
+          precision: "city",
+        })
+      )
+        mapped.add(person.id);
       const key = position.join(",");
       const pin = pins.get(key);
       if (pin) pin.people.push(person);
@@ -199,9 +212,16 @@ export default function AreaResults({
     setFocus({ id });
     setActive(id);
     const panel = mapPanel.current;
-    if (panel && panel.getBoundingClientRect().bottom < 120)
-      panel.scrollIntoView({ block: "start" });
+    const rect = panel?.getBoundingClientRect();
+    if (rect && (rect.bottom < 120 || rect.top > window.innerHeight - 120))
+      panel?.scrollIntoView({ block: "start" });
   };
+  const visible = people.filter((person) => mapped.has(person.id));
+  const inArea = visible.filter((person) =>
+    matchesTerritory(person, area, territory),
+  );
+  const localIds = new Set(inArea.map((person) => person.id));
+  const outsideArea = visible.filter((person) => !localIds.has(person.id));
 
   return (
     <div className="us-area-detail">
@@ -214,49 +234,74 @@ export default function AreaResults({
             {t("Contratistas disponibles", "Available contractors")}
           </h2>
           <p role="status">
-            {people.length === 1
+            {visible.length === 1
               ? t("1 perfil", "1 profile")
-              : t(`${people.length} perfiles`, `${people.length} profiles`)}
+              : t(`${visible.length} perfiles`, `${visible.length} profiles`)}
           </p>
         </div>
-        {people.length ? (
+        {outsideArea.length > 0 && (
+          <p className="eco-note">
+            {t(
+              `${inArea.length} en la zona seleccionada. También puedes explorar profesionales de otras zonas.`,
+              `${inArea.length} in the selected area. You can also explore contractors from other areas.`,
+            )}
+          </p>
+        )}
+        {visible.length ? (
           <div className="us-area-contractor-grid">
-            {people.map((person) => (
-              <article
+            {[...inArea, ...outsideArea].map((person) => (
+              <div
                 key={person.id}
                 className="us-area-contractor"
                 data-active={active === person.id || undefined}
               >
                 <ProfessionalCard
+                  horizontal
+                  selected={active === person.id}
                   person={person}
+                  language={language}
                   category={categoryName(person.categoryId, language)}
                   experience={t("años de experiencia", "years of experience")}
                   details={t("Ver perfil", "View profile")}
-                  verifiedLabel={t("Verificado · demo", "Verified · demo")}
                   onOpen={() => navigate(`/professionals/${person.id}`)}
-                />
-                {mapped.has(person.id) && (
-                  <button
-                    type="button"
-                    className="us-area-locate"
-                    aria-label={t(
-                      `Localizar a ${person.name} en el mapa`,
-                      `Locate ${person.name} on the map`,
+                >
+                  <div className="map-result-actions">
+                    {mapped.has(person.id) ? (
+                      <button
+                        type="button"
+                        className="us-area-locate"
+                        aria-label={t(
+                          `Localizar a ${person.name} en el mapa`,
+                          `Locate ${person.name} on the map`,
+                        )}
+                        onClick={() => locate(person.id)}
+                      >
+                        <PiMapPin />
+                        {t("Ver en el mapa", "Show on map")}
+                      </button>
+                    ) : (
+                      <small>
+                        {t("Sin ubicación pública", "No public location")}
+                      </small>
                     )}
-                    onClick={() => locate(person.id)}
-                  >
-                    <PiMapPin />
-                    {t("Ver en el mapa", "Show on map")}
-                  </button>
-                )}
-              </article>
+                    {!localIds.has(person.id) && (
+                      <small>
+                        {t(
+                          "Fuera de la zona seleccionada",
+                          "Outside the selected area",
+                        )}
+                      </small>
+                    )}
+                  </div>
+                </ProfessionalCard>
+              </div>
             ))}
           </div>
         ) : (
           <Empty
             title={t(
-              "No hay contratistas para estos filtros",
-              "No contractors match these filters",
+              "No hay contratistas en el área visible con estos filtros",
+              "No matching contractors in the visible area",
             )}
           />
         )}
@@ -289,10 +334,11 @@ export default function AreaResults({
             boundsOptions={{ padding: [24, 24], maxZoom: 11 }}
             minZoom={2}
             maxZoom={18}
-            scrollWheelZoom={false}
+            scrollWheelZoom
             className="us-area-street-map"
           >
             <MapResize />
+            <MapViewport onChange={setViewport} />
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

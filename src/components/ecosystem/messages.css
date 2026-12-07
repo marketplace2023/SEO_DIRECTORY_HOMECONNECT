@@ -1,0 +1,318 @@
+.chat-shell {
+  display: grid;
+  grid-template-columns: minmax(190px, 32%) minmax(0, 1fr);
+  height: clamp(380px, 65dvh, 720px);
+  min-width: 0;
+  background: white;
+  border: 1px solid #d8e2e9;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.chat-sidebar,
+.chat-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.chat-sidebar {
+  border-right: 1px solid #d8e2e9;
+}
+.chat-sidebar header,
+.chat-heading,
+.chat-compose {
+  padding: 14px;
+}
+.chat-sidebar h2 {
+  font-size: 1.15rem;
+  margin-bottom: 10px;
+}
+.chat-search,
+.chat-heading,
+.chat-compose,
+.chat-contacts button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chat-search {
+  border-radius: 8px;
+  background: #f2f5f7;
+  padding: 8px 10px;
+}
+.chat-search input {
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  font-size: 0.85rem;
+}
+.chat-contacts,
+.chat-history {
+  overflow: auto;
+  flex: 1;
+}
+.chat-contacts button {
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+}
+.chat-contacts button:hover,
+.chat-contacts button[aria-current] {
+  background: var(--brand-tint);
+}
+.chat-avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #dceaf5;
+  color: var(--brand-deep);
+  font-weight: 700;
+}
+.chat-contacts button > span:last-child {
+  min-width: 0;
+}
+.chat-contacts strong,
+.chat-contacts small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-contacts strong,
+.chat-heading h3 {
+  font-size: 0.9rem;
+}
+.chat-contacts small,
+.chat-empty,
+.chat-contacts > p {
+  color: #526575;
+  font-size: 0.8rem;
+}
+.chat-empty,
+.chat-contacts > p {
+  padding: 16px;
+}
+.chat-heading {
+  border-bottom: 1px solid #d8e2e9;
+}
+.chat-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f2f6f9;
+  padding: 16px;
+}
+.chat-history .message-bubble {
+  background: white;
+  max-width: 85%;
+  padding: 9px 13px;
+  box-shadow: 0 1px 3px #193e5814;
+}
+.chat-history .message-bubble[data-outgoing="true"] {
+  align-self: flex-end;
+  background: #dcecf9;
+  border-radius: 14px 14px 2px 14px;
+}
+.chat-history p {
+  margin: 0;
+}
+.chat-history time {
+  display: block;
+  text-align: right;
+  font-size: 0.65rem;
+  color: #506474;
+  margin-top: 4px;
+}
+.chat-compose {
+  border-top: 1px solid #d8e2e9;
+}
+.chat-compose input {
+  min-width: 0;
+  flex: 1;
+}
+.chat-back {
+  display: none;
+}
+@media (max-width: 700px) {
+  .chat-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chat-sidebar {
+    border: 0;
+  }
+  .chat-shell[data-open="false"] .chat-pane,
+  .chat-shell[data-open="true"] .chat-sidebar {
+    display: none;
+  }
+  .chat-back {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+  }
+}
+.owner-messages {
+  grid-template-columns: minmax(220px, 38%) minmax(0, 1fr);
+  border-color: #dfdfe2;
+  height: clamp(440px, 69dvh, 740px);
+}
+.owner-messages .chat-sidebar header {
+  padding: 17px 12px 9px;
+}
+.owner-messages .chat-sidebar h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.4rem;
+  font-weight: 750;
+  margin: 0;
+}
+.owner-messages .chat-sidebar h2 svg {
+  color: #b71821;
+  font-size: 1.8rem;
+}
+.om-intro {
+  font-size: 0.79rem;
+  color: #555b63;
+  line-height: 1.4;
+  margin: 6px 0 10px;
+}
+.om-filters {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.om-filters button {
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid #ddd;
+  font-size: 0.69rem;
+  font-weight: 650;
+}
+.om-filters button[aria-pressed="true"],
+.owner-messages .chat-compose button[type="submit"] {
+  background: #b91822;
+  color: white;
+}
+.owner-messages .chat-contacts {
+  padding: 4px 8px;
+}
+.owner-messages .chat-contacts button {
+  border: 1px solid #e8e8e8;
+  border-radius: 9px;
+  padding: 10px 8px;
+  margin-bottom: 5px;
+}
+.owner-messages .chat-contacts button[aria-current] {
+  background: #fff0f1;
+  border-color: #e4b0b4;
+}
+.owner-messages .chat-contacts time {
+  font-size: 0.65rem;
+  color: #62666d;
+}
+.owner-messages .chat-contacts small {
+  color: #50545c;
+}
+.owner-messages .chat-heading {
+  background: #fffafa;
+  gap: 8px;
+}
+.om-person {
+  min-width: 0;
+}
+.om-person h3 {
+  font-weight: 720;
+  overflow-wrap: anywhere;
+}
+.om-person small,
+.om-person a {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.74rem;
+}
+.om-person small {
+  color: #1d673e;
+}
+.om-person a:hover,
+.om-docs a:hover {
+  text-decoration: underline;
+}
+.om-contact-tools {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+.om-contact-tools a,
+.om-docs summary {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid #e4d7d9;
+  border-radius: 9px;
+  background: #fff;
+  color: #aa1922;
+}
+.owner-messages .chat-history {
+  background: #fcfaf9;
+}
+.owner-messages .message-bubble {
+  align-self: flex-start;
+  border: 1px solid #e9e5e5;
+  border-radius: 12px 12px 12px 2px;
+  overflow-wrap: anywhere;
+}
+.owner-messages .message-bubble[data-outgoing="true"] {
+  background: #ffeaeb;
+  border-color: #f4cfd1;
+}
+.om-date {
+  align-self: center;
+  font-size: 0.7rem;
+  color: #62626b;
+  border-radius: 12px;
+  background: #f0eded;
+  padding: 3px 10px;
+}
+.owner-messages .chat-compose {
+  padding: 9px;
+}
+.om-docs {
+  position: relative;
+}
+.om-docs summary {
+  cursor: pointer;
+}
+.om-docs summary::-webkit-details-marker {
+  display: none;
+}
+.om-docs > div {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 0;
+  width: 195px;
+  max-height: 220px;
+  overflow: auto;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 10px;
+  box-shadow: 0 3px 12px #0002;
+  font-size: 0.78rem;
+}
+.om-docs a {
+  display: block;
+  padding-top: 7px;
+}
+@media (max-width: 700px) {
+  .owner-messages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

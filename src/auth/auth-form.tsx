@@ -11,9 +11,24 @@ import { useAuth } from "./auth-provider";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { categories } from "@/data/catalog";
+import { publicCategories as categories } from "@/data/catalog";
 import { portalHref } from "@/lib/portals";
+import { registrationCounties } from "@/data/us-areas";
+import { countyById } from "@/domain/us-area";
 import "./auth.css";
+
+const loginPanels = {
+  web: { label: "Panel del consumidor", photo: "/images/hero.jpg" },
+  contractor: {
+    label: "Panel del contratista",
+    photo: "/images/professional-0.jpg",
+  },
+  admin: {
+    label: "Panel de administración",
+    photo: "/images/professional-5.jpg",
+  },
+};
+
 export function AuthForm({
   application,
   mode,
@@ -33,7 +48,9 @@ export function AuthForm({
     [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState("");
+  const [secondFactor, setSecondFactor] = useState(false);
   const signingUp = mode === "register";
+  const panel = loginPanels[application];
   const registrationEnabled =
     import.meta.env.VITE_REGISTRATION_ENABLED !== "false";
   const role = application === "web" ? "owner" : application;
@@ -72,6 +89,8 @@ export function AuthForm({
           name: String(data.get("name")).trim(),
           email,
           password,
+          registrationCounty:
+            String(data.get("registrationCounty") || "") || undefined,
           ...(application === "contractor"
             ? {
                 city: String(data.get("city")).trim(),
@@ -79,8 +98,9 @@ export function AuthForm({
               }
             : {}),
         });
-      else await login(email, password);
+      else await login(email, password, String(data.get("code") || "") || undefined);
     } catch (error) {
+      if ((error as { secondFactor?: boolean }).secondFactor) setSecondFactor(true);
       setError(
         error instanceof Error
           ? error.message
@@ -102,15 +122,24 @@ export function AuthForm({
       className={`account-page account-${application}`}
       data-auth-application={application}
     >
-      <aside className="account-intro">
+      <aside
+        className={
+          signingUp ? "account-intro" : "account-intro account-login-intro"
+        }
+      >
+        {!signingUp && (
+          <img className="account-intro-photo" src={panel.photo} alt="" />
+        )}
         <Brand onClick={() => window.location.assign(portalHref("web", "/"))} />
         <div>
           <span className="account-kicker">
-            {application === "admin"
-              ? "CENTRO DE ADMINISTRACIÓN"
-              : application === "contractor"
-                ? "HOME CONNECT PARA PROFESIONALES"
-                : "TU PRÓXIMO PROYECTO EMPIEZA AQUÍ"}
+            {!signingUp
+              ? panel.label
+              : application === "admin"
+                ? "CENTRO DE ADMINISTRACIÓN"
+                : application === "contractor"
+                  ? "HOME CONNECT PARA PROFESIONALES"
+                  : "TU PRÓXIMO PROYECTO EMPIEZA AQUÍ"}
           </span>
           <h1>{title}</h1>
           <p>{description}</p>
@@ -141,6 +170,11 @@ export function AuthForm({
                 ? "Accede con tu cuenta de administración."
                 : "Qué bueno tenerte de vuelta."}
           </p>
+          {params.get("closed") === "1" && (
+            <p role="status" className="eco-success">
+              Tu cuenta se ha dado de baja definitivamente.
+            </p>
+          )}
           {signingUp && !registrationEnabled && (
             <p
               role="status"
@@ -215,6 +249,24 @@ export function AuthForm({
                     autoComplete="new-password"
                   />
                 </label>
+                <label>
+                  Condado de registro
+                  <select
+                    name="registrationCounty"
+                    defaultValue={
+                      registrationCounties.find(
+                        (id) => id === params.get("county"),
+                      ) ?? ""
+                    }
+                  >
+                    <option value="">Otro condado o sin especificar</option>
+                    {registrationCounties.map((id) => (
+                      <option key={id} value={id}>
+                        {countyById.get(id)} County, Georgia
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 {application === "contractor" && (
                   <div className="account-form-row">
                     <label>
@@ -242,6 +294,10 @@ export function AuthForm({
                 </label>
               </>
             )}
+            {!signingUp && secondFactor && <label>
+              Código de autenticación o recuperación
+              <Input name="code" autoComplete="one-time-code" maxLength={48} autoFocus />
+            </label>}
             {error && (
               <p className="account-error" role="alert">
                 {error}

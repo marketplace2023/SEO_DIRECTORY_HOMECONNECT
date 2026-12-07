@@ -1,5 +1,7 @@
 import type { DemoState, Professional } from "../../src/domain/types";
-import { categories, services } from "../../src/data/catalog";
+import { publicCategories as categories, publicServices as services, categoryAvailable } from "../../src/data/catalog";
+import { parseAreaQuery } from "../../src/domain/us-area";
+import { suspendedNow } from "../../src/domain/admin-operations";
 export const georgiaCities = [
   { slug: "atlanta", name: "Atlanta" },
   { slug: "lawrenceville", name: "Lawrenceville" },
@@ -48,11 +50,14 @@ export function georgiaPeople(state: DemoState) {
   return state.professionals.filter(
     (p) =>
       p.publication === "published" &&
+      !suspendedNow(p.suspension) &&
       /georgia/i.test(p.region) &&
       /estados unidos|united states|usa|us/i.test(p.country),
   );
 }
 export function cityPeople(state: DemoState, city: string, category?: string) {
+  const county = parseAreaQuery(city.replace(/-/g, " ")).area?.county;
+  if (category && !categoryAvailable(category, county)) return [];
   return georgiaPeople(state).filter(
     (p) =>
       (slugify(p.city) === city ||
@@ -116,7 +121,7 @@ export function renderLocal(
         entry?.description ||
         `Explore home services in ${city.name}, Georgia. Check declared service areas and request a project proposal.`;
       body = `<h1>${escapeHtml(title.replace(" | HOME CONNECT", ""))}</h1><p>${escapeHtml(entry?.content || description)}</p><nav>${entries
-        .filter((e) => e.published && e.city === city.slug && e.categoryId)
+        .filter((e) => e.published && e.city === city.slug && e.categoryId && cityPeople(state, city.slug, e.categoryId).length)
         .map(
           (e) =>
             `<a href="/georgia/${city.slug}/${e.categoryId}">${escapeHtml(categories.find((c) => c.id === e.categoryId)?.name.en)}</a>`,
@@ -141,7 +146,7 @@ export function renderLocal(
       description = person.bio.en;
       indexable =
         enabled && person.id.startsWith("pro-") && contact?.publish === true;
-      body = `<h1>${escapeHtml(person.name)}</h1><p>${escapeHtml(person.city)}, Georgia · ${escapeHtml(categories.find((c) => c.id === person.categoryId)?.name.en)}</p><p>${escapeHtml(person.bio.en)}</p><h2>Service areas</h2><p>${escapeHtml(person.coverage.join(", "))}</p>${contact?.publish ? `<h2>Contact information</h2><p>${escapeHtml(contact.telephone || "")}</p><p>${escapeHtml(contact.address || "")}</p>` : ""}<h2>Services</h2><ul>${person.serviceIds.map((id) => `<li>${escapeHtml(services.find((s) => s.id === id)?.name.en || id)}</li>`).join("")}</ul><a class="button" href="/#/quote?professional=${encodeURIComponent(person.id)}">Request a proposal</a><p>A request is not a confirmed appointment or signed work agreement.</p>`;
+      body = `<h1>${escapeHtml(person.name)}</h1><p>${escapeHtml(person.city)}, Georgia · ${escapeHtml(categories.find((c) => c.id === person.categoryId)?.name.en)}</p><p>${escapeHtml(person.bio.en)}</p><h2>Service areas</h2><p>${escapeHtml(person.coverage.join(", "))}</p>${contact?.publish ? `<h2>Contact information</h2><p>${escapeHtml(contact.telephone || "")}</p><p>${escapeHtml(contact.address || "")}</p>` : ""}<h2>Services</h2><ul>${services.filter((service) => person.serviceIds.includes(service.id)).map((service) => `<li>${escapeHtml(service.name.en)}</li>`).join("")}</ul><a class="button" href="/#/quote?professional=${encodeURIComponent(person.id)}&amp;source=directory">Request a proposal</a><p>A request is not a confirmed appointment or signed work agreement.</p>`;
       if (indexable && contact.telephone && contact.address)
         schema.push({
           "@context": "https://schema.org",
@@ -193,7 +198,7 @@ export function renderLocal(
       ...crumb,
     })),
   });
-  const html = `<!doctype html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><meta name="robots" content="${indexable ? "index,follow" : "noindex,follow"}"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><link rel="icon" href="/favicon.svg"><script type="application/ld+json">${JSON.stringify(schema).replace(/</g, "\\u003c")}</script><style>body{margin:0;background:#fafafa;color:#2d2e2f;font:16px/1.7 Arial,sans-serif}header,main,footer{max-width:1120px;margin:auto;padding:28px}header{display:flex;justify-content:space-between;gap:24px;align-items:center;border-bottom:1px solid #ddd}a{color:#b90000}nav{display:flex;flex-wrap:wrap;gap:18px}h1{font-size:clamp(28px,5vw,46px);line-height:1.2}article{background:#fff;border:1px solid #ddd;border-radius:10px;padding:24px;margin:24px 0}article h2{margin-top:0}.notice{padding:16px;background:#fff1f1;border-left:4px solid #e00707}.brand{font-size:23px;font-weight:800;text-decoration:none;color:#2d2e2f}.button{display:inline-block;background:#e00707;color:white;padding:12px 18px;border-radius:6px;text-decoration:none}footer{border-top:1px solid #ddd;font-size:13px}@media(max-width:600px){header{flex-wrap:wrap}header,main,footer{padding:20px}}</style></head><body><header><a class="brand" href="/">HOME CONNECT</a><nav><a href="/georgia">Georgia directory</a><a href="/#/register">Create account</a><a href="/#/login">Sign in</a></nav></header><main>${!enabled ? '<p class="notice">Demonstration directory. Sample businesses are fictional. These pages are not submitted for indexing.</p>' : ""}${body}</main><footer>HOME CONNECT · Georgia · <a href="/georgia">Local services</a><p>Business information and declared coverage do not constitute a workmanship guarantee.</p></footer></body></html>`;
+  const html = `<!doctype html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><meta name="robots" content="${indexable ? "index,follow" : "noindex,follow"}"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><link rel="icon" href="/images/brand/icon.png"><script type="application/ld+json">${JSON.stringify(schema).replace(/</g, "\\u003c")}</script><style>body{margin:0;background:#fafafa;color:#2d2e2f;font:16px/1.7 Arial,sans-serif}header,main,footer{max-width:1120px;margin:auto;padding:28px}header{display:flex;justify-content:space-between;gap:24px;align-items:center;border-bottom:1px solid #ddd}a{color:#195781}nav{display:flex;flex-wrap:wrap;gap:18px}h1{font-size:clamp(28px,5vw,46px);line-height:1.2}article{background:#fff;border:1px solid #ddd;border-radius:10px;padding:24px;margin:24px 0}article h2{margin-top:0}.notice{padding:16px;background:#edf5fb;border-left:4px solid #266a9c}.brand{font-size:23px;font-weight:800;text-decoration:none;color:#2d2e2f}.button{display:inline-block;background:#266a9c;color:white;padding:12px 18px;border-radius:6px;text-decoration:none}footer{border-top:1px solid #ddd;font-size:13px}@media(max-width:600px){header{flex-wrap:wrap}header,main,footer{padding:20px}}</style></head><body><header><a class="brand" href="/"><img src="/images/brand/header.png" alt="HOME CONNECT" width="153" height="47"></a><nav><a href="/georgia">Georgia directory</a><a href="/#/register">Create account</a><a href="/#/login">Sign in</a></nav></header><main>${!enabled ? '<p class="notice">Demonstration directory. Sample businesses are fictional. These pages are not submitted for indexing.</p>' : ""}${body}</main><footer>HOME CONNECT · Georgia · <a href="/georgia">Local services</a><p>Business information and declared coverage do not constitute a workmanship guarantee.</p></footer></body></html>`;
   return { html, status, redirect, indexable, canonical };
 }
 export function sitemap(

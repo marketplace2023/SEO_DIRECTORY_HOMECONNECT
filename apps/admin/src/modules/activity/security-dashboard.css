@@ -1,0 +1,240 @@
+.sec-dashboard {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.sec-heading,
+.sec-toolbar,
+.sec-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.sec-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2.2rem);
+}
+.sec-heading h1 svg {
+  color: #c91021;
+}
+.sec-heading p {
+  margin: 4px 0 0;
+  color: #435161;
+}
+.sec-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  gap: 8px;
+}
+.sec-kpis > div {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border: 1px solid #dce5ed;
+  border-radius: 11px;
+  background: linear-gradient(#fff, var(--sec-tint));
+  text-align: center;
+}
+.sec-kpis svg {
+  font-size: 1.65rem;
+  color: var(--sec-color);
+}
+.sec-kpis span {
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.sec-kpis strong {
+  font-size: 1.21rem;
+  color: var(--sec-color);
+}
+.sec-kpis [data-tone="blue"] {
+  --sec-color: #125dad;
+  --sec-tint: #eaf3fb;
+}
+.sec-kpis [data-tone="green"] {
+  --sec-color: #29662a;
+  --sec-tint: #eaf5e5;
+}
+.sec-kpis [data-tone="red"] {
+  --sec-color: #a80d20;
+  --sec-tint: #fbe9ed;
+}
+.sec-kpis [data-tone="purple"] {
+  --sec-color: #6240a1;
+  --sec-tint: #f2eafa;
+}
+.sec-grid,
+.sec-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.sec-grid > *,
+.sec-bottom > * {
+  min-width: 0;
+}
+.sec-bottom {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sec-grid .exec-line svg {
+  max-height: 190px;
+}
+.sec-geography {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(110px, 1fr);
+  gap: 9px;
+  align-items: center;
+}
+.sec-geography ul,
+.sec-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+}
+.sec-geography li,
+.sec-backup div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid #dee8ef;
+  padding: 4px 0;
+}
+.sec-geography .us-map-tools {
+  display: none;
+}
+.sec-checks li {
+  padding: 4px 0 4px 14px;
+  position: relative;
+}
+.sec-checks li::before {
+  content: "";
+  position: absolute;
+  top: 0.75rem;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  background: #379631;
+  border-radius: 50%;
+}
+.sec-backup {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.sec-backup dd {
+  margin: 0;
+  font-weight: 650;
+}
+.sec-caption {
+  font-size: 0.75rem;
+  color: #42566b;
+  margin: 7px 0 0;
+}
+.sec-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sec-tabs button {
+  border: 1px solid #dce5ed;
+  border-radius: 8px;
+  background: #fff;
+  padding: 6px 12px;
+  font-weight: 650;
+}
+.sec-tabs button[aria-pressed="true"] {
+  color: #fff;
+  background: #c61020;
+  border-color: #c61020;
+}
+.sec-source,
+.sec-filters label,
+.sec-review label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  min-width: 0;
+}
+.sec-source select,
+.sec-filters select,
+.sec-filters input:not([type="checkbox"]),
+.sec-review textarea {
+  min-width: 0;
+  width: 100%;
+  background: #fff;
+  color: #172332;
+  border: 1px solid #c9d5df;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-weight: 400;
+}
+.sec-filters {
+  align-items: end;
+  justify-content: flex-start;
+}
+.sec-filters label:first-child {
+  flex: 1 1 185px;
+}
+.sec-filters .sec-check {
+  display: flex;
+  align-items: center;
+  padding-bottom: 5px;
+}
+.sec-link {
+  text-decoration: underline;
+  color: #165d9f;
+  text-align: left;
+}
+.sec-review {
+  display: grid;
+  gap: 8px;
+}
+.sec-review button {
+  justify-self: start;
+}
+.sec-note {
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: #e9f5e7;
+  color: #295e28;
+}
+.sec-error {
+  background: #fbe7ea;
+  color: #941019;
+}
+.sec-pill {
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: 650;
+  background: #e7eff8;
+  color: #24537e;
+  white-space: nowrap;
+}
+.sec-pill[data-status="Pendiente"] {
+  background: #fff0c5;
+  color: #6e5000;
+}
+.sec-pill[data-status="Revisada"] {
+  background: #def2da;
+  color: #2b6529;
+}
+@container (max-width: 725px) {
+  .sec-grid,
+  .sec-bottom {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width: 340px) {
+  .sec-geography {
+    grid-template-columns: 1fr;
+  }
+}

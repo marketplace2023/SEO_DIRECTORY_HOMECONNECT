@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field, Panel, copy } from "@/components/ecosystem/primitives";
 import {
-  lineAmount,
+  apuCosts,
+  type ApuTerms,
   resourceKinds,
   workUnits,
   type WorkItem,
@@ -216,10 +217,12 @@ export function ResourceEditor({
   resources,
   setResources,
   language,
+  terms,
 }: {
   resources: WorkResource[];
   setResources: (resources: WorkResource[]) => void;
   language: Language;
+  terms?: ApuTerms;
 }) {
   const t = copy(language);
   const [open, setOpen] = useState(resources.length > 0);
@@ -298,7 +301,13 @@ export function ResourceEditor({
                   }
                 />
               </Field>
-              <Field label={t("Consumo por unidad", "Consumption per unit")}>
+              <Field
+                label={
+                  resource.perShift
+                    ? t("Consumo por jornada", "Consumption per shift")
+                    : t("Consumo por unidad", "Consumption per unit")
+                }
+              >
                 <Input
                   required
                   type="number"
@@ -367,14 +376,14 @@ export function ResourceEditor({
             <output className="text-sm font-medium">
               {t("Costo unitario USD", "Unit cost USD")} ·{" "}
               {(
-                resources.reduce(
-                  (sum, resource) =>
-                    Number.isSafeInteger(resource.quantity) &&
-                    Number.isSafeInteger(resource.rateCents)
-                      ? sum + lineAmount(resource.quantity, resource.rateCents)
-                      : sum,
-                  0,
-                ) / 100
+                apuCosts(
+                  resources.filter(
+                    (resource) =>
+                      Number.isSafeInteger(resource.quantity) &&
+                      Number.isSafeInteger(resource.rateCents),
+                  ),
+                  terms,
+                ).total / 100
               ).toFixed(2)}
             </output>
           </div>

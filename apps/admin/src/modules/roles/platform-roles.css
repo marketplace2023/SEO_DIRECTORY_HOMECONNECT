@@ -1,0 +1,58 @@
+.roles-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+.roles-grid > * {
+  min-width: 0;
+}
+.roles-editor {
+  margin: 0;
+}
+.roles-wide {
+  grid-column: 1 / -1;
+}
+.roles-grants,
+.roles-accounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.roles-accounts {
+  margin-bottom: 10px;
+}
+.roles-accounts form {
+  border: 1px solid #e2e8ef;
+  border-radius: 8px;
+  padding: 10px;
+}
+.roles-select {
+  text-align: left;
+  font-weight: 700;
+}
+.roles-select[aria-pressed="true"] {
+  color: #8d0a15;
+  text-decoration: underline;
+}
+.roles-confirm {
+  margin-top: 10px;
+  padding: 8px;
+  background: #fff5f5;
+  border: 1px solid #f4d3d6;
+  border-radius: 6px;
+}
+.platform-roles .adm-panel-content > p {
+  font-size: 0.8rem;
+}
+@media (max-width: 1050px) {
+  .roles-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .roles-accounts,
+  .roles-grants {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

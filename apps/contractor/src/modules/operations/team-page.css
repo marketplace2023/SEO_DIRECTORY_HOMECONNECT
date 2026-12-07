@@ -1,0 +1,136 @@
+.team-page .cp-title h1 {
+  font: inherit;
+}
+.team-page .team-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.team-header-action {
+  margin-left: auto;
+  color: #89131c;
+}
+.team-users {
+  min-width: 700px;
+}
+.team-member {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.team-member > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: #f1e3e6;
+  color: #831b26;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.team-member small,
+.team-role-card small {
+  display: block;
+  color: #525d68;
+}
+.team-role[data-role="administrator"] {
+  background: #eee6ff;
+  color: #532587;
+}
+.team-role[data-role="manager"] {
+  background: #dfedff;
+  color: #164e8a;
+}
+.team-role[data-role="estimator"] {
+  background: #fff1c2;
+  color: #634100;
+}
+.team-role[data-role="operator"],
+.team-status[data-status="active"] {
+  background: #dff3e1;
+  color: #225c2b;
+}
+.team-status[data-status="invited"] {
+  background: #fff1c2;
+  color: #634100;
+}
+.team-row-actions .cp-button {
+  font-size: 0.72rem;
+}
+.team-roles {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.65fr);
+  gap: 9px;
+  align-items: start;
+}
+.team-role-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--cp-line);
+}
+.team-role-card small {
+  margin-top: 4px;
+}
+.team-matrix {
+  min-width: 545px;
+}
+.team-matrix th[scope="row"] {
+  background: #f6f7f9;
+  font-weight: 600;
+}
+.team-matrix td svg {
+  display: inline;
+  vertical-align: text-bottom;
+  margin-right: 2px;
+}
+.team-matrix td[data-level="write"] {
+  color: #245e29;
+}
+.team-matrix td[data-level="read"] {
+  color: #164e8a;
+}
+.team-matrix td[data-level="none"] {
+  color: #5d6872;
+}
+.team-editor,
+.team-permission-editor {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.team-editor .cp-actions {
+  grid-column: 1 / -1;
+}
+.team-note {
+  background: #fcf7f7;
+  border: 1px solid var(--cp-line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.team-note .cp-button {
+  justify-self: start;
+}
+@container (max-width: 750px) {
+  .team-roles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .team-page .team-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .team-editor,
+  .team-permission-editor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 410px) {
+  .team-page .team-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .team-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

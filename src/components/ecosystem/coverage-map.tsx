@@ -1,3 +1,7 @@
+import { MapViewport } from "./map-viewport";
+import { isUsProfessional } from "@/domain/us-area";
+import { ProfessionalFilters } from "./professional-filters";
+import { ProfessionalCard } from "@/components/professional-card";
 import { useEffect, useRef, useState } from "react";
 import {
   MapContainer,
@@ -17,19 +21,30 @@ import {
   PiArrowUpRight,
   PiGlobeHemisphereWest,
   PiList,
+  PiSquaresFour,
   PiMapTrifold,
   PiMagnifyingGlass,
 } from "react-icons/pi";
 import { useStore } from "@/domain/store";
 import {
-  categories,
+  publicCategories as categories,
   categoryName,
-  services,
-  subcategories,
+  serviceInCategory,
+  serviceInSubcategory,
+  publicServices as services,
+  publicSubcategories as subcategories,
 } from "@/data/catalog";
 import type { Language } from "@/domain/types";
-import { displayedLocation, type MapBounds } from "@/domain/geography";
-import { filtersFromParams, findProfessionals } from "@/domain/queries";
+import {
+  contains,
+  displayedLocation,
+  type MapBounds,
+} from "@/domain/geography";
+import {
+  filtersFromParams,
+  findProfessionals,
+  orderProfessionals,
+} from "@/domain/queries";
 import { navigate, useRoute } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,19 +97,31 @@ function MapBehavior({
   selected?: [number, number];
   fitKey: string;
   applied?: MapBounds;
-  onMove: (bounds: MapBounds) => void;
+  onMove: (bounds: MapBounds, source: "user" | "layout" | "selection") => void;
 }) {
+  const source = useRef<"user" | "layout" | "selection">("user");
+  const popupPan = useRef(false);
   const map = useMapEvents({
+    autopanstart() {
+      popupPan.current = true;
+    },
     moveend() {
       const b = map.getBounds();
-      onMove([b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]);
+      onMove(
+        [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()],
+        popupPan.current ? "layout" : source.current,
+      );
+      popupPan.current = false;
     },
   });
   const fitted = useRef<string | null>(null);
   useEffect(() => {
     if (!map.getContainer().clientWidth) return;
-    map.invalidateSize();
+    source.current = "layout";
+    map.invalidateSize({ pan: false });
+    source.current = "user";
     if (fitted.current === fitKey) return;
+    source.current = "layout";
     if (applied)
       map.fitBounds(
         [
@@ -112,34 +139,68 @@ function MapBehavior({
         animate: false,
       });
     if (applied || positions.length) fitted.current = fitKey;
+    source.current = "user";
   }, [map, fitKey, positions.length]);
   useEffect(() => {
-    if (selected) map.panTo(selected, { animate: false });
+    if (!selected) return;
+    source.current = "selection";
+    map.panTo(selected, { animate: false });
+    source.current = "user";
   }, [map, selected?.[0], selected?.[1]]);
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (!map.getContainer().clientWidth) return;
+      source.current = "layout";
+      map.invalidateSize({ pan: false });
+      source.current = "user";
+    });
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
   return null;
 }
+
+export type CatalogMapScope = {
+  categoryId: string;
+  subcategoryId?: string;
+  serviceId?: string;
+};
 
 export function CoverageMap({
   language,
   compact = false,
+  scope,
 }: {
   language: Language;
   compact?: boolean;
+  scope?: CatalogMapScope;
 }) {
   const { state } = useStore();
   const route = useRoute(),
     t = copy(language);
+  const local = compact || Boolean(scope);
   const [localParams, setLocalParams] = useState(
-    new URLSearchParams({ region: "Georgia" }),
+    () => new URLSearchParams({ region: scope ? "all" : "Georgia" }),
   );
-  const params = compact ? localParams : route.params;
-  const filters = filtersFromParams(params, params.size ? "" : "Georgia");
+  const params = new URLSearchParams(local ? localParams : route.params);
+  if (scope) {
+    params.set("category", scope.categoryId);
+    if (scope.subcategoryId) params.set("subcategory", scope.subcategoryId);
+    if (scope.serviceId) params.set("service", scope.serviceId);
+  }
+  const filters = filtersFromParams(params);
   const [query, setQuery] = useState(params.get("q") || "");
   const [city, setCity] = useState(params.get("city") || "");
   const [selected, setSelected] = useState(params.get("selected") || "");
   const [mobileView, setMobileView] = useState("map");
+  const [resultView, setResultView] = useState<"cards" | "list">("cards");
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [viewport, setViewport] = useState<MapBounds>();
+  const [searchedArea, setSearchedArea] = useState<{
+    key: string;
+    bounds: MapBounds;
+  }>();
+  const [fitVersion, setFitVersion] = useState(0);
   const [countries, setCountries] = useState<GeoJsonObject | null>(null);
   const [counties, setCounties] = useState<GeoJsonObject | null>(null);
   const [streets, setStreets] = useState(true);
@@ -180,7 +241,12 @@ export function CoverageMap({
   }, []);
   const commit = (next: URLSearchParams) => {
     if (!next.has("region")) next.set("region", filters.region || "all");
-    compact ? setLocalParams(next) : navigate("/coverage", next);
+    const changed = new Set([...params.keys(), ...next.keys()]);
+    changed.delete("selected");
+    changed.delete("sort");
+    if ([...changed].some((key) => params.get(key) !== next.get(key)))
+      setSearchedArea(undefined);
+    local ? setLocalParams(next) : navigate("/coverage", next);
   };
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -202,28 +268,59 @@ export function CoverageMap({
     next.delete("selected");
     commit(next);
   };
-  const results = findProfessionals(state, filters);
-  const visible =
-    params.get("sort") === "name"
-      ? [...results].sort((a, b) => a.name.localeCompare(b.name))
-      : results;
-  const located = visible
-    .map((p) => ({ person: p, point: displayedLocation(p, filters.bounds) }))
-    .filter((row) => row.point !== null);
-  const positions = located.map(
-    ({ point }) => [point!.latitude, point!.longitude] as [number, number],
-  );
-  const focused = located.find(({ person }) => person.id === selected);
-  const regions = [
-    ...new Set(
-      state.professionals
-        .filter((p) => p.publication === "published")
-        .map((p) => p.region),
-    ),
-  ];
   const fitParams = new URLSearchParams(params);
   fitParams.delete("selected");
   fitParams.delete("sort");
+  const fitKey = fitParams.toString();
+  const area =
+    searchedArea?.key === fitKey ? searchedArea.bounds : filters.bounds;
+  const baseResults = findProfessionals(state, {
+    ...filters,
+    bounds: undefined,
+  });
+  const located = orderProfessionals(
+    baseResults,
+    params.get("sort"),
+    language,
+  ).flatMap((person) => {
+    const point = displayedLocation(person);
+    if (!point || !viewport || !contains(viewport, point)) return [];
+    return [
+      {
+        person,
+        point: {
+          ...point,
+          longitude:
+            point.longitude +
+            360 * Math.ceil((viewport[1] - point.longitude) / 360),
+        },
+      },
+    ];
+  });
+  const visible = located.map((row) => row.person);
+  const positions = baseResults.flatMap((person): [number, number][] => {
+    const point = displayedLocation(person);
+    return point ? [[point.latitude, point.longitude]] : [];
+  });
+  const selectedPerson = visible.find((person) => person.id === selected);
+  const focused =
+    located.find(({ person }) => person.id === selected)?.point ??
+    (selectedPerson && displayedLocation(selectedPerson));
+  const viewportLongitude = viewport ? (viewport[1] + viewport[3]) / 2 : 0;
+  const focusedPosition: [number, number] | undefined = focused
+    ? [
+        focused.latitude,
+        focused.longitude +
+          360 * Math.round((viewportLongitude - focused.longitude) / 360),
+      ]
+    : undefined;
+  const regions = [
+    ...new Set(
+      state.professionals
+        .filter((p) => p.publication === "published" && isUsProfessional(p))
+        .map((p) => p.region),
+    ),
+  ];
   const locateMe = () => {
     if (!navigator.geolocation) {
       setGeoMessage(
@@ -268,9 +365,25 @@ export function CoverageMap({
   };
   return (
     <section
-      className={`coverage-map-section discovery-map ${compact ? "compact" : ""}`}
+      className={`coverage-map-section discovery-map ${compact ? "compact" : ""} ${scope ? "catalog-coverage" : ""}`}
+      aria-label={
+        scope
+          ? t(
+              "Profesionales y mapa de cobertura",
+              "Professionals and coverage map",
+            )
+          : undefined
+      }
     >
-      {!compact && (
+      {scope && (
+        <h2 className="catalog-coverage-title">
+          {t(
+            "Profesionales y mapa de cobertura",
+            "Professionals and coverage map",
+          )}
+        </h2>
+      )}
+      {!local && (
         <PageTitle
           eyebrow={t("EXPLORA TU VECINDARIO", "EXPLORE YOUR NEIGHBORHOOD")}
           title={t(
@@ -352,57 +465,68 @@ export function CoverageMap({
             ))}
           </select>
         </Field>
-        <Field label={t("Especialidad en el mapa", "Map specialty")}>
-          <select
-            value={filters.categoryId}
-            onChange={(e) => update("category", e.target.value)}
-          >
-            <option value="">
-              {t("Todas las especialidades", "All specialties")}
-            </option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name[language]}
+        {!scope && (
+          <Field label={t("Especialidad en el mapa", "Map specialty")}>
+            <select
+              value={filters.categoryId}
+              onChange={(e) => update("category", e.target.value)}
+            >
+              <option value="">
+                {t("Todas las especialidades", "All specialties")}
               </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("Servicio específico", "Specific service")}>
-          <select
-            value={filters.serviceId}
-            onChange={(e) => update("service", e.target.value)}
-          >
-            <option value="">{t("Todos los servicios", "All services")}</option>
-            {services
-              .filter(
-                (s) =>
-                  !filters.categoryId || s.categoryId === filters.categoryId,
-              )
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name[language]}
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name[language]}
                 </option>
               ))}
-          </select>
-        </Field>
-        <Field label={t("Subcategoría", "Subcategory")}>
-          <select
-            value={filters.subcategoryId}
-            onChange={(e) => update("subcategory", e.target.value)}
-          >
-            <option value="">{t("Todas las áreas", "All areas")}</option>
-            {subcategories
-              .filter(
-                (s) =>
-                  !filters.categoryId || s.categoryId === filters.categoryId,
-              )
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name[language]}
-                </option>
-              ))}
-          </select>
-        </Field>
+            </select>
+          </Field>
+        )}
+        {!scope?.serviceId && (
+          <Field label={t("Servicio específico", "Specific service")}>
+            <select
+              value={filters.serviceId}
+              onChange={(e) => update("service", e.target.value)}
+            >
+              <option value="">
+                {t("Todos los servicios", "All services")}
+              </option>
+              {services
+                .filter(
+                  (s) =>
+                    (!filters.categoryId ||
+                      serviceInCategory(s, filters.categoryId)) &&
+                    (!filters.subcategoryId ||
+                      serviceInSubcategory(s, filters.subcategoryId)),
+                )
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name[language]}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        )}
+        {!scope?.serviceId && !scope?.subcategoryId && (
+          <Field label={t("Subcategoría", "Subcategory")}>
+            <select
+              value={filters.subcategoryId}
+              onChange={(e) => update("subcategory", e.target.value)}
+            >
+              <option value="">{t("Todas las áreas", "All areas")}</option>
+              {subcategories
+                .filter(
+                  (s) =>
+                    !filters.categoryId || s.categoryId === filters.categoryId,
+                )
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name[language]}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        )}
         <Field label={t("Calificación mínima", "Minimum rating")}>
           <select
             value={filters.minimumRating || 0}
@@ -413,17 +537,11 @@ export function CoverageMap({
             <option value="4.5">4.5+</option>
           </select>
         </Field>
-        <Field label={t("Ordenar resultados", "Sort results")}>
-          <select
-            value={params.get("sort") || "default"}
-            onChange={(e) => update("sort", e.target.value)}
-          >
-            <option value="default">
-              {t("Orden del directorio", "Directory order")}
-            </option>
-            <option value="name">{t("Nombre A–Z", "Name A–Z")}</option>
-          </select>
-        </Field>
+        <ProfessionalFilters
+          language={language}
+          params={params}
+          update={update}
+        />
         <label className="verified-filter">
           <input
             type="checkbox"
@@ -434,29 +552,36 @@ export function CoverageMap({
         </label>
         <Button
           variant="outline"
-          onClick={() => commit(new URLSearchParams({ region: "all" }))}
+          onClick={() => {
+            setSearchedArea(undefined);
+            setFitVersion((version) => version + 1);
+            commit(new URLSearchParams({ region: "all" }));
+          }}
         >
           <PiGlobeHemisphereWest />
-          {t("Ver todos", "Show all")}
+          {scope
+            ? t("Limpiar filtros", "Clear filters")
+            : t("Ver todos", "Show all")}
         </Button>
       </div>
       <div className="discovery-summary">
         <p role="status">
-          {visible.length}{" "}
+          {located.length}{" "}
           {t("contratistas en el mapa", "contractors on the map")}
         </p>
-        {located.length !== visible.length && (
-          <span>
-            {visible.length - located.length}{" "}
-            {t("sin marcador público", "without a public marker")}
-          </span>
-        )}
-        {filters.bounds && (
-          <Button variant="ghost" onClick={() => update("bounds", "")}>
+        {area && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setSearchedArea(undefined);
+              setFitVersion((version) => version + 1);
+              update("bounds", "");
+            }}
+          >
             {t("Quitar límite del mapa", "Clear map boundary")}
           </Button>
         )}
-        {!compact && (
+        {!local && (
           <Button
             variant="outline"
             onClick={() =>
@@ -497,7 +622,7 @@ export function CoverageMap({
             zoom={8}
             minZoom={2}
             maxZoom={18}
-            scrollWheelZoom={false}
+            scrollWheelZoom
             className="real-map"
             aria-label={t(
               "Mapa interactivo de contratistas",
@@ -544,16 +669,18 @@ export function CoverageMap({
                 eventHandlers={{ tileerror: () => setTileError(true) }}
               />
             )}
+            <MapViewport onChange={setViewport} />
             <MapBehavior
               positions={positions}
-              selected={
-                focused
-                  ? [focused.point!.latitude, focused.point!.longitude]
-                  : undefined
-              }
+              selected={focusedPosition}
               applied={filters.bounds}
-              fitKey={fitParams.toString() + mobileView}
-              onMove={setViewport}
+              fitKey={fitKey + "#" + fitVersion}
+              onMove={(bounds, source) => {
+                if (source !== "layout") {
+                  if (source === "user") setSelected("");
+                  setSearchedArea({ key: fitKey, bounds });
+                }
+              }}
             />
             {located.map(({ person: p, point }) => (
               <Marker
@@ -651,91 +778,122 @@ export function CoverageMap({
         </div>
         <aside
           className="map-results"
+          data-result-view={resultView}
           ref={resultList}
           aria-label={t("Contratistas del mapa", "Map contractors")}
         >
+          <div
+            className="map-result-view-switch"
+            role="group"
+            aria-label={t(
+              "Formato de profesionales",
+              "Contractor display format",
+            )}
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant={resultView === "cards" ? "default" : "outline"}
+              aria-pressed={resultView === "cards"}
+              onClick={() => setResultView("cards")}
+            >
+              <PiSquaresFour aria-hidden="true" /> {t("Tarjetas", "Cards")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={resultView === "list" ? "default" : "outline"}
+              aria-label={t("Vista de lista", "List view")}
+              aria-pressed={resultView === "list"}
+              onClick={() => setResultView("list")}
+            >
+              <PiList aria-hidden="true" /> {t("Lista", "List")}
+            </Button>
+          </div>
           {visible.length ? (
-            visible.map((p, index) => {
-              const point = displayedLocation(p, filters.bounds);
+            visible.map((p) => {
+              const point =
+                located.find(({ person }) => person.id === p.id)?.point ??
+                displayedLocation(p);
               return (
-                <article
-                  data-professional={p.id}
-                  aria-current={selected === p.id ? "true" : undefined}
-                  className={selected === p.id ? "selected" : ""}
+                <ProfessionalCard
                   key={p.id}
+                  horizontal
+                  selected={selected === p.id}
+                  person={p}
+                  language={language}
+                  category={categoryName(p.categoryId, language)}
+                  experience={t("años de experiencia", "years of experience")}
+                  details={t("Ver ficha", "View profile")}
+                  onOpen={() => navigate(`/professionals/${p.id}`)}
                 >
-                  <div className="map-result-top">
-                    <img
-                      src={p.img}
-                      alt=""
-                      width={76}
-                      height={76}
-                      loading="lazy"
-                    />
-                    <span className="eco-badge">
-                      {p.id.startsWith("pro-")
-                        ? t("Negocio registrado", "Registered business")
-                        : t("Perfil de muestra", "Sample profile")}
-                    </span>
+                  {!scope && (
+                    <details className="map-result-description">
+                      <summary>
+                        <span>
+                          {p.bio[language] ||
+                            t("Áreas de servicio", "Service areas")}
+                        </span>
+                      </summary>
+                      <p>{p.bio[language]}</p>
+                      <p>
+                        <strong>{t("Atiende", "Serves")}</strong>{" "}
+                        {p.coverage.join(", ")}
+                      </p>
+                    </details>
+                  )}
+                  <div className="map-result-actions">
+                    {point ? (
+                      <button
+                        type="button"
+                        className="text-link"
+                        aria-label={`${t("Localizar", "Locate")} ${p.name}`}
+                        onClick={() => {
+                          update("selected", p.id);
+                          setMobileView("map");
+                        }}
+                      >
+                        <PiMapPin aria-hidden="true" />{" "}
+                        {t("Ver en el mapa", "Show on map")}
+                      </button>
+                    ) : (
+                      <small>
+                        {t("Sin marcador público", "No public marker")}
+                      </small>
+                    )}
+                    {point && !scope && (
+                      <small>
+                        {point.serviceArea
+                          ? t("Área atendida", "Service area")
+                          : point.precision === "city"
+                            ? t("Ubicación aproximada", "Approximate location")
+                            : t(
+                                "Punto público declarado",
+                                "Declared public point",
+                              )}
+                      </small>
+                    )}
                   </div>
-                  <button
-                    className="map-result-focus"
-                    onClick={() => {
-                      update("selected", p.id);
-                      setMobileView("map");
-                    }}
-                    aria-label={`${t("Localizar", "Locate")} ${p.name}`}
-                    disabled={!point}
-                  >
-                    <span>{index + 1}</span>
-                    <div>
-                      <h3>{p.name}</h3>
-                      <p>{categoryName(p.categoryId, language)}</p>
-                      <span>
-                        <PiMapPin />
-                        {p.city}, {p.region}
-                      </span>
-                    </div>
-                  </button>
-                  <p className="map-result-bio">{p.bio[language]}</p>
-                  <p className="map-result-areas">
-                    {t("Atiende", "Serves")}: {p.coverage.join(", ")}
-                  </p>
-                  <small>
-                    {!point
-                      ? t("Sin marcador público", "No public marker")
-                      : point.serviceArea
-                        ? t("Marcador de área atendida", "Service-area marker")
-                        : point.precision === "city"
-                          ? t(
-                              "Centro de ciudad aproximado",
-                              "Approximate city center",
-                            )
-                          : t(
-                              "Punto público declarado",
-                              "Declared public point",
-                            )}
-                  </small>
-                  <Button
-                    variant="ghost"
-                    onClick={() => navigate(`/professionals/${p.id}`)}
-                  >
-                    {t("Ver ficha", "View profile")}
-                    <PiArrowUpRight />
-                  </Button>
-                </article>
+                </ProfessionalCard>
               );
             })
           ) : (
             <Empty
               title={t(
-                "No hay contratistas con estos filtros",
-                "No contractors match these filters",
+                "No hay contratistas en el área visible con estos filtros",
+                "No matching contractors in the visible area",
               )}
-              description={t(
-                "Amplía el área o prueba otra especialidad. No se añaden negocios ficticios para completar resultados.",
-                "Expand the area or try another trade. No listings are invented to fill results.",
-              )}
+              description={
+                scope
+                  ? t(
+                      "Puedes cambiar la ubicación o limpiar los filtros.",
+                      "Change the location or clear your filters.",
+                    )
+                  : t(
+                      "Amplía el área o prueba otra especialidad. No se añaden negocios ficticios para completar resultados.",
+                      "Expand the area or try another trade. No listings are invented to fill results.",
+                    )
+              }
             />
           )}
         </aside>

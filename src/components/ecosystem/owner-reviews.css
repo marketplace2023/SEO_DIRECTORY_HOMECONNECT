@@ -1,0 +1,93 @@
+.rv-bar,
+.owner-reviews .ap-metrics > div,
+.rv-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rv-bar,
+.owner-reviews .ap-detail > h3 {
+  background: #b71922;
+  color: white;
+  border-radius: 7px;
+  padding: 7px 12px;
+}
+.rv-bar {
+  font-weight: 750;
+  font-size: 1.25rem;
+  margin-bottom: 12px;
+}
+.owner-reviews .ap-metrics > div {
+  border: 1px solid #e5dfe0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 0.73rem;
+}
+.rv-tools {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.rv-tools .ap-tabs {
+  margin: 0 auto 0 0;
+}
+.rv-tools select,
+.rv-form select,
+.rv-form textarea {
+  border: 1px solid #d8d9db;
+  border-radius: 6px;
+  padding: 5px 8px;
+  max-width: 100%;
+  font-size: 0.8rem;
+}
+.owner-reviews .ap-record img,
+.owner-reviews .ap-detail header img {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.rv-stars {
+  color: #945b00;
+}
+.rv-aspect {
+  display: contents;
+}
+.owner-reviews blockquote {
+  background: #f6f7f8;
+  border-radius: 7px;
+  padding: 10px;
+  font-size: 0.84rem;
+  margin: 10px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rv-form label {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 8px;
+}
+.rv-form textarea,
+.rv-form select {
+  display: block;
+  width: 100%;
+}
+.rv-form textarea {
+  min-height: 85px;
+}
+.rv-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+}
+.rv-link {
+  font-size: 0.82rem;
+  color: #a31d27;
+  font-weight: 650;
+  padding: 7px;
+}
+.owner-reviews .ap-detail header small svg {
+  display: inline;
+  color: #287744;
+}
+.owner-reviews .ap-actions {
+  margin-top: 10px;
+}

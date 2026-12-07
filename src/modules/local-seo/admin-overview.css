@@ -1,0 +1,223 @@
+.seo-admin-overview,
+.seo-admin-stack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  align-content: start;
+}
+.seo-admin-profile-filters,
+.seo-admin-tools,
+.seo-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.seo-admin-profile-filters {
+  flex: 1 1 460px;
+  justify-content: flex-end;
+}
+.seo-admin-tools label,
+.seo-admin-run {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.seo-admin-overview select {
+  background: #fff;
+  border: 1px solid #c8d4e0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.seo-admin-stats,
+.seo-admin-columns,
+.seo-admin-pair {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.seo-admin-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.seo-admin-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.seo-admin-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.seo-admin-stats > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 7px;
+  align-items: center;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #dfe7ef;
+  border-radius: 9px;
+  background: linear-gradient(#fff, #f3f6fa);
+}
+.seo-admin-stats svg {
+  grid-row: span 2;
+  font-size: 1.4rem;
+  color: #b81221;
+}
+.seo-admin-stats span,
+.seo-admin-note {
+  font-size: 0.76rem;
+  color: #435268;
+}
+.seo-admin-stats strong {
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+}
+.seo-admin-block {
+  min-width: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid #e1e7ed;
+  background: #fff;
+}
+.seo-admin-block > h3 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 0.89rem;
+  font-weight: 750;
+  background: linear-gradient(145deg, #cc1520, #a70814);
+  color: #fff;
+  padding: 7px 9px;
+}
+.seo-admin-block > h3 > button {
+  margin-left: auto;
+}
+.seo-admin-block > div {
+  display: grid;
+  gap: 8px;
+  padding: 9px;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+.seo-admin-block h4 {
+  font-size: 0.91rem;
+  font-weight: 750;
+}
+.seo-admin-block button {
+  background: #fff;
+  color: #8c1520;
+  border: 1px solid #dbe3eb;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 0.73rem;
+  font-weight: 650;
+}
+.seo-admin-block button:hover {
+  border-color: #b71220;
+}
+.seo-admin-block a {
+  color: #134fa0;
+  text-decoration: underline;
+}
+.seo-admin-details > div,
+.seo-admin-trend li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid #edf0f3;
+  padding: 4px 0;
+}
+.seo-admin-details dd {
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.seo-admin-details dd a + a {
+  margin-left: 5px;
+}
+.seo-admin-trend progress {
+  width: min(100px, 43%);
+  accent-color: #1670b6;
+}
+.seo-admin-trend strong {
+  white-space: nowrap;
+}
+.seo-admin-scroll {
+  overflow: auto;
+  min-width: 0;
+}
+.seo-admin-scroll table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  min-width: 260px;
+}
+.seo-admin-scroll th,
+.seo-admin-scroll td {
+  padding: 5px 6px;
+  border-bottom: 1px solid #e4e9ef;
+}
+.seo-admin-scroll th {
+  background: #f4f7fa;
+}
+.seo-admin-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.seo-admin-counts strong,
+.seo-admin-pair small {
+  display: block;
+}
+.seo-admin-counts strong {
+  font-size: 1.1rem;
+}
+.seo-admin-rank {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 220px);
+  align-self: start;
+  justify-self: end;
+}
+.seo-admin-rank span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-weight: 750;
+  background: #e8edf2;
+  color: #33445b;
+}
+.seo-admin-rank [data-tone="top"] {
+  background: #daf4ce;
+  color: #245413;
+}
+.seo-admin-rank [data-tone="mid"] {
+  background: #fff0bc;
+  color: #664209;
+}
+.seo-admin-rank [data-tone="low"] {
+  background: #ffe1e2;
+  color: #881725;
+}
+.seo-admin-overview [role="alert"] {
+  color: #ad1622;
+}
+@media (max-width: 1180px) {
+  .seo-admin-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 740px) {
+  .seo-admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .seo-admin-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seo-admin-profile-filters {
+    justify-content: start;
+  }
+}

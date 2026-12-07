@@ -18,9 +18,10 @@ import type { AuthUser, RegisterInput } from "./types";
 type Auth = {
   user: AuthUser | null;
   checking: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, code?: string) => Promise<void>;
   register: (input: Omit<RegisterInput, "role">) => Promise<void>;
   logout: () => Promise<void>;
+  closeAccount: (password: string, code?: string) => Promise<void>;
   refresh: () => Promise<void>;
 };
 const Context = createContext<Auth | null>(null);
@@ -65,17 +66,54 @@ export function AuthProvider({
       window.removeEventListener("storage", onStorage);
     };
   }, []);
+  const memberId = user?.team || user?.platformAccess ? user.id : undefined;
+  useEffect(() => {
+    if (!memberId) return;
+    let active = true;
+    let pending = false;
+    const refreshAccess = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const { user: current } = await loadAccount();
+        if (active) setUser((previous) => previous?.id === memberId && JSON.stringify(previous) !== JSON.stringify(current) ? current : previous);
+      } catch (error) {
+        if (active && (error as { status?: number }).status === 401) {
+          saveToken("");
+          setUser(null);
+        }
+      } finally {
+        pending = false;
+      }
+    };
+    const timer = window.setInterval(() => void refreshAccess(), 10000);
+    window.addEventListener("focus", refreshAccess);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refreshAccess);
+    };
+  }, [application, memberId]);
   return (
     <Context.Provider
       value={{
         user,
         checking,
         refresh: async () => {
-          const { user } = await loadAccount();
-          setUser(user);
+          const token = readToken();
+          try {
+            const { user: current } = await loadAccount();
+            if (token === readToken()) setUser(current);
+          } catch (error) {
+            if ((user?.team || user?.platformAccess) && token === readToken() && (error as { status?: number }).status === 401) {
+              saveToken("");
+              setUser(null);
+            }
+            throw error;
+          }
         },
-        login: async (email, password) => {
-          const session = await loginAccount(email, password, application);
+        login: async (email, password, code) => {
+          const session = await loginAccount(email, password, application, code);
           saveToken(session.token);
           setUser(session.user);
         },
@@ -90,6 +128,12 @@ export function AuthProvider({
           });
           saveToken(session.token);
           setUser(session.user);
+        },
+        closeAccount: async (password, code) => {
+          await authRequest("close", { password, code });
+          saveToken("");
+          setUser(null);
+          window.location.replace("#/login?closed=1");
         },
         logout: async () => {
           try {

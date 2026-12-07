@@ -58,7 +58,14 @@ export const commercialActions = [
     approved: z.boolean(),
     note,
   }),
-  z.object({ action: z.literal("invoice"), estimateId: id, recordId: id }),
+  z.object({
+    action: z.literal("invoice"),
+    estimateId: id,
+    recordId: id,
+    dueDate: z.iso.date().optional(),
+    concept: z.string().trim().max(600).optional(),
+  }),
+  z.object({ action: z.literal("mark-invoice-sent"), estimateId: id, recordId: id }),
   z.object({ action: z.literal("release-retention"), estimateId: id }),
   z.object({
     action: z.literal("payment"),
@@ -266,6 +273,8 @@ export async function applyCommercialAction(
         id: randomUUID(),
         number: `HC-${estimate.id.slice(0, 8).toUpperCase()}-${invoices.length + 1}`,
         valuationId: valuation.id,
+        ...(input.dueDate ? { dueDate: input.dueDate } : {}),
+        ...(input.concept ? { concept: input.concept } : {}),
         issuedAt: now,
         grossCents: valuation.amountCents,
         retainedCents,
@@ -311,6 +320,12 @@ export async function applyCommercialAction(
       });
       return;
     }
+    case "mark-invoice-sent": {
+      const invoice = invoices.find((entry) => entry.id === input.recordId);
+      if (!invoice || estimate.requestId) throw new EstimateError("La factura externa no está disponible.", 404);
+      invoice.sentAt ??= now;
+      return;
+    }
     case "payment": {
       const invoice = invoices.find((entry) => entry.id === input.recordId);
       if (!invoice) throw new EstimateError("Factura no disponible.", 404);
@@ -343,6 +358,8 @@ export async function applyCommercialAction(
       return;
     }
     case "checkout": {
+      if (estimate.sample)
+        throw new EstimateError("Las facturas de muestra se usan solo en la demostración.", 409);
       if (actor !== "owner" || !projectId)
         throw new EstimateError(
           "El pago en línea corresponde al cliente de la obra.",
@@ -428,12 +445,13 @@ export function clientEstimate(
     invoices: (estimate.invoices ?? []).map(
       ({ checkout, payments, ...invoice }) => ({
         ...invoice,
+        payments,
         paidCents: payments.reduce(
           (sum, payment) => sum + payment.amountCents,
           0,
         ),
         canPay:
-          checkoutEnabled(professionalId) &&
+          !estimate.sample && checkoutEnabled(professionalId) &&
           checkoutRange(invoiceBalance({ ...invoice, payments })),
         hasCheckout: !!checkout,
       }),

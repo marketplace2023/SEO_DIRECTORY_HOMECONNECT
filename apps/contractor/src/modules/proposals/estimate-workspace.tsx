@@ -45,15 +45,32 @@ const formatQuantity = (value: number, language: Language) =>
     maximumFractionDigits: 3,
   }).format(value / 1000);
 
-export function EstimateWorkspacePanel({ language }: { language: Language }) {
+export function EstimateWorkspacePanel({
+  language,
+  initialStage = "items",
+  initialEstimateId = "",
+  contactId,
+  onWorkspace,
+  valuationOnly = false,
+}: {
+  language: Language;
+  initialStage?: Stage;
+  initialEstimateId?: string;
+  contactId?: string;
+  onWorkspace?: (workspace: EstimateWorkspace | undefined) => void;
+  valuationOnly?: boolean;
+}) {
   const t = copy(language);
   const [workspace, setWorkspace] = useState<EstimateWorkspace>();
-  const [stage, setStage] = useState<Stage>("items");
-  const [selected, setSelected] = useState("");
+  const [stage, setStage] = useState<Stage>(initialStage);
+  const [selected, setSelected] = useState(initialEstimateId);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    onWorkspace?.(workspace);
+  }, [workspace, onWorkspace]);
   useEffect(() => {
     let active = true;
     apiRequest<EstimateWorkspace>(endpoint)
@@ -102,7 +119,7 @@ export function EstimateWorkspacePanel({ language }: { language: Language }) {
   }
   const estimate =
     workspace?.estimates.find((record) => record.id === selected) ??
-    workspace?.estimates[0];
+    (valuationOnly && selected ? undefined : workspace?.estimates[0]);
   const steps = [
     { id: "items", label: t("Partidas", "Work items"), Icon: PiListPlus },
     { id: "measurement", label: t("Mediciones", "Takeoffs"), Icon: PiRuler },
@@ -118,6 +135,89 @@ export function EstimateWorkspacePanel({ language }: { language: Language }) {
       Icon: PiReceipt,
     },
   ];
+  if (valuationOnly) {
+    return (
+      <div className="cp-flow">
+        {message && <p role="status">{message}</p>}
+        {error && (
+          <p role="alert">
+            {error}{" "}
+            <button
+              className="cp-button"
+              onClick={() => void refresh()}
+              disabled={loading}
+            >
+              {t("Reintentar", "Retry")}
+            </button>
+          </p>
+        )}
+        {!workspace && !error && (
+          <p role="status">
+            {t("Cargando valuaciones…", "Loading valuations…")}
+          </p>
+        )}
+        {workspace && workspace.estimates.length === 0 && (
+          <Empty
+            title={t("Aún no hay expedientes de obra", "No job files yet")}
+          >
+            <a className="cp-link" href="#/workspace/contractor/proposals">
+              {t("Abrir cotizaciones", "Open estimates")}
+            </a>
+          </Empty>
+        )}
+        {workspace && workspace.estimates.length > 0 && (
+          <Field label={t("Expediente de obra", "Job file")}>
+            <NativeSelect
+              value={estimate?.id ?? ""}
+              onChange={(event) => {
+                setSelected(event.target.value);
+                setMessage("");
+              }}
+            >
+              {!estimate && (
+                <option value="" disabled>
+                  {t(
+                    "El expediente solicitado no está disponible",
+                    "The requested job file is unavailable",
+                  )}
+                </option>
+              )}
+              {workspace.estimates.map((record) => (
+                <option key={record.id} value={record.id}>
+                  {record.title}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
+        {estimate && (
+          <>
+            <a
+              className="cp-link"
+              href={
+                "#/workspace/contractor/proposals?" +
+                new URLSearchParams({ estimate: estimate.id })
+              }
+            >
+              {t("Consultar presupuesto del expediente", "View job estimate")}
+            </a>
+            <Valuations
+              key={estimate.id}
+              estimate={estimate}
+              save={save}
+              t={t}
+              language={language}
+              goToBilling={() => {
+                window.location.hash =
+                  "/workspace/contractor/billing?" +
+                  new URLSearchParams({ estimate: estimate.id });
+              }}
+            />
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <Panel
@@ -211,6 +311,7 @@ export function EstimateWorkspacePanel({ language }: { language: Language }) {
               key={estimate?.id ?? "new"}
               workspace={workspace}
               estimate={estimate}
+              contactId={contactId}
               save={save}
               t={t}
               language={language}
@@ -395,6 +496,8 @@ function WorkItems({
             {t("Disponible para medir", "Available for takeoffs")}
           </label>
           <ResourceEditor
+            key={editing?.id ?? "new"}
+            terms={editing?.apu}
             language={language}
             resources={resources}
             setResources={setResources}
@@ -455,6 +558,7 @@ function WorkItems({
 function Measurements({
   workspace,
   estimate,
+  contactId,
   save,
   t,
   language,
@@ -463,6 +567,7 @@ function Measurements({
 }: {
   workspace: EstimateWorkspace;
   estimate?: Estimate;
+  contactId?: string;
   save: Save;
   t: Translate;
   language: Language;
@@ -483,6 +588,7 @@ function Measurements({
                 action: "estimate",
                 title: read(data, "title"),
                 requestId: read(data, "requestId"),
+                contactId: contactId || undefined,
               });
               onCreated(id);
             }}
@@ -490,16 +596,25 @@ function Measurements({
             <Field label={t("Nombre de la obra", "Job name")}>
               <Input name="title" required maxLength={160} />
             </Field>
-            <Field label={t("Solicitud vinculada", "Linked request")}>
-              <NativeSelect name="requestId">
-                <option value="">{t("Obra externa", "External job")}</option>
-                {workspace.opportunities.map((request) => (
-                  <option key={request.id} value={request.id}>
-                    {request.title} · {request.location}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
+            {contactId ? (
+              <p>
+                {t(
+                  "Esta obra externa quedará vinculada al contacto seleccionado.",
+                  "This external job will be linked to the selected contact.",
+                )}
+              </p>
+            ) : (
+              <Field label={t("Solicitud vinculada", "Linked request")}>
+                <NativeSelect name="requestId">
+                  <option value="">{t("Obra externa", "External job")}</option>
+                  {workspace.opportunities.map((request) => (
+                    <option key={request.id} value={request.id}>
+                      {request.title} · {request.location}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+            )}
           </EntryForm>
         ) : (
           <Empty

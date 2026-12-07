@@ -1,0 +1,250 @@
+.pp-page .cp-title {
+  flex-wrap: wrap;
+}
+.pp-page .cp-title h1 {
+  flex: 1;
+}
+.pp-page .cp-title a {
+  color: var(--cp-red);
+  font-size: 0.82rem;
+}
+.pp-top,
+.pp-bottom {
+  display: grid;
+  gap: 9px;
+  align-items: start;
+}
+.pp-top {
+  grid-template-columns:
+    minmax(0, 1.32fr) minmax(0, 0.86fr) minmax(0, 1.13fr)
+    minmax(0, 0.85fr);
+}
+.pp-bottom {
+  grid-template-columns: minmax(0, 1.27fr) repeat(4, minmax(0, 1fr));
+}
+.pp-editor,
+.pp-actions {
+  min-width: 0;
+}
+.pp-editor > .eco-panel {
+  padding: 0;
+  border-radius: 10px;
+}
+.pp-editor > .eco-panel > .eco-panel-title {
+  padding: 8px 10px;
+  color: white;
+  background: linear-gradient(145deg, #d7202b, #a20c15);
+}
+.pp-editor > .eco-panel > .eco-panel-title h2 {
+  font-size: 0.9rem;
+}
+.pp-editor > .eco-panel > .eco-panel-title a {
+  color: white;
+}
+.pp-editor > .eco-panel > [data-slot="card-content"] {
+  padding: 0;
+}
+.pp-editor form {
+  padding: 9px;
+}
+.pp-editor .eco-form,
+.pp-editor .eco-form-grid {
+  gap: 7px;
+}
+.pp-editor form details > summary {
+  cursor: pointer;
+  color: var(--cp-red);
+}
+.pp-editor form :is(input, textarea, select) {
+  font-size: 0.78rem;
+}
+.pp-cover {
+  aspect-ratio: 2.25;
+  position: relative;
+  background: #edf0f4;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.pp-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pp-cover button {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  border-radius: 50%;
+  padding: 4px;
+}
+.pp-cover button:first-of-type {
+  left: 5px;
+}
+.pp-cover button:last-of-type {
+  right: 5px;
+}
+.pp-cover small {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border-radius: 5px;
+  padding: 1px 4px;
+  color: white;
+  background: #172231b5;
+}
+.pp-identity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pp-identity img {
+  height: 58px;
+  width: 58px;
+  object-fit: cover;
+  border-radius: 50%;
+  flex: none;
+}
+.pp-identity h3 {
+  font-size: 1rem;
+  font-weight: 750;
+}
+.pp-identity .cp-badge {
+  display: inline-block;
+  margin-left: 3px;
+}
+.pp-stars {
+  color: #926000;
+}
+.pp-stars svg,
+.pp-preview p svg,
+.pp-areas svg {
+  display: inline;
+  vertical-align: text-bottom;
+}
+.pp-whatsapp {
+  color: #17632b;
+}
+.pp-score {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.pp-score .cp-ring {
+  width: 75px;
+  height: 75px;
+}
+.pp-score .cp-ring b {
+  width: 54px;
+  height: 54px;
+}
+.pp-complete li,
+.pp-credentials li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border-bottom: 1px solid #edf0f3;
+  font-size: 0.76rem;
+}
+.pp-complete li svg {
+  color: #818993;
+  flex: none;
+}
+.pp-complete li svg[data-complete="true"],
+.pp-areas svg {
+  color: #398228;
+}
+.pp-complete li small,
+.pp-credentials li .eco-badge {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pp-services {
+  max-height: 185px;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+}
+.pp-services label {
+  display: flex;
+  align-items: start;
+  gap: 5px;
+  background: #fff0ef;
+  border-radius: 5px;
+  padding: 5px;
+  font-size: 0.75rem;
+}
+.pp-services input {
+  margin-top: 2px;
+  accent-color: var(--cp-red);
+}
+.pp-actions select,
+.pp-actions input[readonly] {
+  width: 100%;
+}
+.pp-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.pp-gallery img {
+  width: 100%;
+  aspect-ratio: 1.35;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.pp-gallery figcaption {
+  color: #4a5560;
+  font-size: 0.7rem;
+}
+.pp-rating li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+}
+.pp-rating progress {
+  width: 100%;
+  height: 7px;
+  accent-color: #e7a414;
+}
+.pp-review {
+  padding-top: 4px;
+  border-top: 1px solid #e5e9ee;
+}
+.pp-review time {
+  float: right;
+  color: #4a5560;
+  font-size: 0.69rem;
+}
+.pp-page .mk-map {
+  height: 135px;
+  isolation: isolate;
+  border-radius: 6px;
+}
+.pp-map-fields select,
+.pp-map-fields input:not([type="checkbox"]) {
+  width: 100%;
+}
+.pp-page .cp-facts dt {
+  flex-basis: 95px;
+}
+.pp-page .cp-facts dd small {
+  color: #216334;
+}
+@container (max-width: 1110px) {
+  .pp-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pp-bottom {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 620px) {
+  .pp-top,
+  .pp-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

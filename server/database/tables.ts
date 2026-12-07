@@ -20,6 +20,7 @@ export const tables = {
   reviews: "rating_rating",
   support: "support_ticket",
   accounts: "res_users",
+  closedAccounts: "closed_account",
   professionals: "res_partner",
   categories: "product_category",
   services: "product_template",

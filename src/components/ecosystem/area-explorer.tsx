@@ -1,3 +1,4 @@
+import { ProfessionalFilters } from "./professional-filters";
 import {
   lazy,
   Suspense,
@@ -12,15 +13,26 @@ import {
   PiMagnifyingGlass,
   PiMapPin,
 } from "react-icons/pi";
-import { categories, categoryName } from "@/data/catalog";
-import { usCities, usCounties, usStates } from "@/data/us-areas";
-import { findProfessionals } from "@/domain/queries";
+import { publicCategories as categories, categoryName } from "@/data/catalog";
+import { CountyRegistrations } from "./county-registrations";
+import {
+  cityIsActive,
+  matchesTerritory,
+  resolveTerritory,
+  territoryArea,
+  territoryCityName,
+} from "@/domain/coverage-network";
+import {
+  registrationCounties,
+  usCities,
+  usCounties,
+  usStates,
+} from "@/data/us-areas";
+import { findProfessionals, orderProfessionals } from "@/domain/queries";
 import { useStore } from "@/domain/store";
 import {
-  cityById,
   cityLabel,
   countyById,
-  matchesUsArea,
   parseAreaQuery,
   professionalState,
   readUsArea,
@@ -45,6 +57,9 @@ export function AreaExplorer({
   route: Route;
 }) {
   const { state } = useStore();
+  const territory = state.territory;
+  const townLabel = (id: string) =>
+    territoryCityName(territory, id) ?? cityLabel(id, language);
   const t = copy(language);
   const currentQuery = route.params.get("q") ?? "";
   const [query, setQuery] = useState(currentQuery);
@@ -55,7 +70,7 @@ export function AreaExplorer({
     route.params.has("state") ||
     route.params.has("county") ||
     route.params.has("areaCity")
-      ? readUsArea(route.params)
+      ? (territoryArea(route.params, territory) ?? readUsArea(route.params))
       : (parsed.area ?? nationwide);
   const headingRef = useRef<HTMLElement>(null);
   const areaKey = usAreaParams(area).toString();
@@ -72,6 +87,10 @@ export function AreaExplorer({
     const next = usAreaParams(selection);
     if (input.trim()) next.set("q", input.trim());
     if (service) next.set("category", service);
+    for (const key of ["initials", "sort"]) {
+      const value = route.params.get(key);
+      if (value) next.set(key, value);
+    }
     return next;
   };
   const href = (selection: UsArea) => {
@@ -85,15 +104,51 @@ export function AreaExplorer({
     );
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (/^\d{5}$/.test(query.trim())) {
+      navigate(
+        "/professionals",
+        new URLSearchParams({
+          city: query.trim(),
+          ...(category && { category }),
+        }),
+      );
+      return;
+    }
     const next = parseAreaQuery(query);
+    const resolved = resolveTerritory(query, territory);
+    if (!next.area && resolved.area && resolved.cityName) {
+      navigate("/areas", params(resolved.area, ""));
+      return;
+    }
     navigate("/areas", params(next.area ?? area, next.service));
   };
-  const list = findProfessionals(state, {
-    query: parsed.service,
-    categoryId: category,
-    usArea: area,
-  });
-  const towns = usCities.filter(
+  const update = (key: string, value: string) => {
+    const next = params(area, parseAreaQuery(query).service);
+    value ? next.set(key, value) : next.delete(key);
+    navigate("/areas", next);
+  };
+  const list = orderProfessionals(
+    findProfessionals(state, {
+      initials: route.params.get("initials") ?? undefined,
+      query: parsed.service,
+      categoryId: category,
+      usArea: area.state ? undefined : area,
+    }),
+    route.params.get("sort"),
+    language,
+  );
+  const townRecords: typeof usCities = territory
+    ? [
+        ...usCities.filter((item) => !item[4]),
+        ...territory.cities
+          .filter((city) => cityIsActive(city, territory))
+          .map(
+            (city) =>
+              [city.id, city.name, city.name, "GA", city.county] as const,
+          ),
+      ]
+    : usCities;
+  const towns = townRecords.filter(
     ([, , , region, county]) =>
       (!area.state || region === area.state) &&
       (!area.county || area.county === county),
@@ -112,16 +167,19 @@ export function AreaExplorer({
     .map(([id, , , region, county]) => ({
       id,
       count: list.filter((person) =>
-        matchesUsArea(person, { state: region, county, city: id }),
+        matchesTerritory(
+          person,
+          { state: region, county, city: id },
+          territory,
+        ),
       ).length,
     }))
     .sort(
       (a, b) =>
-        b.count - a.count ||
-        cityLabel(a.id, language).localeCompare(cityLabel(b.id, language)),
+        b.count - a.count || townLabel(a.id).localeCompare(townLabel(b.id)),
     );
   const heading = area.city
-    ? cityLabel(area.city, language)
+    ? townLabel(area.city)
     : area.county
       ? countyById.get(area.county)
       : area.state
@@ -213,7 +271,7 @@ export function AreaExplorer({
           <select
             value={area.city}
             onChange={(e) => {
-              const town = cityById.get(e.target.value);
+              const town = townRecords.find(([id]) => id === e.target.value);
               move(
                 town
                   ? { state: town[3], county: town[4], city: town[0] }
@@ -224,12 +282,12 @@ export function AreaExplorer({
             <option value="">{t("Todas las ciudades", "All cities")}</option>
             {towns.map(([id]) => (
               <option value={id} key={id}>
-                {cityLabel(id, language)}
+                {townLabel(id)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label={t("Especialidad", "Specialty")}>
+        <Field label={t("Categoría de servicio", "Service category")}>
           <select value={category} onChange={(e) => move(area, e.target.value)}>
             <option value="">
               {t("Todas las especialidades", "All specialties")}
@@ -241,6 +299,11 @@ export function AreaExplorer({
             ))}
           </select>
         </Field>
+        <ProfessionalFilters
+          language={language}
+          params={route.params}
+          update={update}
+        />
         <Button type="submit">
           <PiMagnifyingGlass />
           {t("Buscar", "Search")}
@@ -248,7 +311,21 @@ export function AreaExplorer({
         <Button asChild variant="outline">
           <a href="#/areas">{t("Limpiar filtros", "Clear filters")}</a>
         </Button>
+        {categories.some(({ id }) => id === category) && (
+          <Button asChild variant="link">
+            <a href={`#/catalog?category=${category}`}>
+              {t("Ver alcance de la categoría", "View category scope")}
+            </a>
+          </Button>
+        )}
       </form>
+      {registrationCounties.some((id) => id === area.county) && (
+        <CountyRegistrations
+          key={area.county}
+          county={area.county}
+          language={language}
+        />
+      )}
       {area.state ? (
         <Suspense
           fallback={
@@ -264,6 +341,7 @@ export function AreaExplorer({
             language={language}
             people={list}
             getHref={href}
+            territory={territory}
           />
         </Suspense>
       ) : (
@@ -321,7 +399,7 @@ export function AreaExplorer({
                 {cityCounts.length ? (
                   <ul>
                     {cityCounts.map(({ id, count }) => {
-                      const town = cityById.get(id)!;
+                      const town = townRecords.find(([key]) => key === id)!;
                       return (
                         <li key={id}>
                           <a

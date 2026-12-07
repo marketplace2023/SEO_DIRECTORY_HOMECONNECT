@@ -1,0 +1,70 @@
+.catalog-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.catalog-main > * {
+  min-width: 0;
+}
+.catalog-main .adm-table-scroll td {
+  vertical-align: middle;
+}
+.catalog-row-name {
+  color: #26313e;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.catalog-row-name small {
+  display: block;
+  color: #526071;
+}
+.catalog-row-name[aria-pressed="true"] {
+  color: #8d0a15;
+  text-decoration: underline;
+}
+.catalog-file {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0;
+  font-size: 0.78rem;
+}
+.catalog-file input {
+  max-width: 100%;
+}
+.catalog-counties {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #dfe5eb;
+  border-radius: 7px;
+}
+.catalog-counties legend {
+  font-size: 0.79rem;
+  font-weight: 650;
+}
+.catalog-counties > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.catalog-counties > div > label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+}
+.catalog-counties p,
+.catalog-dashboard .adm-panel-content > p {
+  font-size: 0.76rem;
+  margin: 5px 0;
+}
+.catalog-selected strong {
+  margin-left: 5px;
+  color: #7f370e;
+}
+@media (max-width: 1050px) {
+  .catalog-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

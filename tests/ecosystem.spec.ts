@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, submitEstimate } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const section = (page: Page, name: string) =>
@@ -46,53 +46,31 @@ async function createRequest(page: Page) {
   return page.url();
 }
 async function propose(page: Page, amount: string) {
-  await section(page, "Solicitudes").click();
+  await section(page, "Solicitudes recibidas").click();
   await page
-    .locator(".eco-record")
+    .locator(".cl-row")
     .filter({ hasText: "Renovar cocina familiar" })
     .click();
   await page
-    .getByRole("spinbutton", { name: "Importe total · USD" })
-    .fill(amount);
-  await page
-    .getByRole("spinbutton", { name: "Plazo estimado · días" })
-    .fill("7");
-  await page
-    .getByRole("textbox", { name: "Alcance, materiales y condiciones" })
-    .fill(
-      "Incluye preparación, materiales y limpieza. Visita previa acordada.",
-    );
-  const persisted = page.waitForResponse(
-    (response) =>
-      response.url().includes("/api/demo/commands") &&
-      response.request().method() === "POST" &&
-      response.request().postDataJSON()?.type === "proposal",
-  );
-  await page
-    .getByRole("button", { name: "Enviar propuesta de prueba" })
+    .getByRole("link", { name: "Crear cotización", exact: true })
     .click();
-  expect((await persisted).status()).toBe(200);
-  await (await persisted).finished();
-  await expect(
-    page.getByRole("heading", { name: "Tu propuesta", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Enviar propuesta de prueba" }),
-  ).toHaveCount(0);
+  await submitEstimate(page, String(Number(amount) / 2), "7", {
+    fromRequest: false,
+  });
 }
 
 test("catálogo normalizado, servicio y enlace compartible con filtros", async ({
   page,
 }) => {
   await page.goto("/#/catalog");
-  await expect(page.locator(".catalog-category")).toHaveCount(48);
+  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(49);
   await page
-    .locator(".catalog-category")
+    .locator("[data-catalog-category-tile]")
     .filter({ hasText: "Pintura" })
     .click();
   await expect(page).toHaveURL(/category=painting/);
-  await expect(page.locator(".service-tile")).toHaveCount(5);
-  await page.getByRole("button", { name: /Pintura de interiores/ }).click();
+  await expect(page.locator("[data-catalog-areas] .category-tile")).toHaveCount(5);
+  await page.getByRole("link", { name: /Pintura de interiores/ }).click();
   await expect(page).toHaveURL(/services\/painting-1/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Pintura de interiores",
@@ -169,27 +147,31 @@ test("solicitud → comparación de propuestas → proyecto → hitos, con persi
 test("credenciales: devolución con observación, reenvío y aprobación", async ({
   page,
 }) => {
+  async function openCredential() {
+    await role(page, "contractor");
+    await page
+      .getByRole("combobox", { name: "Perfil de prueba" })
+      .selectOption("gwinnett");
+    await section(page, "Licencias y seguros").click();
+    return page
+      .locator(".credential-editor")
+      .filter({ hasText: "Identidad comercial" });
+  }
+  const initial = await openCredential();
+  await initial.getByRole("button", { name: "Enviar a revisión" }).click();
+  await expect(initial.getByText("En revisión", { exact: true })).toBeVisible();
   await page.goto("/#/workspace/ally/verifications");
-  const aquafix = page
+  const review = page
     .locator(".review-card")
-    .filter({ hasText: "AquaFix Solutions" });
-  await aquafix.getByRole("button", { name: "Solicitar cambios" }).click();
-  await expect(aquafix).toBeVisible();
-  await aquafix
+    .filter({ hasText: "Gwinnett Aqua Taller" });
+  await review.getByRole("button", { name: "Solicitar cambios" }).click();
+  await expect(review).toBeVisible();
+  await review
     .getByRole("textbox", { name: "Observación de la revisión" })
     .fill("Completa la referencia del documento de muestra.");
-  await aquafix.getByRole("button", { name: "Solicitar cambios" }).click();
-  await expect(
-    page.locator(".review-card").filter({ hasText: "AquaFix Solutions" }),
-  ).toHaveCount(0);
-  await role(page, "contractor");
-  await page
-    .getByRole("combobox", { name: "Perfil de prueba" })
-    .selectOption("aquafix");
-  await section(page, "Mi ficha FUR").click();
-  const credential = page
-    .locator(".credential-editor")
-    .filter({ hasText: "Identidad comercial" });
+  await review.getByRole("button", { name: "Solicitar cambios" }).click();
+  await expect(review).toHaveCount(0);
+  const credential = await openCredential();
   await expect(
     credential.getByText("Requiere cambios", { exact: true }),
   ).toBeVisible();
@@ -204,10 +186,10 @@ test("credenciales: devolución con observación, reenvío y aprobación", async
   await section(page, "Verificaciones").click();
   await page
     .locator(".review-card")
-    .filter({ hasText: "AquaFix Solutions" })
+    .filter({ hasText: "Gwinnett Aqua Taller" })
     .getByRole("button", { name: "Aprobar en demo" })
     .click();
-  await page.goto("/#/professionals/aquafix");
+  await page.goto("/#/professionals/gwinnett");
   await expect(
     page
       .locator(".credential-public")
@@ -227,14 +209,26 @@ test("favoritos, mensajes entre roles y publicación", async ({ page }) => {
   });
   await page.goto("/#/professionals/ruiz");
   await expect(
-    page.getByRole("button", { name: "Guardado", exact: true }),
+    page.getByRole("button", { name: "En favoritos", exact: true }),
   ).toBeDisabled();
   restoreSession();
-  await page.getByRole("button", { name: "Guardado", exact: true }).click();
-  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await page.getByRole("button", { name: "En favoritos", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Añadir a favoritos", exact: true })
+    .click();
   await expect(
-    page.getByRole("button", { name: "Guardado", exact: true }),
+    page.getByRole("button", { name: "En favoritos", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/#/professionals?region=all");
+  const heart = page.getByRole("button", {
+    name: "Favorito: Construcciones Ruiz",
+    exact: true,
+  });
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
   await page.goto("/#/workspace/owner/favorites");
   await expect(
     page.getByRole("button", { name: "Construcciones Ruiz", exact: true }),
@@ -245,7 +239,8 @@ test("favoritos, mensajes entre roles y publicación", async ({ page }) => {
     .fill("¿Incluye visita previa?");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   await role(page, "contractor");
-  await section(page, "Mensajes").click();
+  await section(page, "CRM").click();
+  await page.getByRole("link", { name: "Mensajes", exact: true }).click();
   await expect(
     page.getByText("¿Incluye visita previa?", { exact: true }),
   ).toBeVisible();
@@ -253,8 +248,21 @@ test("favoritos, mensajes entre roles y publicación", async ({ page }) => {
     .getByRole("textbox", { name: "Mensaje", exact: true })
     .fill("Sí, coordinamos una visita antes de empezar.");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
-  await role(page, "owner");
-  await section(page, "Mensajes").click();
+  await page.goto("/#/");
+  const bell = page.getByRole("button", { name: /^Notificaciones/ });
+  await bell.click();
+  await expect(page).toHaveURL(/\/#\/$/);
+  const panel = page.getByRole("region", { name: "Notificaciones" });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(bell).toBeFocused();
+  await bell.click();
+  await panel
+    .getByRole("link", { name: /Sí, coordinamos una visita antes de empezar/ })
+    .click();
+  await expect(page).toHaveURL(/workspace\/owner\/messages\?professional=ruiz/);
+  await expect(panel).toHaveCount(0);
   await expect(
     page.getByText("Sí, coordinamos una visita antes de empezar.", {
       exact: true,

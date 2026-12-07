@@ -1,9 +1,14 @@
 import { z } from "zod";
 import {
   builtInCatalog,
+  catalogStates,
   currentCatalog,
   installCatalog,
+  type Catalog,
 } from "../src/data/catalog";
+import { registrationCounties } from "../src/data/us-areas";
+import { platformAllows } from "../src/domain/platform-roles";
+import type { Category, Service, Subcategory } from "../src/domain/types";
 import type { AuthUser } from "../src/auth/types";
 import type { Database } from "./database/database";
 import { tables } from "./database/tables";
@@ -39,7 +44,15 @@ const image = z
       return false;
     }
   }, "Usa una imagen del catálogo o una URL HTTPS.");
-const common = { id: identifier, name, create: z.boolean() };
+const configuration = {
+  status: z.enum(catalogStates).optional(),
+  sortOrder: z.number().int().min(0).max(100000).optional(),
+  counties: z
+    .array(z.enum(registrationCounties))
+    .max(registrationCounties.length)
+    .optional(),
+};
+const common = { id: identifier, name, create: z.boolean(), ...configuration };
 const edits = z.discriminatedUnion("kind", [
   z.object({
     ...common,
@@ -102,6 +115,99 @@ export async function loadStoredCatalog(db: Database) {
   installCatalog({ categories, subcategories, services });
 }
 
+type Kind = z.infer<typeof edits>["kind"];
+type Entry = Category | Subcategory | Service;
+type Edit = z.infer<typeof edits>;
+const kinds = ["category", "subcategory", "service"] as const;
+const settings = z.object({
+  action: z.literal("configure"),
+  kind: z.enum(kinds),
+  id: identifier,
+  ...configuration,
+});
+const imports = z.object({
+  action: z.literal("import"),
+  records: z.array(z.record(z.string(), z.unknown())).min(1).max(1000),
+});
+class CatalogError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+  }
+}
+function collectionFor(catalog: Catalog, kind: Kind) {
+  return kind === "category"
+    ? catalog.categories
+    : kind === "subcategory"
+      ? catalog.subcategories
+      : catalog.services;
+}
+function validateEdit(catalog: Catalog, input: Edit): Entry {
+  const { kind, create, ...record } = input;
+  const previous = collectionFor(catalog, kind).find(
+    (row) => row.id === record.id,
+  );
+  if (create && previous)
+    throw new CatalogError("Ese identificador ya existe.", 409);
+  if (!create && !previous)
+    throw new CatalogError("Registro del catálogo no encontrado.", 404);
+  const metadata = create ? { createdAt: new Date().toISOString() } : {};
+  if ("description" in record) {
+    const current = previous as Category | undefined;
+    return {
+      ...metadata,
+      ...current,
+      ...record,
+      reference:
+        current?.reference ??
+        Math.max(0, ...catalog.categories.map((row) => row.reference)) + 1,
+      illustration: current?.illustration ?? record.image,
+      included: current?.included ?? [],
+    };
+  }
+  if ("categoryId" in record) {
+    const current = previous as Subcategory | undefined;
+    if (
+      (current && current.categoryId !== record.categoryId) ||
+      !catalog.categories.some((row) => row.id === record.categoryId)
+    )
+      throw new CatalogError(
+        "Selecciona una categoría válida para la subcategoría.",
+      );
+    return { ...metadata, ...current, ...record };
+  }
+  const current = previous as Service | undefined;
+  const area = catalog.subcategories.find(
+    (item) => item.id === record.subcategoryId,
+  );
+  if (!area || (current && current.subcategoryId !== area.id))
+    throw new CatalogError("Selecciona una subcategoría principal válida.");
+  const extra = [...new Set(record.additionalSubcategoryIds)].filter(
+    (id) => id !== area.id,
+  );
+  if (extra.some((id) => !catalog.subcategories.some((item) => item.id === id)))
+    throw new CatalogError("Hay subcategorías relacionadas que no existen.");
+  return {
+    ...metadata,
+    ...current,
+    ...record,
+    categoryId: area.categoryId,
+    additionalSubcategoryIds: extra,
+  };
+}
+function parse<T>(schema: z.ZodType<T>, raw: unknown): T {
+  const result = schema.safeParse(raw);
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  throw new CatalogError(
+    "Revisa " +
+      (issue.path.join(".") || "los datos del catálogo") +
+      ". " +
+      issue.message,
+  );
+}
 export async function catalogRoutes(
   method: "GET" | "POST",
   body: unknown,
@@ -109,103 +215,94 @@ export async function catalogRoutes(
   user: AuthUser | null,
   send: (status: number, data: unknown) => void,
 ) {
-  const catalog = currentCatalog();
   if (method === "GET") {
-    send(200, catalog);
+    send(200, currentCatalog());
     return;
   }
-  if (user?.role !== "admin") {
+  if (
+    user?.role !== "admin" ||
+    !platformAllows(user.platformAccess, "catalog", true)
+  ) {
     send(user ? 403 : 401, {
-      error: "Se requiere acceso de administración para editar el catálogo.",
+      error: "Se requiere acceso de gestión para editar el catálogo.",
     });
     return;
   }
-  const parsed = edits.safeParse(body);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    send(400, {
-      error: `Revisa ${issue.path.join(".") || "los datos"} del catálogo. ${issue.message}`,
+  const catalog = structuredClone(currentCatalog());
+  const writes: { kind: Kind; data: Entry; position: number }[] = [];
+  function stage(kind: Kind, data: Entry) {
+    const collection = collectionFor(catalog, kind) as Entry[];
+    const position = collection.findIndex((row) => row.id === data.id);
+    if (position < 0) collection.push(data);
+    else collection[position] = data;
+    writes.push({
+      kind,
+      data,
+      position: position < 0 ? collection.length - 1 : position,
     });
-    return;
   }
-  const { kind, create, ...record } = parsed.data;
-  const collection =
-    kind === "category"
-      ? catalog.categories
-      : kind === "subcategory"
-        ? catalog.subcategories
-        : catalog.services;
-  const existing = collection.find((item) => item.id === record.id);
-  if (create && existing) {
-    send(409, { error: "Ese identificador ya existe." });
-    return;
-  }
-  if (!create && !existing) {
-    send(404, { error: "Registro del catálogo no encontrado." });
-    return;
-  }
-  let data:
-    | (typeof catalog.categories)[number]
-    | (typeof catalog.subcategories)[number]
-    | (typeof catalog.services)[number];
-  if ("description" in record) {
-    const previous = catalog.categories.find((item) => item.id === record.id);
-    data = {
-      ...previous,
-      ...record,
-      reference:
-        previous?.reference ??
-        Math.max(0, ...catalog.categories.map(({ reference }) => reference)) +
-          1,
-      illustration: previous?.illustration ?? record.image,
-      included: previous?.included ?? [],
-    };
-  } else if ("categoryId" in record) {
-    const previous = catalog.subcategories.find(
-      (item) => item.id === record.id,
-    );
-    if (
-      (previous && previous.categoryId !== record.categoryId) ||
-      !catalog.categories.some(({ id }) => id === record.categoryId)
-    ) {
-      send(400, {
-        error: "Selecciona una categoría válida para la subcategoría.",
-      });
-      return;
+  try {
+    const action = (body as { action?: string } | null)?.action;
+    let status = 200;
+    if (action === "configure") {
+      const input = parse(settings, body);
+      const previous = collectionFor(catalog, input.kind).find(
+        (row) => row.id === input.id,
+      );
+      if (!previous)
+        throw new CatalogError("Registro del catálogo no encontrado.", 404);
+      const { action: _action, kind, ...fields } = input;
+      stage(kind, { ...previous, ...fields });
+    } else if (action === "import") {
+      const { records } = parse(imports, body);
+      const seen = new Set<string>();
+      const ordered = records
+        .map((raw, index) => ({ raw, index }))
+        .sort(
+          (a, b) =>
+            kinds.indexOf(a.raw.kind as Kind) -
+            kinds.indexOf(b.raw.kind as Kind),
+        );
+      for (const { raw, index } of ordered) {
+        try {
+          const kind = parse(z.enum(kinds), raw.kind);
+          const key = kind + ":" + raw.id;
+          if (seen.has(key))
+            throw new CatalogError("Identificador repetido en el archivo.");
+          seen.add(key);
+          const previous = collectionFor(catalog, kind).find(
+            (item) => item.id === raw.id,
+          );
+          const merged = { ...previous, ...raw, kind, create: !previous };
+          stage(kind, validateEdit(catalog, parse(edits, merged)));
+        } catch (cause) {
+          if (!(cause instanceof CatalogError)) throw cause;
+          throw new CatalogError(
+            "Fila " + (index + 2) + ": " + cause.message,
+            cause.status,
+          );
+        }
+      }
+    } else {
+      const input = parse(edits, body);
+      stage(input.kind, validateEdit(catalog, input));
+      if (input.create) status = 201;
     }
-    data = record;
-  } else {
-    const previous = catalog.services.find((item) => item.id === record.id);
-    const area = catalog.subcategories.find(
-      (item) => item.id === record.subcategoryId,
-    );
-    if (!area || (previous && previous.subcategoryId !== area.id)) {
-      send(400, { error: "Selecciona una subcategoría principal válida." });
-      return;
-    }
-    const extra = [...new Set(record.additionalSubcategoryIds)].filter(
-      (id) => id !== area.id,
-    );
-    if (
-      extra.some((id) => !catalog.subcategories.some((item) => item.id === id))
-    ) {
-      send(400, { error: "Hay subcategorías relacionadas que no existen." });
-      return;
-    }
-    data = {
-      ...record,
-      categoryId: area.categoryId,
-      additionalSubcategoryIds: extra,
-    };
+    await db.sql.transaction(async (tx) => {
+      for (const { kind, data, position } of writes) {
+        const table = kind === "service" ? tables.services : tables.categories;
+        await tx.query(
+          "INSERT INTO " +
+            table +
+            "(namespace,id,position,kind,data) VALUES('__catalog__',$1,$2,$3,$4) ON CONFLICT(namespace,kind,id) DO UPDATE SET data=excluded.data",
+          [data.id, position, kind + "_edit", JSON.stringify(data)],
+        );
+      }
+    });
+    installCatalog(catalog);
+    send(status, currentCatalog());
+  } catch (cause) {
+    if (!(cause instanceof CatalogError)) throw cause;
+    send(cause.status, { error: cause.message });
   }
-  const table = kind === "service" ? tables.services : tables.categories;
-  const position = existing
-    ? collection.findIndex((item) => item.id === record.id)
-    : collection.length;
-  await db.sql.query(
-    `INSERT INTO ${table}(namespace,id,position,kind,data) VALUES('__catalog__',$1,$2,$3,$4) ON CONFLICT(namespace,kind,id) DO UPDATE SET data=excluded.data`,
-    [record.id, position, `${kind}_edit`, JSON.stringify(data)],
-  );
-  await loadStoredCatalog(db);
-  send(create ? 201 : 200, currentCatalog());
 }

@@ -10,7 +10,7 @@ export function downloadDocument(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function pdf(name: string, title: string, paragraphs: string[]) {
+export async function downloadPdf(name: string, title: string, paragraphs: string[]) {
   const { PDFDocument, StandardFonts } = await import("pdf-lib");
   const document = await PDFDocument.create();
   const heading = await document.embedFont(StandardFonts.HelveticaBold);
@@ -71,7 +71,7 @@ export async function exportBudget(
   const total = lines.reduce((sum, line) => sum + line.amountCents, 0);
   const name = `home-connect-${es ? "presupuesto" : "estimate"}-${id.slice(0, 8)}`;
   if (format === "pdf") {
-    await pdf(name, `${es ? "Presupuesto" : "Estimate"} · ${title}`, [
+    await downloadPdf(name, `${es ? "Presupuesto" : "Estimate"} · ${title}`, [
       revision,
       ...lines.map(
         (line) =>
@@ -134,18 +134,20 @@ export function exportInvoice(
   title: string,
   invoice: Pick<
     Invoice,
-    "number" | "issuedAt" | "grossCents" | "retainedCents" | "dueCents"
+    "number" | "issuedAt" | "grossCents" | "retainedCents" | "dueCents" | "dueDate" | "concept"
   >,
   paid: number,
   language: Language,
 ) {
   const es = language === "es";
-  return pdf(
+  return downloadPdf(
     invoice.number,
     `${es ? "Factura de obra" : "Project invoice"} · ${invoice.number}`,
     [
       title,
       `${es ? "Fecha de emisión" : "Issue date"} · ${invoice.issuedAt.slice(0, 10)}`,
+      ...(invoice.dueDate ? [`${es ? "Vencimiento" : "Due date"} · ${invoice.dueDate}`] : []),
+      ...(invoice.concept ? [`${es ? "Concepto" : "Description"} · ${invoice.concept}`] : []),
       `${es ? "Importe bruto" : "Gross amount"} · ${money(invoice.grossCents / 100, language)}`,
       `${es ? "Retención" : "Retainage"} · ${money(invoice.retainedCents / 100, language)}`,
       `${es ? "Importe facturado" : "Invoice amount"} · ${money(invoice.dueCents / 100, language)}`,

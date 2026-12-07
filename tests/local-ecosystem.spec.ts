@@ -190,8 +190,9 @@ test("piloto Georgia: negocio publicado, propuesta, entrega y respuesta a una re
     );
     const page = await context.newPage();
     await page.goto(origins.contractor + "/#/workspace/contractor/reviews");
+    await page.getByRole("button", { name: "Responder", exact: true }).click();
     await page
-      .getByRole("textbox", { name: "Respuesta del negocio", exact: true })
+      .getByRole("textbox", { name: "Respuesta pública", exact: true })
       .fill("Thank you for trusting our team with your project.");
     await page.getByRole("button", { name: "Guardar respuesta" }).click();
     await expect(
@@ -617,14 +618,18 @@ test("cierre, reseña moderada y soporte siguen el rol de cada cuenta", async ({
   ).json();
   expect(published.reviews).toHaveLength(1);
   expect(published.reviews[0].ownerId).toBeUndefined();
-  expect(
-    (
-      await post("/api/support", owner, {
-        subject: "Consulta del proyecto",
-        message: "Necesito revisar el cierre de este proyecto de demostración.",
-      })
-    ).status(),
-  ).toBe(201);
+  const inquiry = await post("/api/support", owner, {
+    subject: "Consulta del proyecto",
+    message: "Necesito revisar el cierre de este proyecto de demostración.",
+  });
+  expect(inquiry.status()).toBe(201);
+  const { id: inquiryId } = await inquiry.json();
+  expect((await post("/api/support/feedback", owner, {
+    id: inquiryId, choice: "topic", topic: "other",
+  })).status()).toBe(200);
+  expect((await post("/api/support/feedback", owner, {
+    id: inquiryId, choice: "agent",
+  })).status()).toBe(200);
   const tickets = (
     await (
       await request.get(`${api}/api/support?session=${demoSession}`, {

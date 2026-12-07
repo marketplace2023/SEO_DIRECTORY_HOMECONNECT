@@ -1,3 +1,4 @@
+import { isUsProfessional } from "@/domain/us-area";
 import {
   createContext,
   useContext,
@@ -9,14 +10,31 @@ import {
 } from "react";
 import { createSeed } from "@/data/seed";
 import { upgradeSeed } from "@/data/seed-migration";
-import { services } from "@/data/catalog";
+import { categories, services } from "@/data/catalog";
 import { stateSchema, hasValidRelations } from "./schema";
 import { demoPost, demoEndpoint } from "./demo-client";
 import { socialLinksSchema, type SocialLinks } from "./social-links";
 import { useAuth } from "@/auth/auth-provider";
 import { readToken } from "@/auth/auth-client";
-import { normalize } from "./types";
+import { coversRequestLocation } from "./coverage-network";
 import { cityLocation } from "./geography";
+import { isGuestOwner } from "./guest-quotes";
+import { inviteText } from "./reputation";
+import { profileDetails, type PublicProfileDetails } from "./public-profile";
+import {
+  projectPlan,
+  projectUpdate,
+  projectDeliverable,
+} from "./project-tracking";
+import {
+  budgetCents,
+  budgetLines,
+  budgetInput,
+  measurementInput,
+  partInput,
+  valuationInput,
+} from "./estimating";
+import type { z } from "zod";
 import type {
   DemoState,
   Role,
@@ -32,17 +50,49 @@ export const STORAGE_KEY = "servinexo.ecosystem.v1";
 type Command =
   | {
       type: "request";
-      value: Omit<QuoteRequest, "id" | "createdAt" | "ownerId" | "status">;
+      vipDelay?: number;
+      value: Omit<
+        QuoteRequest,
+        "id" | "createdAt" | "ownerId" | "status" | "publicAt" | "lead"
+      >;
     }
   | {
       type: "proposal";
       value: Pick<Proposal, "requestId" | "amount" | "days" | "description" | "contractorEstimateId">;
     }
+  | { type: "part"; partId?: string; value: z.input<typeof partInput> }
+  | { type: "measurement"; value: z.input<typeof measurementInput> }
+  | { type: "budget"; value: z.input<typeof budgetInput> }
+  | { type: "valuation"; value: z.input<typeof valuationInput> }
+  | {
+      type: "proposalReview";
+      proposalId: string;
+      decision: "reject" | "changes";
+      note: string;
+    }
   | { type: "accept"; proposalId: string }
   | { type: "cancel"; requestId: string }
   | { type: "milestone"; projectId: string; milestoneId: string }
+  | {
+      type: "projectPlan";
+      projectId: string;
+      value: z.input<typeof projectPlan>;
+    }
+  | {
+      type: "projectUpdate";
+      projectId: string;
+      updateId?: string;
+      value: z.input<typeof projectUpdate>;
+    }
+  | {
+      type: "projectDeliverable";
+      projectId: string;
+      value: z.input<typeof projectDeliverable>;
+    }
   | { type: "favorite"; professionalId: string }
   | { type: "message"; professionalId: string; text: string; ownerId?: string }
+  | { type: "reviewInvite"; projectId: string; language: "es" | "en" }
+  | { type: "invoiceNotice"; projectId: string; invoiceId: string; number: string; language: "es" | "en" }
   | { type: "credential"; credentialId: string; reference: string }
   | {
       type: "review";
@@ -50,11 +100,19 @@ type Command =
       credentialId: string;
       status: EvidenceState;
       note: string;
+      revision?: string;
+      decision?: import("./credentials").CredentialDecision;
     }
+  | { type: "requestVip" }
+  | { type: "vip"; professionalId: string; enabled: boolean }
   | { type: "publication"; professionalId: string }
   | {
       type: "profile";
       socialLinks?: SocialLinks;
+      publicProfile?: PublicProfileDetails;
+      years?: number;
+      categoryId?: string;
+      serviceIds?: string[];
       name: string;
       city: string;
       coverage: string[];
@@ -73,25 +131,26 @@ type Action = Command & {
   actorId?: string;
 };
 type StoreAction = Action | { type: "hydrate"; value: DemoState };
-const allowedRequests = (state: DemoState, professionalId: string) =>
-  state.requests.filter(
+export const vipWindowMs = 5 * 60 * 1000;
+export function allowedRequests(
+  state: DemoState,
+  professionalId: string,
+  now = Date.now(),
+) {
+  const person = state.professionals.find((p) => p.id === professionalId);
+  if (person?.publication !== "published" || suspendedNow(person.suspension, now)) return [];
+  return state.requests.filter(
     (r) =>
       r.status === "open" &&
-      state.professionals.some(
-        (p) => p.id === professionalId && p.publication === "published",
-      ) &&
-      state.professionals
-        .find((p) => p.id === professionalId)
-        ?.coverage.some((area) =>
-          normalize(r.location).includes(normalize(area)),
-        ) &&
+      r.lead?.qualification !== "unqualified" &&
+      !isGuestOwner(r.ownerId) &&
+      coversRequestLocation(person, r.location, r.assignedArea, state.territory, r.categoryId) &&
       (r.professionalId
-        ? r.professionalId === professionalId
-        : state.professionals
-            .find((p) => p.id === professionalId)
-            ?.serviceIds.includes(r.serviceId)),
+        ? r.professionalId === person.id
+        : person.serviceIds.includes(r.serviceId) &&
+          (hasVipAccess(person, now) || !r.publicAt || Date.parse(r.publicAt) <= now)),
   );
-export { allowedRequests };
+}
 
 export function reducer(state: DemoState, action: StoreAction): DemoState {
   if (action.type === "hydrate") return action.value;
@@ -102,6 +161,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         id: action.id,
         at: action.at,
         actor: action.actor,
+        actorId: action.actorId,
         action: action.type,
         entityId,
       },
@@ -109,6 +169,105 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
     ].slice(0, 500),
   });
   switch (action.type) {
+    case "part": {
+      const professionalId = action.actingProfessional;
+      const estimating = state.estimating ?? {
+        parts: [],
+        measurements: [],
+        valuations: [],
+      };
+      const input = partInput.safeParse(action.value);
+      if (
+        action.actor !== "contractor" ||
+        !input.success ||
+        !state.professionals.some((person) => person.id === professionalId)
+      )
+        return state;
+      const id = action.partId ?? action.id;
+      const current = estimating.parts.find((part) => part.id === id);
+      if (
+        action.partId
+          ? current?.professionalId !== professionalId
+          : Boolean(current)
+      )
+        return state;
+      const part = { ...input.data, id, professionalId };
+      const parts = current
+        ? estimating.parts.map((row) => (row.id === id ? part : row))
+        : [...estimating.parts, part];
+      return audit({ ...state, estimating: { ...estimating, parts } }, id);
+    }
+    case "measurement": {
+      const professionalId = action.actingProfessional;
+      const estimating = state.estimating;
+      const input = measurementInput.safeParse(action.value);
+      if (action.actor !== "contractor" || !estimating || !input.success)
+        return state;
+      const { requestId, partId, quantity } = input.data;
+      if (
+        !estimating.parts.some(
+          (part) =>
+            part.id === partId && part.professionalId === professionalId,
+        ) ||
+        !allowedRequests(state, professionalId).some(
+          (request) => request.id === requestId,
+        ) ||
+        state.proposals.some(
+          (proposal) =>
+            proposal.requestId === requestId &&
+            proposal.professionalId === professionalId,
+        )
+      )
+        return state;
+      const measurements = estimating.measurements.filter(
+        (row) => row.requestId !== requestId || row.partId !== partId,
+      );
+      if (quantity > 0) measurements.push({ ...input.data, professionalId });
+      return audit(
+        { ...state, estimating: { ...estimating, measurements } },
+        requestId,
+      );
+    }
+    case "valuation": {
+      const input = valuationInput.safeParse(action.value);
+      if (action.actor !== "contractor" || !input.success) return state;
+      const { proposalId, progress } = input.data;
+      if (
+        !state.proposals.some(
+          (proposal) =>
+            proposal.id === proposalId &&
+            proposal.professionalId === action.actingProfessional &&
+            proposal.status === "accepted",
+        )
+      )
+        return state;
+      const estimating = state.estimating ?? {
+        parts: [],
+        measurements: [],
+        valuations: [],
+      };
+      if (
+        estimating.valuations.some(
+          (row) =>
+            row.id === action.id ||
+            (row.proposalId === proposalId && row.progress >= progress),
+        )
+      )
+        return state;
+      return audit(
+        {
+          ...state,
+          estimating: {
+            ...estimating,
+            valuations: [
+              ...estimating.valuations,
+              { ...input.data, id: action.id, at: action.at },
+            ],
+          },
+        },
+        proposalId,
+      );
+    }
     case "request": {
       if (
         action.actor !== "owner" ||
@@ -132,6 +291,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         (action.value.professionalId &&
           (!recipient ||
             recipient.publication !== "published" ||
+            !isUsProfessional(recipient) ||
             !recipient.serviceIds.includes(service.id)))
       )
         return state;
@@ -144,6 +304,9 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
               id: action.id,
               ownerId: action.actorId || "demo-owner",
               status: "open",
+              publicAt: recipient
+                ? undefined
+                : new Date(Date.parse(action.at) + (action.vipDelay ?? vipWindowMs)).toISOString(),
               createdAt: action.at,
             },
             ...state.requests,
@@ -152,22 +315,44 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         action.id,
       );
     }
+    case "budget":
     case "proposal": {
+      let value: Pick<
+        Proposal,
+        "requestId" | "amount" | "days" | "description" | "lines" | "contractorEstimateId"
+      >;
+      if (action.type === "budget") {
+        const input = budgetInput.safeParse(action.value);
+        if (!input.success || !state.estimating) return state;
+        const lines = budgetLines(
+          state.estimating,
+          action.actingProfessional,
+          input.data.requestId,
+        );
+        const cents = budgetCents(lines);
+        if (!Number.isSafeInteger(cents) || cents !== input.data.expectedCents)
+          return state;
+        const { requestId, days, description } = input.data;
+        value = { requestId, days, description, amount: cents / 100, lines };
+      } else {
+        const { requestId, amount, days, description } = action.value;
+        value = { requestId, amount, days, description, contractorEstimateId: action.value.contractorEstimateId };
+      }
       if (
         action.actor !== "contractor" ||
         !allowedRequests(state, action.actingProfessional).some(
-          (r) => r.id === action.value.requestId,
+          (r) => r.id === value.requestId,
         ) ||
         state.proposals.some(
           (p) =>
-            p.requestId === action.value.requestId &&
+            p.requestId === value.requestId &&
             p.professionalId === action.actingProfessional,
         ) ||
-        !Number.isFinite(action.value.amount) ||
-        action.value.amount <= 0 ||
-        !Number.isInteger(action.value.days) ||
-        action.value.days < 1 ||
-        !action.value.description.trim()
+        !Number.isFinite(value.amount) ||
+        value.amount <= 0 ||
+        !Number.isInteger(value.days) ||
+        value.days < 1 ||
+        !value.description.trim()
       )
         return state;
       return audit(
@@ -175,7 +360,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
           ...state,
           proposals: [
             {
-              ...action.value,
+              ...value,
               professionalId: action.actingProfessional,
               id: action.id,
               currency: "USD",
@@ -187,6 +372,17 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         },
         action.id,
       );
+    }
+    case "proposalReview": {
+      const proposal = state.proposals.find(p => p.id === action.proposalId && p.status === "submitted");
+      const request = state.requests.find(r => r.id === proposal?.requestId && r.ownerId === action.actorId && r.status === "open");
+      const note = action.note.trim();
+      if (action.actor !== "owner" || !proposal || !request || !note || note.length > 1600 || state.messages.some(m=>m.id===action.id)) return state;
+      return audit({
+        ...state,
+        proposals: state.proposals.map(p => p.id !== proposal.id ? p : {...p, status: action.decision === "reject" ? "declined" : p.status, ownerReview: { decision: action.decision, note }}),
+        messages: [...state.messages, {id:action.id,ownerId:request.ownerId,professionalId:proposal.professionalId,sender:"owner",createdAt:action.at,text:(action.decision==="reject"?"Presupuesto rechazado":"Solicitud de cambios")+" · "+request.title+"\n"+note}],
+      },proposal.id);
     }
     case "accept": {
       const proposal = state.proposals.find(
@@ -227,6 +423,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
               professionalId: proposal.professionalId,
               amount: proposal.amount,
               status: "active",
+              createdAt: action.at,
               milestones: [
                 {
                   id: "planning",
@@ -284,6 +481,9 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         action.requestId,
       );
     }
+    case "projectPlan":
+    case "projectUpdate":
+    case "projectDeliverable":
     case "milestone": {
       const project = state.projects.find(
         (p) =>
@@ -291,28 +491,64 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
           p.professionalId === action.actingProfessional &&
           p.status === "active",
       );
-      if (
-        action.actor !== "contractor" ||
-        !project ||
-        !project.milestones.some((m) => m.id === action.milestoneId)
-      )
-        return state;
-      const milestones = project.milestones.map((m) =>
-        m.id === action.milestoneId ? { ...m, done: !m.done } : m,
-      );
+      if (action.actor !== "contractor" || !project) return state;
+      let updated = project;
+      if (action.type === "projectPlan") {
+        const value = projectPlan.safeParse(action.value);
+        if (!value.success) return state;
+        updated = { ...project, plan: value.data };
+      } else {
+        if (project.plan?.paused) return state;
+        if (action.type === "projectUpdate") {
+          const value = projectUpdate.safeParse(action.value);
+          const entries = project.updates ?? [];
+          if (!value.success) return state;
+          if (action.updateId ? !entries.some((update) => update.id === action.updateId)
+            : entries.length >= 200 || entries.some((update) => update.id === action.id)) return state;
+          updated = {
+            ...project,
+            updates: action.updateId
+              ? entries.map((update) => update.id === action.updateId ? { ...update, ...value.data, editedAt: action.at } : update)
+              : [{ ...value.data, at: action.at, id: action.id }, ...entries],
+          };
+        } else if (action.type === "projectDeliverable") {
+          const value = projectDeliverable.safeParse(action.value);
+          if (
+            !value.success ||
+            project.milestones.length >= 100 ||
+            project.milestones.some((milestone) => milestone.id === action.id)
+          )
+            return state;
+          updated = {
+            ...project,
+            milestones: [
+              ...project.milestones,
+              {
+                id: action.id,
+                title: { es: value.data.title, en: value.data.title },
+                due: value.data.due,
+                done: false,
+              },
+            ],
+          };
+        } else {
+          if (!project.milestones.some((m) => m.id === action.milestoneId))
+            return state;
+          const milestones = project.milestones.map((m) =>
+            m.id === action.milestoneId ? { ...m, done: !m.done } : m,
+          );
+          updated = {
+            ...project,
+            milestones,
+            status: milestones.every((m) => m.done) ? "completed" : "active",
+          };
+        }
+      }
       return audit(
         {
           ...state,
           projects: state.projects.map((p) =>
-            p.id === project.id
-              ? {
-                  ...p,
-                  milestones,
-                  status: milestones.every((m) => m.done)
-                    ? "completed"
-                    : "active",
-                }
-              : p,
+            p.id === project.id ? updated : p,
           ),
         },
         project.id,
@@ -341,7 +577,34 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
             }),
       };
     }
+    case "invoiceNotice": {
+      if (action.actor !== "contractor") return state;
+      const project = state.projects.find((item) => item.id === action.projectId && item.professionalId === action.actingProfessional);
+      const request = state.requests.find((item) => item.id === project?.requestId);
+      if (!project || !request || isGuestOwner(request.ownerId) || state.messages.some((item) => item.billing?.invoiceId === action.invoiceId)) return state;
+      return { ...state, messages: [...state.messages, {
+        id: action.id, professionalId: project.professionalId, ownerId: request.ownerId, sender: "contractor", createdAt: action.at,
+        text: action.language === "es" ? `La factura ${action.number} de «${project.title}» está disponible en Pagos y facturas.` :
+          `Invoice ${action.number} for “${project.title}” is available in Payments and invoices.`,
+        billing: { projectId: project.id, invoiceId: action.invoiceId },
+      }] };
+    }
+    case "reviewInvite": {
+      if (action.actor !== "contractor") return state;
+      const project = state.projects.find((entry) => entry.id === action.projectId && entry.professionalId === action.actingProfessional && entry.status === "completed");
+      const request = state.requests.find((entry) => entry.id === project?.requestId);
+      if (!project || !request || isGuestOwner(request.ownerId) ||
+        state.messages.some((message) => message.reviewProjectId === project.id)) return state;
+      return { ...state, messages: [...state.messages, {
+        id: action.id, ownerId: request.ownerId, sender: "contractor", professionalId: project.professionalId,
+        text: inviteText(project.title, action.language), createdAt: action.at, reviewProjectId: project.id,
+      }] };
+    }
     case "message": {
+      const ownerId =
+        action.actor === "owner"
+          ? action.actorId || "demo-owner"
+          : action.ownerId || "demo-owner";
       if (
         !["owner", "contractor"].includes(action.actor) ||
         !action.text.trim() ||
@@ -350,6 +613,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
           action.professionalId !== action.actingProfessional)
       )
         return state;
+      if (isGuestOwner(ownerId)) return state;
       return {
         ...state,
         messages: [
@@ -357,10 +621,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
           {
             id: action.id,
             professionalId: action.professionalId,
-            ownerId:
-              action.actor === "owner"
-                ? action.actorId || "demo-owner"
-                : action.ownerId || "demo-owner",
+            ownerId,
             sender: action.actor as "owner" | "contractor",
             text: action.text.trim(),
             createdAt: action.at,
@@ -371,6 +632,8 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
     case "credential": {
       if (action.actor !== "contractor" || !action.reference.trim())
         return state;
+      if (!state.professionals.find((p) => p.id === action.actingProfessional)?.credentials
+        .some((c) => c.id === action.credentialId && !c.details)) return state;
       return audit(
         {
           ...state,
@@ -407,7 +670,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
       );
       if (
         !target?.credentials.some(
-          (c) => c.id === action.credentialId && c.status === "pending",
+          (c) => c.id === action.credentialId && c.status === "pending" && c.details?.revision === action.revision,
         )
       )
         return state;
@@ -420,7 +683,10 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
                   ...p,
                   credentials: p.credentials.map((c) =>
                     c.id === action.credentialId
-                      ? { ...c, status: action.status, note: action.note }
+                      ? { ...c, status: action.status, note: action.note, review: {
+                          decision: action.status === "verified" ? "approve" : action.decision === "reject" ? "reject" : "correction",
+                          at: action.at,
+                        } }
                       : c,
                   ),
                 }
@@ -428,6 +694,41 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
           ),
         },
         action.credentialId,
+      );
+    }
+    case "requestVip": {
+      const person = state.professionals.find(
+        (p) => p.id === action.actingProfessional,
+      );
+      if (
+        action.actor !== "contractor" ||
+        !person ||
+        hasVipAccess(person) ||
+        person.vipRequested
+      )
+        return state;
+      return audit(
+        {
+          ...state,
+          professionals: state.professionals.map((p) =>
+            p.id === person.id ? { ...p, vipRequested: true } : p,
+          ),
+        },
+        person.id,
+      );
+    }
+    case "vip": {
+      if (action.actor !== "admin") return state;
+      return audit(
+        {
+          ...state,
+          professionals: state.professionals.map((p) =>
+            p.id === action.professionalId
+              ? { ...p, vip: action.enabled, vipRequested: false }
+              : p,
+          ),
+        },
+        action.professionalId,
       );
     }
     case "publication": {
@@ -449,14 +750,24 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
       );
     }
     case "profile": {
+      const person = state.professionals.find((p) => p.id === action.actingProfessional);
+      const categoryId = action.categoryId ?? person?.categoryId;
+      const selected = action.serviceIds ?? person?.serviceIds ?? [];
+      const details = action.publicProfile === undefined ? undefined : profileDetails.safeParse(action.publicProfile);
       if (
         action.actor !== "contractor" ||
+        !person ||
         !action.name.trim() ||
         !action.city.trim() ||
         !action.bio.trim() ||
         (action.socialLinks !== undefined &&
           !socialLinksSchema.safeParse(action.socialLinks).success) ||
-        !action.coverage.length
+        !action.coverage.length ||
+        (action.years !== undefined && (!Number.isInteger(action.years) || action.years < 0 || action.years > 100)) ||
+        (details !== undefined && (!details.success || [details.data.photoId, details.data.coverId].some((id) => id && !person.portfolio.some((image) => image.id === id)))) ||
+        ((action.categoryId !== undefined || action.serviceIds !== undefined) &&
+          (!categories.some((category) => category.id === categoryId) || !selected.length || new Set(selected).size !== selected.length ||
+           selected.some((id) => !services.some((service) => service.id === id && service.categoryId === categoryId))))
       )
         return state;
       return audit(
@@ -475,6 +786,9 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
                         ? cityLocation(action.city.trim(), p.region, p.country)
                         : p.location,
                   coverage: action.coverage,
+                  years: action.years ?? p.years,
+                  ...(categoryId ? { categoryId, serviceIds: selected } : {}),
+                  publicProfile: details?.success ? details.data : p.publicProfile,
                   bio: { ...p.bio, [action.language]: action.bio.trim() },
                   socialLinks:
                     action.socialLinks === undefined
@@ -546,9 +860,13 @@ type Store = {
   setRole: (role: Role) => void;
   professionalId: string;
   setProfessionalId: (id: string) => void;
-  send: (command: Command) => string;
+  send: (
+    command: Command,
+    onSave?: (saved: Promise<DemoState>) => void,
+  ) => string;
   storageError: boolean;
   syncError: boolean;
+  operationError: string;
 };
 const Context = createContext<Store | null>(null);
 export function StoreProvider({
@@ -558,14 +876,16 @@ export function StoreProvider({
   children: ReactNode;
   initialRole?: Role;
 }) {
-  const { user, checking } = useAuth();
-  const [state, dispatch] = useReducer(reducer, undefined, load);
+  const { user, checking, refresh } = useAuth();
+  const [state, dispatch] = useReducer(reducer, undefined, () =>
+    initialRole === "admin" || user?.team ? createSeed() : load());
   const [role, setRole] = useState<Role>(initialRole);
   const [professionalId, setProfessionalId] = useState(
-    state.professionals[0].id,
+    state.professionals[0]?.id ?? "",
   );
   const [storageError, setStorageError] = useState(false);
   const [syncError, setSyncError] = useState(false);
+  const [operationError, setOperationError] = useState("");
   const transport = useRef({
     pending: 0,
     dirty: false,
@@ -578,7 +898,7 @@ export function StoreProvider({
     if (checking) return;
     let active = true;
     sessionStorage.setItem("homeconnect.professional", professionalId);
-    const initial = load();
+    const initial = initialRole === "admin" || user?.team ? undefined : load();
     const boot = demoPost("/api/demo/bootstrap", initial).then((remote) => {
       if (active && transport.current.pending === 0)
         dispatch({ type: "hydrate", value: remote });
@@ -602,12 +922,15 @@ export function StoreProvider({
       }
       if (!active) return;
       stream = new EventSource(endpoint);
+      if (user?.team || user?.platformAccess) stream.addEventListener("team-access", () => {
+        if (active) void refresh().catch(() => {});
+      });
       stream.onmessage = (event) => {
         if (!active || transport.current.pending || transport.current.dirty)
           return;
         try {
           const parsed = stateSchema.safeParse(JSON.parse(event.data));
-          if (parsed.success && hasValidRelations(parsed.data)) {
+          if (parsed.success && hasValidRelations(parsed.data, true)) {
             dispatch({ type: "hydrate", value: parsed.data });
             setSyncError(false);
           }
@@ -636,6 +959,7 @@ export function StoreProvider({
   }, [user?.id, professionalId, checking]);
   useEffect(() => {
     const receive = (event: StorageEvent) => {
+      if (initialRole === "contractor" || initialRole === "admin") return;
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       try {
         const parsed = stateSchema.safeParse(JSON.parse(event.newValue));
@@ -647,15 +971,17 @@ export function StoreProvider({
     };
     window.addEventListener("storage", receive);
     return () => window.removeEventListener("storage", receive);
-  }, []);
+  }, [initialRole]);
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (user?.team || initialRole === "admin") return;
+      const { estimating, ...cacheable } = state;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cacheable));
       setStorageError(false);
     } catch {
       setStorageError(true);
     }
-  }, [state]);
+  }, [state, user?.team, initialRole]);
   return (
     <Context.Provider
       value={{
@@ -692,7 +1018,8 @@ export function StoreProvider({
         },
         storageError,
         syncError,
-        send: (command) => {
+        operationError,
+        send: (command, onSave) => {
           if (!user) {
             window.location.hash =
               "/login?next=" +
@@ -708,20 +1035,30 @@ export function StoreProvider({
             at: new Date().toISOString(),
             actorId: user.id,
           };
-          dispatch(action);
+          // A review tied to a file revision becomes visible only after the server
+          // accepts that exact revision.
+          const optimistic = !user.team && (action.type !== "review" || !action.revision);
+          if (optimistic) dispatch(action);
+          if (user.team) setOperationError("");
           transport.current.pending++;
-          transport.current.tail = transport.current.tail
-            .then(() => demoPost("/api/demo/commands", action))
+          const saved = transport.current.tail.then(() =>
+            demoPost("/api/demo/commands", action),
+          );
+          onSave?.(saved);
+          transport.current.tail = saved
             .then((remote) => {
               transport.current.pending--;
               if (transport.current.pending === 0 && !transport.current.dirty)
                 dispatch({ type: "hydrate", value: remote });
               setSyncError(false);
             })
-            .catch(() => {
+            .catch((cause: Error) => {
               transport.current.pending--;
-              transport.current.dirty = true;
-              setSyncError(true);
+              if (user.team) setOperationError(cause.message);
+              if (optimistic) {
+                transport.current.dirty = true;
+                setSyncError(true);
+              }
             });
           return id;
         },
@@ -736,3 +1073,4 @@ export function useStore() {
   if (!store) throw new Error("StoreProvider is required");
   return store;
 }
+import { hasVipAccess, suspendedNow } from "./admin-operations";
