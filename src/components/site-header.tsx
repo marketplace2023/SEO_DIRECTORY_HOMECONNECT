@@ -12,7 +12,7 @@ import { Brand } from "@/components/brand";
 import type { Language } from "@/domain/types";
 import { useAuth } from "@/auth/auth-provider";
 import { SearchBar, type SearchBarProps } from "@/components/search-bar";
-import { categories } from "@/data/catalog";
+import { publicCategories as categories } from "@/data/catalog";
 import { useStore } from "@/domain/store";
 import { useCart } from "@/domain/cart";
 import { NotificationBell } from "./notification-bell";

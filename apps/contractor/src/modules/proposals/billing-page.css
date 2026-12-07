@@ -1,0 +1,111 @@
+.bill-page .cp-title h1 {
+  font: inherit;
+}
+.bill-page .cp-title .cp-button {
+  margin-left: auto;
+  color: #8e1119;
+  font-size: 0.8rem;
+}
+.bill-page .bill-metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 1.3fr));
+}
+.bill-metrics > div:nth-child(4) svg {
+  color: #246bb1;
+}
+.bill-metrics > div:nth-child(7) svg {
+  color: #27782a;
+}
+.bill-page .bill-main {
+  grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+}
+.bill-page .bill-main > .cp-panel {
+  align-self: stretch;
+}
+.bill-page .bill-table {
+  min-width: 355px;
+}
+.bill-table td small,
+.bill-record small {
+  display: block;
+  color: #546170;
+}
+.bill-table td:first-child,
+.bill-table th:last-child {
+  white-space: nowrap;
+}
+.bill-page .cp-badge[data-phase="planned"] {
+  color: #674700;
+  background: #fff0bf;
+}
+.bill-page .cp-badge[data-phase="overdue"] {
+  color: #8f1822;
+  background: #fbdfe1;
+}
+.bill-detail-head .cp-badge,
+.bill-folio {
+  margin-left: auto;
+}
+.bill-page .cp-facts dt {
+  flex-basis: 119px;
+}
+.bill-feedback {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--cp-line);
+  background: #f8faf9;
+}
+.bill-record {
+  border-top: 1px solid #eee;
+  padding: 7px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.bill-record > div {
+  margin-right: auto;
+}
+.bill-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bill-months > div {
+  display: grid;
+  grid-template-rows: auto 67px auto;
+  align-items: end;
+  gap: 3px;
+  font-size: 0.65rem;
+}
+.bill-months > div > div {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 100%;
+  border-bottom: 1px solid #dbe3eb;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 15px,
+    #f0f3f6 15px 16px
+  );
+}
+.bill-months i {
+  width: 74%;
+  max-width: 44px;
+  background: linear-gradient(#5599e0, #206caa);
+  border-radius: 4px 4px 0 0;
+}
+.bill-months small {
+  font-size: inherit;
+}
+@container (max-width: 850px) {
+  .bill-page .bill-main,
+  .bill-page .bill-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bill-page .bill-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  }
+}

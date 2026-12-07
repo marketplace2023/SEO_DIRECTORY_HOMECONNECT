@@ -18,11 +18,8 @@ import { professionalLocations } from "@/data/locations";
 import { contains, locationOf, type MapBounds } from "@/domain/geography";
 import { usCities, usCounties } from "@/data/us-areas";
 import { normalize, type Language, type Professional } from "@/domain/types";
-import {
-  matchesUsArea,
-  professionalState,
-  type UsArea,
-} from "@/domain/us-area";
+import { matchesTerritory, type Territory } from "@/domain/coverage-network";
+import { professionalState, type UsArea } from "@/domain/us-area";
 import { navigate } from "@/lib/navigation";
 import { Empty, copy } from "./primitives";
 import "leaflet/dist/leaflet.css";
@@ -129,12 +126,14 @@ export default function AreaResults({
   language,
   people,
   getHref,
+  territory,
 }: {
   area: UsArea;
   heading: string;
   language: Language;
   people: Professional[];
   getHref: (area: UsArea) => string;
+  territory?: Territory;
 }) {
   const t = copy(language);
   const [geography, setGeography] = useState<Geography>();
@@ -218,7 +217,9 @@ export default function AreaResults({
       panel?.scrollIntoView({ block: "start" });
   };
   const visible = people.filter((person) => mapped.has(person.id));
-  const inArea = visible.filter((person) => matchesUsArea(person, area));
+  const inArea = visible.filter((person) =>
+    matchesTerritory(person, area, territory),
+  );
   const localIds = new Set(inArea.map((person) => person.id));
   const outsideArea = visible.filter((person) => !localIds.has(person.id));
 

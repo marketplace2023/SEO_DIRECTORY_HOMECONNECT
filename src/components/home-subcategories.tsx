@@ -2,8 +2,8 @@ import { useState } from "react";
 import { PiArrowUpRight } from "react-icons/pi";
 import {
   homeCategories,
-  subcategories,
-  services,
+  publicSubcategories as subcategories,
+  publicServices as services,
   serviceInSubcategory,
 } from "@/data/catalog";
 import type { Language } from "@/domain/types";
@@ -13,8 +13,10 @@ import { Button } from "@/components/ui/button";
 import { navigate } from "@/lib/navigation";
 
 export function HomeSubcategories({ language }: { language: Language }) {
-  const [categoryId, setCategoryId] = useState(homeCategories[0].id);
+  const [selected, setCategoryId] = useState(homeCategories[0]?.id ?? "");
+  const categoryId = homeCategories.some((item) => item.id === selected) ? selected : homeCategories[0]?.id;
   const es = language === "es";
+  if (!categoryId) return null;
   return (
     <section
       className="site-container pb-14 md:pb-20"

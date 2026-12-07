@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useSectionFilter } from "@/components/ecosystem/section-filter";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { PiSealCheck } from "react-icons/pi";
+import { CredentialFile } from "@/components/ecosystem/credential-file";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,6 +17,8 @@ import {
 export function ReviewQueue({ language }: { language: Language }) {
   const { state, send } = useStore();
   const t = copy(language);
+  const [error, setError] = useState("");
+  const [reviewing, setReviewing] = useState("");
   const pending = state.professionals.flatMap((p) =>
     p.credentials
       .filter((c) => c.status === "pending")
@@ -44,13 +48,15 @@ export function ReviewQueue({ language }: { language: Language }) {
         )}
       </p>
       {filter.controls}
+      {error && <p role="alert">{error}</p>}
       {pending.length ? (
         filter.visible.map(({ professional, credential }) => (
           <form
-            key={credential.id}
+            key={credential.id + ":" + (credential.details?.revision ?? "")}
             className="review-card"
             onSubmit={(event) => {
               event.preventDefault();
+              if (reviewing) return;
               const form = event.currentTarget;
               const data = new FormData(form);
               const decision =
@@ -71,13 +77,22 @@ export function ReviewQueue({ language }: { language: Language }) {
                 form.reportValidity();
                 return;
               }
-              send({
-                type: "review",
-                professionalId: professional.id,
-                credentialId: credential.id,
-                status: decision === "verified" ? "verified" : "rejected",
-                note,
-              });
+              setError("");
+              setReviewing(credential.id);
+              send(
+                {
+                  type: "review",
+                  professionalId: professional.id,
+                  credentialId: credential.id,
+                  status: decision === "verified" ? "verified" : "rejected",
+                  note,
+                  revision: credential.details?.revision,
+                },
+                (saved) =>
+                  void saved
+                    .catch((cause: Error) => setError(cause.message))
+                    .finally(() => setReviewing("")),
+              );
             }}
           >
             <div className="review-card-head">
@@ -92,6 +107,21 @@ export function ReviewQueue({ language }: { language: Language }) {
               </div>
               <EvidenceBadge status="pending" language={language} />
             </div>
+            {credential.details && (
+              <div className="space-y-2">
+                <p>
+                  {credential.details.issuer} · {t("Emisión", "Issue date")}{" "}
+                  {credential.details.issuedOn} · {t("Vencimiento", "Expiry")}{" "}
+                  {credential.details.expiresOn}
+                </p>
+                <CredentialFile
+                  key={credential.details.fileId}
+                  id={credential.details.fileId}
+                  title={credential.name[language]}
+                  language={language}
+                />
+              </div>
+            )}
             <Field label={t("Observación de la revisión", "Review note")}>
               <Input
                 name="note"
@@ -108,6 +138,7 @@ export function ReviewQueue({ language }: { language: Language }) {
                 type="submit"
                 name="decision"
                 value="verified"
+                disabled={Boolean(reviewing)}
                 onClick={(e) => {
                   const form = e.currentTarget.form!;
                   (
@@ -122,6 +153,7 @@ export function ReviewQueue({ language }: { language: Language }) {
                 type="submit"
                 name="decision"
                 value="rejected"
+                disabled={Boolean(reviewing)}
               >
                 {t("Solicitar cambios", "Request changes")}
               </Button>

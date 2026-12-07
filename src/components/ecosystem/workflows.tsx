@@ -3,6 +3,7 @@ import { ProjectFeedback } from "./pilot-panels";
 import { useRef, useEffect, useState } from "react";
 import { lineCents } from "@/domain/estimating";
 import { isGuestOwner } from "@/domain/guest-quotes";
+import { projectProgress } from "@/domain/project-tracking";
 import {
   PiArrowRight,
   PiCheck,
@@ -495,18 +496,14 @@ export function Projects({
     const professional = state.professionals.find(
       (p) => p.id === project.professionalId,
     );
-    const progress = Math.round(
-      (project.milestones.filter((m) => m.done).length /
-        project.milestones.length) *
-        100,
-    );
+    const progress = projectProgress(project);
     return (
       <div className="detail-columns">
         <Panel title={project.title}>
           <span className={`eco-badge ${project.status}`}>
             {project.status === "completed"
               ? t("Completado", "Completed")
-              : t("En marcha", "In progress")}
+              : project.plan?.paused ? t("En pausa", "Paused") : t("En marcha", "In progress")}
           </span>
           <p className="eco-body">
             {professional?.name} · {money(project.amount, language, 2)}
@@ -515,13 +512,14 @@ export function Projects({
             <progress value={progress} max={100} />
             <strong>{progress}%</strong>
           </div>
+          {project.updates?.[0] && <p className="eco-body">{project.updates[0].note}</p>}
           <div className="milestones">
             {project.milestones.map((m) => (
               <label key={m.id} className={m.done ? "done" : ""}>
                 <input
                   type="checkbox"
                   checked={m.done}
-                  disabled={!contractor || project.status === "completed"}
+                  disabled={!contractor || project.status === "completed" || project.plan?.paused}
                   onChange={() =>
                     send({
                       type: "milestone",
@@ -647,11 +645,7 @@ function ProjectCard({
   contractor: boolean;
 }) {
   const t = copy(language);
-  const progress = Math.round(
-    (project.milestones.filter((m) => m.done).length /
-      project.milestones.length) *
-      100,
-  );
+  const progress = projectProgress(project);
   return (
     <button
       className="project-card"

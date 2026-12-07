@@ -3,6 +3,9 @@ import { z } from "zod";
 import type { Database } from "../database/database";
 import type { AuthUser } from "../../src/auth/types";
 import type { DemoState } from "../../src/domain/types";
+import { resolveTerritory } from "../../src/domain/coverage-network";
+import { platformAllows } from "../../src/domain/platform-roles";
+import { isPublicWebUrl } from "../../src/domain/social-links";
 import type {
   SeoProject,
   SeoRun,
@@ -11,6 +14,11 @@ import type {
   SeoActivity,
 } from "../../src/domain/local-seo";
 import { auditChecks } from "./audit";
+import {
+  marketingPeriod,
+  marketingRanges,
+  type MarketingPoint,
+} from "../../src/domain/marketing";
 import {
   findSerpListings,
   listingSchema,
@@ -80,9 +88,17 @@ export async function localSeoRoutes(
         : p.id === user.professionalId),
   );
   if (method === "GET" && path === "/api/local-seo/profiles") {
+    const { rows } = await db.sql.query<{ id: string; zip: string }>(
+      "SELECT id,substring(data->'nap'->>'address' FROM '[0-9]{5}(?:-[0-9]{4})?$') AS zip FROM local_seo_project WHERE namespace=$1",
+      [namespace],
+    );
+    const postal = new Map(rows.map(({ id, zip }) => [id, zip?.slice(0, 5)]));
     send(
       200,
-      allowed.map((p) => ({ id: p.id, name: p.name, city: p.city })),
+      allowed.map((p) => {
+        const place = resolveTerritory([p.city, p.region, p.postalCode].filter(Boolean).join(", "), state.territory);
+        return { id: p.id, name: p.name, city: p.city, county: place.area?.county ?? "", zip: p.postalCode || postal.get(p.id) || "" };
+      }),
     );
     return true;
   }
@@ -114,7 +130,13 @@ export async function localSeoRoutes(
         send(409, { error: "El directorio ya existe." });
         return true;
       }
-      const record = { ...input, id: input.id || randomUUID() };
+      const existing = directories.find((d) => d.id === input.id);
+      const record = {
+        ...existing,
+        ...input,
+        id: input.id || randomUUID(),
+        updatedAt: new Date().toISOString(),
+      };
       await db.sql.transaction(async (tx) => {
         await tx.query(
           "INSERT INTO local_seo_directory(namespace,id,data) VALUES($1,$2,$3) ON CONFLICT(namespace,id) DO UPDATE SET data=excluded.data",
@@ -163,6 +185,55 @@ export async function localSeoRoutes(
     return true;
   }
   const params = [namespace, person.id];
+  if (path === "/api/local-seo/analytics" && method === "GET") {
+    const days = marketingRanges.find(
+      (value) => String(value) === query.get("days"),
+    );
+    if (!days) {
+      send(400, { error: "El período solicitado no está disponible." });
+      return true;
+    }
+    const { dates, ...period } = marketingPeriod(days, 0);
+    const points = dates.map((date): MarketingPoint => ({
+      date,
+      views: 0,
+      calls: null,
+      requests: 0,
+      website: 0,
+      contacts: 0,
+    }));
+    const byDate = new Map(points.map((point) => [point.date, point]));
+    const rows = await db.sql.query<{
+      date: string;
+      kind: "profile_view" | "website_click" | "contact_click";
+      count: string;
+    }>(
+      "SELECT (created_at AT TIME ZONE 'UTC')::date::text AS date,kind,count(*)::text AS count FROM local_seo_event WHERE namespace=$1 AND professional_id=$2 AND created_at>=$3::timestamptz AND kind IN ('profile_view','website_click','contact_click') GROUP BY 1,2",
+      [...params, dates[0] + "T00:00:00Z"],
+    );
+    for (const record of rows.rows) {
+      const point = byDate.get(record.date);
+      if (point)
+        point[
+          record.kind === "profile_view"
+            ? "views"
+            : record.kind === "contact_click"
+              ? "contacts"
+              : "website"
+        ] = Number(record.count);
+    }
+    for (const request of state.requests) {
+      if (request.professionalId !== person.id) continue;
+      const point = byDate.get(request.createdAt.slice(0, 10));
+      if (point) point.requests++;
+    }
+    send(200, {
+      ...period,
+      points: points.slice(days),
+      previous: points.slice(0, days),
+    });
+    return true;
+  }
   const rows = async <T>(
     table: "local_seo_audit" | "local_seo_rank_run" | "local_seo_activity",
   ) =>
@@ -361,6 +432,16 @@ export async function localSeoRoutes(
     )
   ).rows.map((row) => row.data);
   if (method === "GET" && path === "/api/local-seo/workspace") {
+    const reputation = {
+      count: reviews.length,
+      average: reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : null,
+      unanswered: reviews.filter((review) => !review.reply).length,
+      reviews: reviews.map(({ id, rating, text, reply, createdAt }) => ({ id, rating, text, reply, createdAt })),
+    };
+    if (user.team && !allows(user, "local-seo")) {
+      send(200, { reputation });
+      return true;
+    }
     const events = (
       await db.sql.query<{ kind: string; count: string }>(
         "SELECT kind,count(*)::text AS count FROM local_seo_event WHERE namespace=$1 AND professional_id=$2 GROUP BY kind",
@@ -369,7 +450,37 @@ export async function localSeoRoutes(
     ).rows;
     const count = (kind: string) =>
       Number(events.find((event) => event.kind === kind)?.count || 0);
+    const localProfile = manages ? await (async () => {
+      const [connection, backlinks] = await Promise.all([
+        db.sql.query<{ issue: string | null }>(
+          `SELECT g.data->>'issue' AS issue FROM google_business_connection g
+           JOIN res_users u ON u.namespace=g.namespace AND u.id=g.id
+           WHERE g.namespace=$1 AND u.data->>'professionalId'=$2 AND u.data->>'role'='contractor'
+             AND COALESCE(g.data->>'selected','') <> ''
+           ORDER BY (g.data->>'issue' IS NULL) DESC LIMIT 1`, params),
+        db.sql.query<{ count: number }>(
+          `SELECT count(*)::int AS count FROM ir_config_parameter
+           WHERE namespace=$1 AND id LIKE 'seo:backlink:%' AND data->>'professionalId'=$2 AND data->>'active'='true'`, params),
+      ]);
+      const googleUrl = person.socialLinks?.googleBusiness;
+      const validGoogle = googleUrl && isPublicWebUrl(googleUrl) ? googleUrl : undefined;
+      const website = project.nap.website || person.socialLinks?.website;
+      return {
+        googleUrl: validGoogle,
+        googleStatus: connection.rows.length ? (connection.rows[0].issue ? "attention" : "linked") : validGoogle ? "registered" : "missing",
+        website: website && isPublicWebUrl(website) ? website : undefined,
+        socials: [
+          ["Facebook", person.socialLinks?.facebook],
+          ["Instagram", person.socialLinks?.instagram],
+          ["LinkedIn", person.socialLinks?.linkedin],
+        ].flatMap(([label, url]) => label && url && isPublicWebUrl(url) ? [{ label, url }] : []),
+        backlinks: backlinks.rows[0]?.count ?? 0,
+        sample: process.env.NODE_ENV !== "production" && namespace === "default" && user.demo && ["ruiz", "demo-gwinnett"].includes(person.id),
+      };
+    })() : undefined;
+    const canManage = manages && platformAllows(user.platformAccess, "local-seo", true);
     send(200, {
+      localProfile,
       project: manages
         ? project
         : {
@@ -387,7 +498,7 @@ export async function localSeoRoutes(
             tasks: project.tasks.map((t) => ({ ...t, evidence: "" })),
           },
       permissions: {
-        manage: manages,
+        manage: canManage,
         master: user.role === "admin",
         directories:
           user.role === "admin" || !!user.seoAccess?.manageDirectories,
@@ -413,21 +524,7 @@ export async function localSeoRoutes(
       activity: manages
         ? (await rows<SeoActivity>("local_seo_activity")).slice(0, 200)
         : [],
-      reputation: {
-        count: reviews.length,
-        average: reviews.length
-          ? reviews.reduce((sum, review) => sum + review.rating, 0) /
-            reviews.length
-          : null,
-        unanswered: reviews.filter((review) => !review.reply).length,
-        reviews: reviews.map((review) => ({
-          id: review.id,
-          rating: review.rating,
-          text: review.text,
-          reply: review.reply,
-          createdAt: review.createdAt,
-        })),
-      },
+      reputation,
       metrics: {
         profileViews: count("profile_view"),
         websiteClicks: count("website_click"),
@@ -871,3 +968,4 @@ export async function localSeoRoutes(
   }
   return true;
 }
+import { allows } from "../../src/domain/contractor-team";

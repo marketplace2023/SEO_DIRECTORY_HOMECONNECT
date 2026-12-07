@@ -5,6 +5,8 @@ import type { DemoState } from "../../src/domain/types";
 import type { AuthUser } from "../../src/auth/types";
 import { categories } from "../../src/data/catalog";
 import { renderLocal, sitemap, georgiaCities, type SeoEntry } from "./local";
+import { localSeoRoutes } from "../local-seo/routes";
+import { readDirectoryContent, readDirectoryDashboard, saveDirectoryBacklink } from "./directory-dashboard";
 export async function readSetting<T>(
   db: Database,
   namespace: string,
@@ -99,6 +101,27 @@ export async function seoRoutes(
   if (!path.startsWith("/api/seo/")) return false;
   if (user?.role !== "admin") {
     send(403, { error: "Acceso de administración requerido." });
+    return true;
+  }
+  if (req.method === "GET" && path === "/api/seo/directory-dashboard") {
+    send(200, await readDirectoryDashboard(db, namespace, state));
+    return true;
+  }
+  if (req.method === "GET" && path === "/api/seo/content") {
+    const content = await readDirectoryContent(db, namespace, state, url.searchParams.get("id") ?? "");
+    if (!content) send(404, { error: "Contenido no disponible." });
+    else send(200, content);
+    return true;
+  }
+  if (req.method === "POST" && ["/api/seo/directory", "/api/seo/content"].includes(path)) {
+    return localSeoRoutes(path.replace("/api/seo/", "/api/local-seo/"), "POST", url.searchParams, body, db, user, namespace, state, send);
+  }
+  if (req.method === "POST" && path === "/api/seo/backlink") {
+    try {
+      send(200, await saveDirectoryBacklink(db, namespace, state, user.id, body));
+    } catch (error) {
+      send(400, { error: error instanceof z.ZodError ? error.issues[0].message : (error as Error).message });
+    }
     return true;
   }
   if (req.method === "GET" && path === "/api/seo/config") {

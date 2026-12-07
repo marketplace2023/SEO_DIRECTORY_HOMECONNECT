@@ -50,7 +50,7 @@ function entries(ticket: Ticket): Entry[] {
   );
 }
 
-export function SupportPanel({ admin = false }: { admin?: boolean }) {
+export function SupportPanel({ admin = false, initialQuery = "", waiting = false }: { admin?: boolean; initialQuery?: string; waiting?: boolean }) {
   const [tickets, setTickets] = useState<Ticket[]>([]),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
@@ -87,6 +87,8 @@ export function SupportPanel({ admin = false }: { admin?: boolean }) {
     "Número de ticket, asunto o respuesta",
     "es",
     { label: "Estado del ticket", value: (t) => states[t.status] },
+    initialQuery,
+    waiting ? states.open : "",
   );
   const [selected, setSelected] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);

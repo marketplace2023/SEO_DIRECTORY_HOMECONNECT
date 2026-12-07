@@ -26,10 +26,16 @@ import type { Route } from "@/lib/navigation";
 import { Missing } from "@/components/ecosystem/public-pages";
 import { useAuth } from "@/auth/auth-provider";
 import { Empty, copy } from "@/components/ecosystem/primitives";
-import {
-  ContractorRecords,
-  ContractorAccess,
-} from "../modules/operations/contractor-records";
+const Clients = lazy(() =>
+  import("../modules/operations/clients-page").then((m) => ({
+    default: m.ClientsPage,
+  })),
+);
+const Progress = lazy(() =>
+  import("../modules/projects/progress-page").then((m) => ({
+    default: m.ProgressPage,
+  })),
+);
 const Overview = lazy(() =>
   import("../modules/overview/overview-page").then((m) => ({
     default: m.OverviewPage,
@@ -38,6 +44,11 @@ const Overview = lazy(() =>
 const LocalSeoPage = lazy(() =>
   import("@/modules/local-seo/local-seo-page").then((module) => ({
     default: module.LocalSeoPage,
+  })),
+);
+const Marketing = lazy(() =>
+  import("../modules/google/marketing-page").then((module) => ({
+    default: module.MarketingPage,
   })),
 );
 const Opportunities = lazy(() =>
@@ -167,13 +178,16 @@ export function contractorMenuKey(tab: string) {
 }
 
 const Credentials = lazy(() =>
-  import("../modules/profile/profile-page").then((m) => ({
-    default: m.ContractorCredentials,
+  import("../modules/profile/credentials-page").then((m) => ({
+    default: m.CredentialsPage,
   })),
 );
-const EstimateTools = lazy(() =>
-  import("../modules/proposals/estimate-workspace").then((m) => ({
-    default: m.EstimateWorkspacePanel,
+const Team = lazy(() =>
+  import("../modules/operations/team-page").then((m) => ({ default: m.TeamPage })),
+);
+const Billing = lazy(() =>
+  import("../modules/proposals/billing-page").then((m) => ({
+    default: m.BillingPage,
   })),
 );
 const Apu = lazy(() =>
@@ -188,10 +202,12 @@ export function ContractorRoutes({
   route,
   language,
   professionalId,
+  today,
 }: {
   route: Route;
   language: Language;
   professionalId: string;
+  today: string;
 }) {
   const { user } = useAuth();
   const t = copy(language);
@@ -208,14 +224,21 @@ export function ContractorRoutes({
   return (
     <Suspense fallback={<p role="status">Cargando módulo…</p>}>
       {tab === "local-seo" ? (
-        <>
-          <a className="text-link" href="#/workspace/contractor/google">
-            Google Business Profile
-          </a>
-          <LocalSeoPage />
-        </>
+        route.params.get("section") === "center" ? (
+          <>
+            <a className="text-link" href="#/workspace/contractor/local-seo">
+              {t(
+                "Volver a Marketing / SEO local",
+                "Back to Marketing / Local SEO",
+              )}
+            </a>
+            <LocalSeoPage />
+          </>
+        ) : (
+          <Marketing key={user?.professionalId} language={language} />
+        )
       ) : tab === "reviews" ? (
-        <ReviewsPage />
+        <ReviewsPage key={professionalId} language={language} />
       ) : tab === "support" ? (
         <SupportPanel />
       ) : tab === "google" ? (
@@ -231,9 +254,14 @@ export function ContractorRoutes({
           requestId={route.params.get("request") ?? undefined}
           estimateId={route.params.get("estimate") ?? undefined}
           createEstimate={route.params.get("new") === "1"}
+          contactId={route.params.get("contact") ?? undefined}
         />
       ) : tab === "projects" ? (
-        <Projects id={id} language={language} />
+        <Projects
+          id={id}
+          language={language}
+          schedule={route.params.get("section") === "schedule"}
+        />
       ) : tab === "leads" ? (
         <Leads
           key={professionalId + ":" + route.params.toString()}
@@ -248,13 +276,24 @@ export function ContractorRoutes({
       ) : tab === "crm" ? (
         <Crm key={professionalId} language={language} />
       ) : tab === "agenda" ? (
-        <Agenda key={professionalId} language={language} />
+        <Agenda
+          key={professionalId + ":" + route.params.toString()}
+          language={language}
+          initialDate={route.params.get("date") ?? undefined}
+          initialActivity={route.params.get("activity") ?? undefined}
+        />
       ) : tab === "clients" ? (
-        <ContractorRecords key={professionalId} language={language} />
-      ) : tab === "apu" ||
-        tab === "catalog" ||
-        tab === "valuations" ||
-        tab === "billing" ? (
+        <Clients key={professionalId} language={language} />
+      ) : tab === "valuations" ? (
+        <Progress
+          key={professionalId + ":" + route.params.toString()}
+          language={language}
+          projectId={route.params.get("project") ?? undefined}
+          estimateId={route.params.get("estimate") ?? undefined}
+          initialValuation={route.params.get("section") === "valuations"}
+          canValue={user?.professionalId === professionalId}
+        />
+      ) : tab === "apu" || tab === "catalog" || tab === "billing" ? (
         user?.professionalId === professionalId ? (
           tab === "apu" ? (
             <Apu
@@ -265,10 +304,10 @@ export function ContractorRoutes({
           ) : tab === "catalog" ? (
             <WorkCatalog key={professionalId} language={language} />
           ) : (
-            <EstimateTools
-              key={`${professionalId}-${tab}`}
+            <Billing
+              key={professionalId + ":" + (route.params.get("estimate") ?? "")}
               language={language}
-              initialStage={tab === "valuations" ? "valuation" : "billing"}
+              estimateId={route.params.get("estimate") ?? undefined}
             />
           )
         ) : (
@@ -280,9 +319,14 @@ export function ContractorRoutes({
           />
         )
       ) : tab === "credentials" ? (
-        <Credentials key={professionalId} language={language} />
+        <Credentials
+          key={professionalId + ":" + (route.params.get("document") ?? "")}
+          language={language}
+          initialId={route.params.get("document") ?? undefined}
+          today={today}
+        />
       ) : tab === "permissions" ? (
-        <ContractorAccess language={language} />
+        <Team key={user?.professionalId} language={language} />
       ) : tab === "profile" ? (
         <Profile key={`${professionalId}-${language}`} language={language} />
       ) : tab === "messages" ? (

@@ -323,7 +323,7 @@ test("SEO especificación: límite transaccional, maestro, contenido auténtico 
 
 test("SEO: invitación y acceso limitado a contratistas asignados", async ({
   request,
-  page,
+  browser,
   demoSession,
 }) => {
   const adminHeaders = {
@@ -405,23 +405,24 @@ test("SEO: invitación y acceso limitado a contratistas asignados", async ({
     await request.get(endpoint("profiles"), { headers })
   ).json();
   expect(profiles.map((p: any) => p.id)).toEqual(["ruiz"]);
-  await page.goto(origins.admin + "/#/login");
-  await page.evaluate(
+  const seoContext = await browser.newContext();
+  await seoContext.addInitScript(
     ({ token, session }) =>
-      localStorage.setItem("servinexo.auth." + session, token),
+      {
+        localStorage.setItem("servinexo.demo-session", session);
+        localStorage.setItem("servinexo.auth." + session, token);
+      },
     { token, session: demoSession },
   );
-  await page.reload();
-  await page.goto(origins.admin + "/#/workspace/admin/local-seo");
-  await expect(
-    page.getByRole("heading", { name: "Centro SEO local", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("combobox", { name: "Negocio a gestionar" }),
-  ).toHaveValue("ruiz");
-  await expect(
-    page.getByRole("link", { name: "Integraciones", exact: true }),
-  ).toHaveCount(0);
+  try {
+    const page = await seoContext.newPage();
+    await page.goto(origins.admin + "/#/workspace/admin/local-seo");
+    await expect(page.getByRole("heading", { name: "Centro SEO local", exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Negocio a gestionar" })).toHaveValue("ruiz");
+    await expect(page.getByRole("link", { name: "Integraciones", exact: true })).toHaveCount(0);
+  } finally {
+    await seoContext.close();
+  }
   // Revocation applies to an already issued token.
   expect(
     (
@@ -509,7 +510,7 @@ test("SEO paneles: gestión administrativa y consulta sin controles de escritura
     path: ".artifacts/seo-management-admin.png",
     fullPage: true,
   });
-  await page.goto(origins.contractor + "/#/workspace/contractor/local-seo");
+  await page.goto(origins.contractor + "/#/workspace/contractor/local-seo?section=center");
   await expect(
     page.getByText("Solo lectura · Información gestionada por el equipo SEO"),
   ).toBeVisible();

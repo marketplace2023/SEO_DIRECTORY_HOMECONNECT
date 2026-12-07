@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { projectProgress } from "@/domain/project-tracking";
 import {
   PiCalendarBlank,
   PiChartBar,
@@ -213,7 +214,7 @@ export function OverviewPage({ language }: { language: Language }) {
             {person.name === name
               ? categoryName(person.categoryId, language)
               : person.name}{" "}
-            {person.credentials.some((c) => c.status === "verified") && (
+            {person.credentials.some((c) => credentialIsVerified(c, credentialDate())) && (
               <PiSealCheckFill
                 role="img"
                 aria-label={t("Credencial verificada", "Verified credential")}
@@ -289,14 +290,7 @@ export function OverviewPage({ language }: { language: Language }) {
           {active.length ? (
             <ul>
               {active.slice(0, 3).map((project) => {
-                const progress = project.milestones.length
-                  ? Math.round(
-                      (100 *
-                        project.milestones.filter((milestone) => milestone.done)
-                          .length) /
-                        project.milestones.length,
-                    )
-                  : undefined;
+                const progress = projectProgress(project);
                 return (
                   <li className="co-row" key={project.id}>
                     <Thumbnail request={requests.get(project.requestId)} />
@@ -456,3 +450,4 @@ export function OverviewPage({ language }: { language: Language }) {
     </div>
   );
 }
+import { credentialDate, credentialIsVerified } from "@/domain/credentials";

@@ -14,6 +14,8 @@ import {
   PiUsers,
 } from "react-icons/pi";
 import { copy } from "@/components/ecosystem/primitives";
+import { useAuth } from "@/auth/auth-provider";
+import { defaultContractorPreferences, panelClock } from "@/domain/contractor-settings";
 import { categories } from "@/data/catalog";
 import {
   agendaKinds,
@@ -21,6 +23,7 @@ import {
   type LeadRecord,
 } from "@/domain/contractor-leads";
 import { useStore } from "@/domain/store";
+import { projectProgress } from "@/domain/project-tracking";
 import type { Language } from "@/domain/types";
 import { downloadDocument } from "@/lib/contractor-documents";
 import { apiRequest } from "@/lib/http";
@@ -112,22 +115,39 @@ function exportActivity(activity: Activity) {
   );
 }
 
-export function ContractorAgenda({ language }: { language: Language }) {
+export function ContractorAgenda({
+  language,
+  initialDate,
+  initialActivity,
+}: {
+  language: Language;
+  initialDate?: string;
+  initialActivity?: string;
+}) {
   const { state, professionalId } = useStore(),
     t = copy(language);
   const { data, setData, endpoint, error, refresh } =
     useContractorLeads(professionalId);
   const { related, projects } = contractorPipeline(state, professionalId);
-  const [now, setNow] = useState(() => new Date());
+  const { user } = useAuth();
+  const preferences = user?.contractorPreferences ?? defaultContractorPreferences;
+  const [instant, setInstant] = useState(() => new Date());
+  const now = panelClock(instant, preferences.timeZone);
   const today = dateKey(now);
-  const [selected, setSelected] = useState(today),
-    [picked, setPicked] = useState(""),
+  const [selected, setSelected] = useState(
+      initialDate &&
+        /^\d{4}-\d{2}-\d{2}$/.test(initialDate) &&
+        Number.isFinite(asDate(initialDate).valueOf())
+        ? initialDate
+        : today,
+    ),
+    [picked, setPicked] = useState(initialActivity ?? ""),
     [view, setView] = useState<View>("month");
   const [draft, setDraft] = useState<Activity>(),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState<{ error: boolean; text: string }>();
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    const timer = window.setInterval(() => setInstant(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
   const types = {
@@ -199,7 +219,7 @@ export function ContractorAgenda({ language }: { language: Language }) {
       }
     }
   }
-  const due = scheduled.filter((activity) => {
+  const due = preferences.inApp && preferences.reminders && preferences.notices.visits ? scheduled.filter((activity) => {
     const minutes =
       (new Date(activity.date + "T" + activity.time).getTime() -
         now.getTime()) /
@@ -209,7 +229,7 @@ export function ContractorAgenda({ language }: { language: Language }) {
       minutes >= 0 &&
       minutes <= activity.reminder!
     );
-  });
+  }) : [];
   const upcoming = scheduled
     .filter((activity) => new Date(activity.date + "T" + activity.time) >= now)
     .slice(0, 6);
@@ -383,7 +403,10 @@ export function ContractorAgenda({ language }: { language: Language }) {
         : {
             action: "activity",
             id: draft.id,
-            requestId: fields.get("requestId"),
+            requestId: draft.contactId
+              ? draft.requestId
+              : fields.get("requestId"),
+            contactId: draft.contactId,
             title: fields.get("title"),
             kind: fields.get("kind"),
             ...schedule,
@@ -666,7 +689,11 @@ export function ContractorAgenda({ language }: { language: Language }) {
                   </label>
                   <label>
                     {t("Proyecto o solicitud", "Project or request")}
-                    <select name="requestId" defaultValue={draft.requestId}>
+                    <select
+                      name="requestId"
+                      defaultValue={draft.requestId}
+                      disabled={Boolean(draft.contactId)}
+                    >
                       <option value="">{t("Sin vínculo", "Unlinked")}</option>
                       {related.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -762,10 +789,17 @@ export function ContractorAgenda({ language }: { language: Language }) {
                     </dd>
                   </div>
                 )}
-                {data?.owners[active.requestId] && (
+                {(data?.contacts.find(
+                  (contact) => contact.id === active.contactId,
+                )?.name ||
+                  data?.owners[active.requestId]) && (
                   <div>
                     <dt>{t("Cliente", "Client")}</dt>
-                    <dd>{data.owners[active.requestId]}</dd>
+                    <dd>
+                      {data?.contacts.find(
+                        (contact) => contact.id === active.contactId,
+                      )?.name || data?.owners[active.requestId]}
+                    </dd>
                   </div>
                 )}
                 <div>
@@ -896,16 +930,7 @@ export function ContractorAgenda({ language }: { language: Language }) {
                 const photo = categories.find(
                   (c) => c.id === requestMap.get(project.requestId)?.categoryId,
                 )?.image;
-                const progress =
-                  project.status === "completed"
-                    ? 100
-                    : project.milestones.length
-                      ? Math.round(
-                          (100 *
-                            project.milestones.filter((m) => m.done).length) /
-                            project.milestones.length,
-                        )
-                      : 0;
+                const progress = projectProgress(project);
                 return (
                   <li key={project.id}>
                     <a

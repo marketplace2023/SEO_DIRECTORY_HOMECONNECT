@@ -18,6 +18,7 @@ import {
 } from "../src/domain/contractor-estimates";
 import type { Database } from "./database/database";
 import { readSetting, writeSetting } from "./seo/routes";
+import type { CrmContact } from "../src/domain/contractor-leads";
 import {
   applyCommercialAction,
   clientEstimate,
@@ -111,6 +112,7 @@ const actions = z.discriminatedUnion("action", [
     action: z.literal("estimate"),
     title,
     requestId: z.string().max(160),
+    contactId: id.optional(),
   }),
   z.object({
     action: z.literal("duplicate"),
@@ -313,14 +315,35 @@ export async function contractorEstimateRoutes(
     })),
   });
   if (method === "GET") {
+    const data = workspace();
+    if (user.team) {
+      const proposal = allows(user, "proposals");
+      const valuation = allows(user, "valuations");
+      const billing = allows(user, "billing");
+      if (!may(user, ["apu", "catalog", "proposals", "valuations"])) data.items = [];
+      if (!proposal) data.opportunities = [];
+      const readers = may(user, ["proposals", "projects", "valuations", "billing"]);
+      data.estimates = readers ? data.estimates
+        .filter((row) => proposal || !row.requestId || row.proposalStatus === "accepted")
+        .map((row) => ({
+          ...row,
+          measurements: proposal ? row.measurements : [],
+          budget: row.budget && !proposal && !valuation ? { ...row.budget, lines: [] } : row.budget,
+          revisions: proposal ? row.revisions : undefined,
+          valuations: valuation || billing ? row.valuations : [],
+          changes: valuation || billing ? row.changes : undefined,
+          retentionBps: valuation || billing ? row.retentionBps : undefined,
+          invoices: billing ? row.invoices?.map(({ checkout, ...invoice }) => invoice) : undefined,
+        })) : [];
+    }
     send(200, {
-      ...workspace(),
-      apuCatalog: await readSetting<ApuCatalogEntry[]>(
+      ...data,
+      apuCatalog: allows(user, "apu") ? await readSetting<ApuCatalogEntry[]>(
         db,
         namespace,
         apuKey,
         [],
-      ),
+      ) : [],
     });
     return true;
   }
@@ -508,10 +531,33 @@ export async function contractorEstimateRoutes(
           : undefined;
       if (input.action === "duplicate" && !source)
         throw new EstimateError("Expediente no disponible.", 404);
+      const contactId =
+        input.action === "estimate"
+          ? input.contactId
+          : !input.requestId
+            ? source?.contactId
+            : undefined;
+      if (contactId) {
+        const contacts = await readSetting<CrmContact[]>(
+          db,
+          namespace,
+          "contractor:contacts:" + professionalId,
+          [],
+        );
+        if (
+          input.requestId ||
+          !contacts.some((contact) => contact.id === contactId)
+        )
+          throw new EstimateError(
+            "Contacto no disponible para esta obra externa.",
+            404,
+          );
+      }
       estimate = {
         id: randomUUID(),
         title: input.title,
         requestId: input.requestId,
+        ...(contactId ? { contactId } : {}),
         measurements:
           source?.measurements.map((row) => ({ ...row, id: randomUUID() })) ??
           [],
@@ -815,3 +861,5 @@ async function ownerEstimateRoute(
   }
   return true;
 }
+import { allows } from "../src/domain/contractor-team";
+import { may } from "./security/contractor-access";

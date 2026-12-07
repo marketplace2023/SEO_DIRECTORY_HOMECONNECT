@@ -9,9 +9,9 @@ import {
   PiMagnifyingGlass,
 } from "react-icons/pi";
 import {
-  categories,
-  subcategories,
-  services,
+  publicCategories as categories,
+  publicSubcategories as subcategories,
+  publicServices as services,
   serviceInCategory,
   serviceInSubcategory,
 } from "@/data/catalog";

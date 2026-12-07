@@ -1,4 +1,4 @@
-import { test, expect, submitEstimate } from "./fixtures";
+import { test, expect, origins, submitEstimate } from "./fixtures";
 
 test("entradas independientes y dashboard del consumidor dentro de la web", async ({
   page,
@@ -36,11 +36,15 @@ test("entradas independientes y dashboard del consumidor dentro de la web", asyn
   ).toBeVisible();
   await page.goto("/admin/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Centro de administración",
+    "Panel ejecutivo",
   );
   await expect(page.locator('[data-application="admin"]')).toBeVisible();
   expect(new URL(page.url()).origin).toBe(origins.admin);
   await expect(page.locator(".workspace-tabs")).toHaveCSS("position", "fixed");
+  await page
+    .getByRole("navigation", { name: "Secciones del espacio" })
+    .getByRole("button", { name: "Configuración", exact: true })
+    .click();
   const roles = await page
     .getByRole("combobox", { name: "Área de gestión" })
     .locator("option")
@@ -155,7 +159,7 @@ test("las aplicaciones comparten la demo y sincronizan propuestas entre pestaña
     .click();
   await expect(contractor).toHaveURL(/#\/workspace\/contractor\/projects$/);
   await expect(
-    contractor.getByRole("button", { name: /Conectar tres aplicaciones/ }),
+    contractor.getByRole("link", { name: /Conectar tres aplicaciones/ }),
   ).toBeVisible();
   await contractor.screenshot({
     path: ".artifacts/contractor-independent.png",
@@ -187,7 +191,7 @@ test("portales móviles separados sin desbordamiento horizontal", async ({
       await page
         .getByRole("navigation", { name: "Secciones del espacio" })
         .getByRole("button", {
-          name: path === "/contractor/" ? "Perfil público" : "Cobertura",
+          name: path === "/contractor/" ? "Perfil público" : "Zonas y ZIP",
           exact: true,
         })
         .click();

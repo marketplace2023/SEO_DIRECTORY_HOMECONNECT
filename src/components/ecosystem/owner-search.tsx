@@ -12,7 +12,7 @@ import {
   PiList,
   PiMapTrifold,
 } from "react-icons/pi";
-import { categories, categoryName } from "@/data/catalog";
+import { publicCategories as categories, categoryName } from "@/data/catalog";
 import { useStore } from "@/domain/store";
 import { contains, locationOf, type MapBounds } from "@/domain/geography";
 import {

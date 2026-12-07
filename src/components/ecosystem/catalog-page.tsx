@@ -9,9 +9,9 @@ import {
   PiSquaresFour,
 } from "react-icons/pi";
 import {
-  categories,
-  services,
-  subcategories,
+  publicCategories as categories,
+  publicServices as services,
+  publicSubcategories as subcategories,
   serviceInCategory,
   serviceInSubcategory,
 } from "@/data/catalog";

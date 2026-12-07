@@ -13,13 +13,41 @@ import { createSeed } from "../src/data/seed";
 import { upgradeSeed } from "../src/data/seed-migration";
 import { reducer } from "../src/domain/store";
 import { stateSchema, hasValidRelations } from "../src/domain/schema";
+import {
+  projectPlan,
+  projectUpdate,
+  projectDeliverable,
+} from "../src/domain/project-tracking";
 import type { DemoState } from "../src/domain/types";
 import { Database } from "../server/database/database";
-import { Accounts } from "../server/auth/accounts";
-import { categories, services } from "../src/data/catalog";
+import { seedWorkspaceSamples } from "../server/database/sample-workspace";
+import { seedSaasSamples } from "../server/database/sample-saas";
+import { seedAdvertisingSamples } from "../server/database/sample-advertising";
+import { seedSeoOverviewSamples } from "../server/database/sample-seo-overview";
+import { seedSupportSamples } from "../server/database/sample-support";
+import { seedIntegrationSamples } from "../server/database/sample-integrations";
+import { seedSecuritySamples } from "../server/database/sample-security";
+import { seedConfigurationSamples } from "../server/database/sample-configuration";
+import { seedAdminCrmSamples } from "../server/database/sample-admin-crm";
+import { seedPublicProfileSamples } from "../server/database/sample-public-profile";
+import { adminCrmRoute } from "../server/auth/admin-crm";
+import { pruneSecurityEvents, recordLogin, securityDashboard } from "../server/security/dashboard";
+import { integrationRegistryRoute, runScheduledIntegrationSamples } from "../server/auth/integration-registry";
+import { Accounts, SecondFactorError } from "../server/auth/accounts";
+import { contractorSettingsRoute } from "../server/auth/contractor-settings";
+import { adminOperationsRoute, publicCampaigns, readAdminOperations, submitReviewReport } from "../server/auth/admin-operations";
+import { platformRolesRoute } from "../server/auth/platform-roles";
+import { adminCredentials, reviewRecord, saveCredentialReviews } from "../server/auth/admin-credentials";
+import { platformRequestAllowed } from "../server/security/platform-access";
+import { teamRoutes } from "../server/auth/team-routes";
+import { teamCanRequest } from "../server/security/contractor-access";
+import { services, catalogCounties, categoryAvailable, serviceAvailable } from "../src/data/catalog";
+import { operationTerritory } from "../server/auth/coverage-network";
+import { coversRequestLocation, resolveTerritory, territoryAllowsCategory } from "../src/domain/coverage-network";
 import { cityLocation } from "../src/domain/geography";
 import { randomUUID } from "node:crypto";
 import { socialLinksSchema } from "../src/domain/social-links";
+import { profileDetails } from "../src/domain/public-profile";
 import {
   budgetInput,
   measurementInput,
@@ -27,6 +55,8 @@ import {
   valuationInput,
 } from "../src/domain/estimating";
 import { quoteInputSchema } from "../src/domain/quote-input";
+import { automaticLead } from "../server/auth/lead-distribution";
+import type { LeadRules } from "../src/domain/lead-distribution";
 import { visibleState } from "../server/security/visibility";
 import { RateLimit } from "../server/security/rate-limit";
 import type { AuthUser } from "../src/auth/types";
@@ -62,6 +92,8 @@ const accounts = new Accounts(
   await database.loadAccounts(),
   closedAccounts.rows,
 );
+await accounts.loadTeamRules();
+await accounts.loadPlatformRoles();
 function withdrawClosedProfiles(session: string, state: DemoState) {
   for (const p of state.professionals)
     if (accounts.retiredProfile(session, p.id)) p.publication = "draft";
@@ -74,6 +106,11 @@ const origins = new Set([
   process.env.SERVINEXO_ADMIN_ORIGIN || "http://127.0.0.1:5181",
 ]);
 const states = await database.loadStates();
+for (const [session, state] of states) {
+  if (state.territory) continue;
+  const operations = await readAdminOperations(database, session);
+  if (operations.coverage || operations.zips.length) state.territory = operationTerritory(operations);
+}
 function stateFor(session: string) {
   return states.get(session) || withdrawClosedProfiles(session, createSeed());
 }
@@ -93,10 +130,36 @@ async function seoState(namespace: string) {
   }
   return states.get(namespace)!;
 }
-const attachments = new Attachments(
-  database,
-  resolve(process.env.UPLOAD_DIR || resolve(dirname(file), "uploads")),
-);
+const uploads = resolve(process.env.UPLOAD_DIR || resolve(dirname(file), "uploads"));
+if (process.env.NODE_ENV !== "production" && accounts.ownerName("default", "demo-owner") &&
+    !accounts.retiredProfile("default", "ruiz")) {
+  const original = stateFor("default");
+  const sample = await seedWorkspaceSamples(database, "default", original, uploads);
+  if (sample !== original) {
+    sample.territory = operationTerritory(await readAdminOperations(database, "default"));
+    states.set("default", sample);
+    await accounts.loadPlatformRoles();
+  }
+  await seedSaasSamples(database, "default");
+  await seedAdvertisingSamples(database, "default");
+  await seedSeoOverviewSamples(database, "default");
+  await seedSupportSamples(database, "default");
+  await seedIntegrationSamples(database, "default");
+  await seedSecuritySamples(database, "default");
+  await seedConfigurationSamples(database, "default");
+  await seedAdminCrmSamples(database, "default");
+  states.set("default", await seedPublicProfileSamples(database, "default", stateFor("default")));
+  stateFor("default").territory = operationTerritory(await readAdminOperations(database, "default"));
+}
+const integrationTimer = setInterval(() => {
+  void runScheduledIntegrationSamples(database).catch(() => console.error("Falló el programador de integraciones de demostración."));
+}, 60_000);
+integrationTimer.unref();
+const securityCleanup = () => void pruneSecurityEvents(database).catch(() => console.error("No se pudo aplicar la retención de eventos de seguridad."));
+securityCleanup();
+const securityTimer = setInterval(securityCleanup, 24 * 3_600_000);
+securityTimer.unref();
+const attachments = new Attachments(database, uploads);
 const google = new GoogleBusiness(database);
 await google.purgeCachedProfiles();
 const googleCacheCleanup = setInterval(() => {
@@ -109,7 +172,7 @@ const googleHealthTimer = setInterval(() => {
 googleHealthTimer.unref();
 const streams = new Map<
   string,
-  Set<{ res: ServerResponse; token: string; professional?: string }>
+  Set<{ res: ServerResponse; token: string; professional?: string; teamKey?: string }>
 >();
 const streamTickets = new Map<
   string,
@@ -141,8 +204,13 @@ const value = z
       "accept",
       "cancel",
       "milestone",
+      "projectPlan",
+      "projectUpdate",
+      "projectDeliverable",
       "favorite",
       "message",
+      "reviewInvite",
+      "invoiceNotice",
       "credential",
       "review",
       "requestVip",
@@ -188,20 +256,30 @@ const fields: Record<string, z.ZodType> = {
   accept: z.object({ proposalId: text }),
   cancel: z.object({ requestId: text }),
   milestone: z.object({ projectId: text, milestoneId: text }),
+  projectPlan: z.object({ projectId: text, value: projectPlan }),
+  projectUpdate: z.object({ projectId: text, updateId: z.uuid().optional(), value: projectUpdate }),
+  projectDeliverable: z.object({ projectId: text, value: projectDeliverable }),
   favorite: z.object({ professionalId: text }),
   message: z.object({ professionalId: text, text }),
+  reviewInvite: z.object({ projectId: text, language: z.enum(["es", "en"]) }),
+  invoiceNotice: z.object({ projectId: text, invoiceId: z.uuid(), number: z.string().max(80), language: z.enum(["es", "en"]) }),
   credential: z.object({ credentialId: text, reference: text }),
   review: z.object({
     professionalId: text,
     credentialId: text,
     status: z.enum(["verified", "rejected"]),
     note: text,
+    revision: z.iso.datetime().optional(),
   }),
   requestVip: z.object({}),
   vip: z.object({ professionalId: text, enabled: z.boolean() }),
   publication: z.object({ professionalId: text }),
   profile: z.object({
     socialLinks: socialLinksSchema.optional(),
+    publicProfile: profileDetails.optional(),
+    years: z.number().int().min(0).max(100).optional(),
+    categoryId: z.string().max(100).optional(),
+    serviceIds: z.array(z.string().max(100)).max(100).optional(),
     name: text,
     city: text,
     coverage: z.array(text),
@@ -253,12 +331,28 @@ function scheduleRelease(session: string, state: DemoState) {
     );
 }
 for (const [session, state] of states) scheduleRelease(session, state);
+function accessKey(viewer: AuthUser | null) {
+  return viewer?.team || viewer?.platformAccess
+    ? JSON.stringify([viewer.name, viewer.team, viewer.teamAccess, viewer.platformAccess]) : undefined;
+}
 function publish(session: string, state: DemoState) {
   scheduleRelease(session, state);
-  for (const stream of streams.get(session) || [])
+  for (const stream of streams.get(session) || []) {
+    const viewer = accounts.user(session, stream.token);
+    if (stream.token && !viewer) {
+      if (stream.teamKey) stream.res.write("event: team-access\ndata: {}\n\n");
+      stream.res.end();
+      continue;
+    }
+    if (viewer?.team || viewer?.platformAccess) {
+      const teamKey = accessKey(viewer);
+      if (stream.teamKey !== teamKey) stream.res.write("event: team-access\ndata: {}\n\n");
+      stream.teamKey = teamKey;
+    }
     stream.res.write(
-      `data: ${JSON.stringify(visibleState(state, viewUser(accounts.user(session, stream.token), stream.professional), (id) => accounts.ownerName(session, id)))}\n\n`,
+      `data: ${JSON.stringify(visibleState(state, viewUser(viewer, stream.professional), (id) => accounts.ownerName(session, id)))}\n\n`,
     );
+  }
 }
 let mutationTail = Promise.resolve();
 async function handle(req: IncomingMessage, res: ServerResponse) {
@@ -282,9 +376,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return;
   }
   const url = new URL(req.url || "/", "http://127.0.0.1");
+  if (url.pathname.startsWith("/api/auth/")) res.setHeader("Cache-Control", "no-store");
   const session = url.searchParams.get("session") || "default";
   const token = req.headers.authorization?.replace(/^Bearer /, "") || "";
-  const user = accounts.user(session, token);
+  let user = accounts.user(session, token);
   const selectedUser = viewUser(
     user,
     url.searchParams.get("professional") || undefined,
@@ -299,6 +394,72 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     (process.env.NODE_ENV === "production" && session !== "default")
   ) {
     send(400, { error: "Invalid demo session" });
+    return;
+  }
+  const teamPath = url.pathname === "/api/contractor/team";
+  const adminPath = url.pathname === "/api/admin/operations";
+  const platformRolesPath = url.pathname === "/api/admin/roles";
+  const adminCredentialsPath = url.pathname === "/api/admin/credentials";
+  const integrationPath = url.pathname === "/api/integrations/registry";
+  const securityPath = url.pathname === "/api/admin/security-overview";
+  const crmPath = url.pathname === "/api/admin/crm";
+  const integrations = (method: "GET" | "POST", body?: unknown) => {
+    const google = googleConfiguration();
+    const smtp = !!process.env.SMTP_HOST && !!process.env.SMTP_FROM;
+    const indexing = process.env.SEO_INDEXING_ENABLED === "true" && !!process.env.PUBLIC_SITE_URL?.startsWith("https://");
+    const serp = serpApiConfigured();
+    const stripe = !!process.env.STRIPE_SECRET_KEY;
+    res.setHeader("Cache-Control", "no-store");
+    return integrationRegistryRoute(method, body, user, session, database, {
+      google: { ready: google.configured, label: google.configured ? "Listo para autorizar" : "Pendiente de Google Cloud", details: google.missing.join(", ") || "Requiere autorización del titular de la ficha." },
+      serpApi: { ready: serp, label: serp ? "Credencial configurada" : "Pendiente de credencial", details: "Consultas desde el Centro SEO local." },
+      email: { ready: smtp && !accounts.email.local, label: accounts.email.local ? "Buzón local de pruebas" : smtp ? "SMTP configurado" : "Pendiente de SMTP", details: accounts.email.local ? "Entrega local de demostración." : "Configuración de entrega desde el servidor." },
+      seo: { ready: indexing, label: indexing ? "Indexación habilitada" : "Preparación · noindex", details: process.env.PUBLIC_SITE_URL || process.env.SERVINEXO_WEB_ORIGIN || "http://127.0.0.1:5175" },
+      stripe: { ready: stripe, label: stripe ? "Credencial configurada" : "Pendiente de credencial", details: "El cobro requiere una cuenta de cobro del contratista." },
+    }, send);
+  };
+  const credentialsRoute = (method: "GET" | "POST", body?: unknown) =>
+    adminCredentials({ method, body, professionalId: url.searchParams.get("professional") || "",
+      user, namespace: session, db: database, state: stateFor(session), send,
+      publish: (next) => { states.set(session, next); publish(session, next); } });
+  const platformRoute = (method: "GET" | "POST", body?: unknown) =>
+    platformRolesRoute({ method, body, user, namespace: session, db: database, accounts, send });
+  const adminRoute = (method: "GET" | "POST", body?: unknown) =>
+    adminOperationsRoute(method, body, accounts.user(session,token), token, session, database, accounts, stateFor(session), send,
+      (next) => { states.set(session,next); publish(session,next); });
+  const settingsPath = url.pathname === "/api/auth/contractor-settings";
+  const settingsRoute = (method: "GET" | "POST", body?: unknown) => contractorSettingsRoute({
+    method, body, user: accounts.user(session, token), token, namespace: session, state: stateFor(session), accounts, db: database, google, send,
+    publish: (next) => { states.set(session, next); publish(session, next); },
+  });
+  const denyTeamAccess = (method: string, body?: unknown) => {
+    if (teamCanRequest(accounts.user(session, token), url.pathname, method, body)) return false;
+    send(403, { error: "Tu rol no tiene permiso para esta operación." });
+    return true;
+  };
+  if (req.method === "GET" && denyTeamAccess("GET")) return;
+  if (req.method === "GET" && !platformRequestAllowed(user, url.pathname, "GET")) {
+    send(403, { error: "Tu rol no tiene permiso para esta consulta." }); return;
+  }
+  if (req.method === "GET" && platformRolesPath) { await platformRoute("GET"); return; }
+  if (req.method === "GET" && integrationPath) { await integrations("GET"); return; }
+  if (req.method === "GET" && crmPath) {
+    await adminCrmRoute("GET", undefined, user, session, database, accounts, stateFor(session), send);
+    return;
+  }
+  if (req.method === "GET" && securityPath) {
+    await securityDashboard("GET", undefined, database, accounts, session, user, send);
+    return;
+  }
+  if (req.method === "GET" && adminCredentialsPath) { await credentialsRoute("GET"); return; }
+  if (req.method === "GET" && adminPath) { res.setHeader("Cache-Control", "no-store"); await adminRoute("GET"); return; }
+  if (req.method === "GET" && url.pathname === "/api/public/marketplace") {
+    const placement = url.searchParams.get("placement") === "directory" ? "directory" : "marketplace";
+    send(200, await publicCampaigns(database, session, stateFor(session), url.searchParams.get("location") ?? "", placement)); return;
+  }
+  if (req.method === "GET" && settingsPath) { await settingsRoute("GET"); return; }
+  if (req.method === "GET" && teamPath) {
+    await teamRoutes("GET", undefined, user, session, accounts, send, () => {});
     return;
   }
   if (req.method === "GET" && url.pathname === "/api/local-seo/users") {
@@ -385,6 +546,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       session,
       stateFor(session),
       send,
+      (id) => accounts.ownerName(session, id),
     ))
   )
     return;
@@ -552,16 +714,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     });
     res.write(": connected\n\n");
     const clients = streams.get(session) || new Set();
+    const viewer = accounts.user(session, grant?.token || "");
     const channel = {
       res,
       token: grant?.token || "",
       professional: grant?.professional,
+      teamKey: accessKey(viewer),
     };
     clients.add(channel);
     streams.set(session, clients);
     if (states.has(session))
       res.write(
-        `data: ${JSON.stringify(visibleState(states.get(session)!, viewUser(accounts.user(session, channel.token), channel.professional), (id) => accounts.ownerName(session, id)))}\n\n`,
+        `data: ${JSON.stringify(visibleState(states.get(session)!, viewUser(viewer, channel.professional), (id) => accounts.ownerName(session, id)))}\n\n`,
       );
     const keepAlive = setInterval(() => res.write(": keepalive\n\n"), 15000);
     req.on("close", () => {
@@ -591,7 +755,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       bodyLength += bytes.length;
       if (
-        bodyLength > (url.pathname === "/api/files" ? 8_000_000 : 2_000_000)
+        bodyLength > (["/api/files", "/api/files/credentials"].includes(url.pathname) ? 8_000_000 : 2_000_000)
       ) {
         send(413, { error: "Payload too large" });
         return;
@@ -610,6 +774,55 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     const body = bytes.toString("utf8");
     const data = body ? JSON.parse(body) : {};
+    const currentUser = accounts.user(session, token);
+    if (user && !currentUser) {
+      send(401, { error: "Tu sesión ha finalizado." }); return;
+    }
+    user = currentUser;
+    if (!platformRequestAllowed(user, url.pathname, "POST", data)) {
+      send(403, { error: "Tu rol no tiene permiso para esta operación." }); return;
+    }
+    if (platformRolesPath) {
+      if (!rateLimit.allow(session + ":platform-roles:" + (user?.id ?? req.socket.remoteAddress), 60)) {
+        send(429, { error: "Demasiadas operaciones de acceso. Intenta más tarde." }); return;
+      }
+      await platformRoute("POST", data);
+      if (user?.role === "admin" && !user.platformAccess) publish(session, stateFor(session));
+      return;
+    }
+    if (denyTeamAccess("POST", data)) return;
+    if (adminPath) {
+      res.setHeader("Cache-Control", "no-store");
+      if (["begin-mfa", "enable-mfa", "disable-mfa", "password", "invitation-link"].includes(data?.action) &&
+        !rateLimit.allow(session + ":admin-security:" + user?.id + ":" + req.socket.remoteAddress, 20)) {
+        send(429, { error: "Demasiados intentos. Espera antes de volver a intentar." }); return;
+      }
+      await adminRoute("POST", data); return;
+    }
+    if (user?.role === "admin" && process.env.NODE_ENV === "production" && !user.mfaEnabled &&
+      !url.pathname.startsWith("/api/auth/") && !["/api/demo/bootstrap","/api/demo/stream-ticket"].includes(url.pathname)) {
+      send(403, { error: "Activa MFA desde Seguridad para realizar cambios administrativos." }); return;
+    }
+    if (adminCredentialsPath) { await credentialsRoute("POST", data); return; }
+    if (integrationPath) { await integrations("POST", data); return; }
+    if (crmPath) {
+      await adminCrmRoute("POST", data, user, session, database, accounts, stateFor(session), send);
+      return;
+    }
+    if (securityPath) {
+      await securityDashboard("POST", data, database, accounts, session, user, send);
+      return;
+    }
+    if (url.pathname === "/api/reviews/report") {
+      if (!rateLimit.allow(session + ":review-report:" + user?.id + ":" + req.socket.remoteAddress, 12)) {
+        send(429, { error: "Demasiadas denuncias en poco tiempo." }); return;
+      }
+      await submitReviewReport(database,session,user,data,send); return;
+    }
+    if (teamPath) {
+      await teamRoutes("POST", data, user, session, accounts, send, () => publish(session, stateFor(session)));
+      return;
+    }
     if (url.pathname === "/api/contractor/leads") {
       await leadsRoute("POST", data);
       return;
@@ -645,7 +858,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         .object({
           id: z.string().uuid(),
           professionalId: z.string().max(100),
-          kind: z.enum(["profile_view", "website_click"]),
+          kind: z.enum(["profile_view", "website_click", "contact_click"]),
         })
         .parse(data);
       const person = stateFor(session).professionals.find(
@@ -742,9 +955,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         session,
         stateFor(session),
         send,
-        async (next) => {
+        async (next, saveRelated) => {
+          await database.saveState(session, next, saveRelated);
           states.set(session, next);
-          await persist(session);
           publish(session, next);
         },
       )
@@ -761,6 +974,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         session,
         stateFor(session),
         send,
+        (id) => accounts.ownerName(session, id),
       )
     )
       return;
@@ -786,9 +1000,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         `${session}:${req.socket.remoteAddress}:${url.pathname}:${String(data.email || user?.id || "")}`,
       )
     ) {
+      if (url.pathname === "/api/auth/login")
+        await recordLogin(database, session, "blocked", data.application, req.socket.remoteAddress);
       send(429, { error: "Demasiados intentos. Espera unos minutos." });
       return;
     }
+    if (settingsPath) { await settingsRoute("POST", data); return; }
     if (url.pathname === "/api/demo/stream-ticket") {
       if (!user) {
         send(401, { error: "Inicia sesión." });
@@ -857,21 +1074,17 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         .object({
           email: z.string().trim().email().max(160),
           password: z.string().min(1).max(128),
+          code: z.string().trim().max(48).optional(),
           application: z.enum(["web", "contractor", "admin"]),
         })
         .parse(data);
       try {
-        send(
-          200,
-          await accounts.login(
-            session,
-            input.email,
-            input.password,
-            input.application,
-          ),
-        );
+        const login = await accounts.login(session, input.email, input.password, input.application, input.code);
+        await recordLogin(database, session, "accepted", input.application, req.socket.remoteAddress, login.user.id);
+        send(200, login);
       } catch (error) {
-        send(401, { error: (error as Error).message });
+        await recordLogin(database, session, error instanceof SecondFactorError && !input.code ? "challenge" : "rejected", input.application, req.socket.remoteAddress);
+        send(401, { error: (error as Error).message, secondFactor: error instanceof SecondFactorError });
       }
       return;
     }
@@ -904,7 +1117,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         .parse(data);
       if (
         input.role === "contractor" &&
-        (!input.city || !categories.some((c) => c.id === input.categoryId))
+        (!input.city || !input.categoryId || !categoryAvailable(input.categoryId, input.registrationCounty))
       ) {
         send(400, { error: "Selecciona una especialidad y una ciudad." });
         return;
@@ -921,7 +1134,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
             name: input.name,
             categoryId: input.categoryId!,
             serviceIds: services
-              .filter((s) => s.categoryId === input.categoryId)
+              .filter((s) => s.categoryId === input.categoryId && serviceAvailable(s.id, input.registrationCounty))
               .map((s) => s.id),
             city: input.city!,
             region: "Georgia",
@@ -962,10 +1175,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         send(401, { error: "Inicia sesión para dar de baja tu cuenta." });
         return;
       }
-      const { password } = z
-        .object({ password: z.string().min(1).max(128) })
+      const { password, code } = z
+        .object({ password: z.string().min(1).max(128), code: z.string().max(48).optional() })
         .parse(data);
-      if (!(await accounts.close(session, user.id, password))) {
+      if (!(await accounts.close(session, user.id, password, code))) {
         send(403, { error: "La contraseña actual es incorrecta." });
         return;
       }
@@ -975,7 +1188,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       return;
     }
     if (url.pathname === "/api/auth/logout") {
-      accounts.logout(token);
+      await accounts.logout(session, token);
+      if (user?.team) publish(session, stateFor(session));
       send(200, { ok: true });
       return;
     }
@@ -994,6 +1208,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     if (url.pathname === "/api/demo/commands") {
       const action = value.parse(data);
+      if (action.type === "reset" && (!user?.demo || process.env.NODE_ENV === "production")) {
+        send(403, { error: "El restablecimiento solo está disponible en demostración." }); return;
+      }
       if (
         accounts.retiredProfile(session, action.actingProfessional) ||
         accounts.retiredProfile(session, action.professionalId)
@@ -1002,6 +1219,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       const validated = fields[action.type].parse(data);
+      if (action.type === "request") action.value = (validated as {value: unknown}).value;
       if (action.type === "proposal") {
         // A budget can be linked only by the authenticated estimate workflow.
         action.value = (validated as { value: unknown }).value;
@@ -1012,7 +1230,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       }
       if (
         !user.emailVerified &&
-        ["request", "proposal", "budget", "message"].includes(action.type)
+        ["request", "proposal", "budget", "message", "reviewInvite", "invoiceNotice"].includes(action.type)
       ) {
         send(403, {
           error: "Confirma tu correo antes de realizar esta acción.",
@@ -1037,32 +1255,108 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       const state = stateFor(session);
+      if (action.type === "invoiceNotice" && user.role === "contractor") {
+        const project = state.projects.find((entry) => entry.id === action.projectId && entry.professionalId === action.actingProfessional);
+        const proposal = state.proposals.find((entry) => entry.id === project?.proposalId);
+        const estimate = proposal?.status === "accepted" && proposal.contractorEstimateId ? (await database.sql.query<{ data: import("../src/domain/contractor-estimates").Estimate }>(
+          "SELECT data FROM contractor_estimate WHERE namespace=$1 AND professional_id=$2 AND id=$3",
+          [session, action.actingProfessional, proposal.contractorEstimateId],
+        )).rows[0]?.data : undefined;
+        const invoice = estimate?.requestId === project?.requestId ? estimate?.invoices?.find((entry) => entry.id === action.invoiceId) : undefined;
+        if (!invoice) {
+          send(404, { error: "Factura no disponible para este proyecto." });
+          return;
+        }
+        action.number = invoice.number;
+      }
+      if (action.type === "reviewInvite" && user.role === "contractor") {
+        const existing = await database.sql.query(
+          "SELECT id FROM rating_rating WHERE namespace=$1 AND data->>'projectId'=$2",
+          [session, action.projectId],
+        );
+        if (existing.rows.length) {
+          send(409, { error: "El proyecto ya tiene una reseña." });
+          return;
+        }
+      }
       if (action.type === "accept" || action.type === "proposalReview" || action.type === "cancel") {
+        const ownerId = user.id;
         const target =
           action.type !== "cancel"
             ? state.proposals.find((p) => p.id === action.proposalId)?.requestId
             : action.requestId;
         if (
-          !state.requests.some((r) => r.id === target && r.ownerId === user.id)
+          !state.requests.some((r) => r.id === target && r.ownerId === ownerId)
         ) {
           send(403, { error: "Esta solicitud pertenece a otra cuenta." });
           return;
         }
       }
+      let vipDelay: number | undefined;
+      let distribution: { rules: LeadRules; territory: ReturnType<typeof operationTerritory> } | undefined;
+      if (action.type === "request") {
+        const quote = action.value as z.infer<typeof quoteInputSchema>;
+        const operations = await readAdminOperations(database, session);
+        const territory = operationTerritory(operations);
+        const place = resolveTerritory(quote.location, territory);
+        const county = place.area?.county;
+        if (place.blocked) { send(409, { error: "La ciudad o el ZIP está fuera de la cobertura activa." }); return; }
+        const recipient = quote.professionalId && state.professionals.find((item) => item.id === quote.professionalId);
+        if (recipient && territory.assignments[recipient.id] && !coversRequestLocation(recipient, quote.location, undefined, territory, quote.categoryId)) {
+          send(409, { error: "El contratista no tiene asignada esa zona de cobertura." }); return;
+        }
+        if (!territoryAllowsCategory(place.area, quote.categoryId, territory) || !serviceAvailable(quote.serviceId, county) || (catalogCounties("service", quote.serviceId)?.length && !county)) {
+          send(409, { error: "El servicio no está disponible en esa ubicación. Revisa la ciudad o el ZIP." }); return;
+        }
+        vipDelay = (operations.vipMinutes ?? 5) * 60_000;
+        if (!recipient && operations.leadRules?.mode === "automatic")
+          distribution = { rules: operations.leadRules, territory };
+      }
       const next = reducer(state, {
         ...action,
+        ...(vipDelay !== undefined ? { vipDelay } : {}),
         at: new Date().toISOString(),
         actorId: user.id,
       } as Parameters<typeof reducer>[1]);
-      if (action.type === "reset")
+      if (
+        next === state &&
+        ["request", "projectPlan", "projectUpdate", "projectDeliverable", "milestone", "profile", "reviewInvite", "invoiceNotice", "review", "credential"].includes(action.type)
+      ) {
+        const errors = {
+          request: "Revisa el servicio, la categoría y el destinatario de la solicitud.",
+          profile: "La ficha no admite estos cambios. Revisa los servicios y las imágenes seleccionadas.",
+          reviewInvite: "El proyecto no admite otra invitación de reseña.",
+          invoiceNotice: "La factura ya se envió o el cliente no está disponible en Mensajes.",
+          review: "El documento cambió o dejó de estar en revisión. Revisa su versión actual.",
+          credential: "Actualiza este documento desde Licencias y seguros.",
+        };
+        send(409, { error: errors[action.type as keyof typeof errors] ?? "El proyecto o el hito no admite este cambio." });
+        return;
+      }
+      if (action.type === "reset") {
+        next.credentialAlertDays = state.credentialAlertDays;
+        next.territory = state.territory;
         next.professionals.push(
           ...state.professionals.filter((person) =>
             person.id.startsWith("pro-"),
           ),
         );
+      }
+      if (distribution && next !== state) {
+        const index = next.requests.findIndex(({ id }) => id === action.id);
+        if (index >= 0) {
+          const lead = next.requests[index];
+          const assigned = await automaticLead(database, session, next, lead, distribution.territory, distribution.rules, lead.createdAt);
+          if (assigned) next.requests[index] = assigned;
+        }
+      }
       withdrawClosedProfiles(session, next);
       if (!hasValidRelations(next)) throw Error("Invalid state transition");
-      await database.saveState(session, next);
+      const record = action.type === "review" &&
+        typeof action.professionalId === "string" && typeof action.credentialId === "string"
+        ? reviewRecord(next, action.professionalId, action.credentialId, user.name)
+        : undefined;
+      await database.saveState(session, next, record ? (tx) => saveCredentialReviews(tx, session, [record]) : undefined);
       states.set(session, next);
       publish(session, next);
       send(
@@ -1107,6 +1401,8 @@ server.listen(port, process.env.SERVINEXO_API_HOST || "127.0.0.1", () =>
 function stop() {
   clearInterval(googleCacheCleanup);
   clearInterval(googleHealthTimer);
+  clearInterval(integrationTimer);
+  clearInterval(securityTimer);
   for (const set of streams.values())
     for (const stream of set) stream.res.end();
   server.close(async () => {

@@ -11,7 +11,7 @@ import { useAuth } from "./auth-provider";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { categories } from "@/data/catalog";
+import { publicCategories as categories } from "@/data/catalog";
 import { portalHref } from "@/lib/portals";
 import { registrationCounties } from "@/data/us-areas";
 import { countyById } from "@/domain/us-area";
@@ -48,6 +48,7 @@ export function AuthForm({
     [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState("");
+  const [secondFactor, setSecondFactor] = useState(false);
   const signingUp = mode === "register";
   const panel = loginPanels[application];
   const registrationEnabled =
@@ -97,8 +98,9 @@ export function AuthForm({
               }
             : {}),
         });
-      else await login(email, password);
+      else await login(email, password, String(data.get("code") || "") || undefined);
     } catch (error) {
+      if ((error as { secondFactor?: boolean }).secondFactor) setSecondFactor(true);
       setError(
         error instanceof Error
           ? error.message
@@ -292,6 +294,10 @@ export function AuthForm({
                 </label>
               </>
             )}
+            {!signingUp && secondFactor && <label>
+              Código de autenticación o recuperación
+              <Input name="code" autoComplete="one-time-code" maxLength={48} autoFocus />
+            </label>}
             {error && (
               <p className="account-error" role="alert">
                 {error}

@@ -11,6 +11,7 @@ import {
 } from "react-icons/pi";
 import { useStore } from "@/domain/store";
 import { isGuestOwner } from "@/domain/guest-quotes";
+import { reviewProjectPath } from "@/domain/reputation";
 import { normalize, type Language, type Message } from "@/domain/types";
 import { navigate, type Route } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
@@ -376,6 +377,22 @@ export function Messages({
                     data-outgoing={m.sender === role}
                   >
                     <p>{m.text}</p>
+                    {!contractor && m.reviewProjectId && (
+                      <a
+                        className="text-link"
+                        href={"#" + reviewProjectPath(m.reviewProjectId)}
+                      >
+                        {t(
+                          "Abrir proyecto y dejar reseña",
+                          "Open project and leave a review",
+                        )}
+                      </a>
+                    )}
+                    {!contractor && m.billing && (
+                      <a className="text-link" href={"#/workspace/owner/billing?" + new URLSearchParams({ project: m.billing.projectId, invoice: m.billing.invoiceId })}>
+                        {t("Ver factura", "View invoice")}
+                      </a>
+                    )}
                     <time dateTime={m.createdAt}>
                       {contractor &&
                         new Date(m.createdAt).toLocaleDateString(language) +

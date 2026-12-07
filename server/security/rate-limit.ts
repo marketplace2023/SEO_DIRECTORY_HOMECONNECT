@@ -1,6 +1,8 @@
+import { accessAttempts, accessWindowMinutes } from "../../src/domain/platform-security";
+
 export class RateLimit {
   private entries = new Map<string, { count: number; until: number }>();
-  allow(key: string, limit = 15, windowMs = 15 * 60000) {
+  allow(key: string, limit = accessAttempts, windowMs = accessWindowMinutes * 60_000) {
     const now = Date.now();
     for (const [key, value] of this.entries)
       if (value.until < now) this.entries.delete(key);

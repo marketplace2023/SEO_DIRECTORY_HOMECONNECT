@@ -19,6 +19,7 @@ import { categoryIcon } from "@/components/category-icons";
 import translations from "@/data/translations.json";
 import { homeCategories, categoryName } from "@/data/catalog";
 import { normalize, type Professional } from "@/domain/types";
+import { SponsoredCampaigns } from "./sponsored-campaigns";
 
 export function HomePage({
   search,
@@ -175,6 +176,7 @@ export function HomePage({
         </p>
       </section>
       <HomeSubcategories language={search.language} />
+      <SponsoredCampaigns language={search.language} location={search.city} placement="marketplace" />
       <section
         className="professionals-section"
         aria-labelledby="professionals-title"

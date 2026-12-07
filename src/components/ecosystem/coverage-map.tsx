@@ -27,12 +27,12 @@ import {
 } from "react-icons/pi";
 import { useStore } from "@/domain/store";
 import {
-  categories,
+  publicCategories as categories,
   categoryName,
   serviceInCategory,
   serviceInSubcategory,
-  services,
-  subcategories,
+  publicServices as services,
+  publicSubcategories as subcategories,
 } from "@/data/catalog";
 import type { Language } from "@/domain/types";
 import {

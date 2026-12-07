@@ -9,9 +9,11 @@ export function useSectionFilter<T>(
   hint: string,
   language: Language = "es",
   group?: { label: string; value: (record: T) => string },
+  initialQuery = "",
+  initialGroup = "",
 ) {
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+  const [selected, setSelected] = useState(initialGroup);
   const es = language === "es";
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   const options = group ? [...new Set(records.map(group.value))] : [];

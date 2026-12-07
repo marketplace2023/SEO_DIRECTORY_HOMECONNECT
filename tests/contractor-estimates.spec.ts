@@ -67,6 +67,14 @@ test("Propuestas: crea partidas propias, mide, cierra un presupuesto y valúa av
   await page.reload();
   await page.getByRole("tab", { name: "Valuaciones", exact: true }).click();
   await expect(page.getByText(/2026-11-01.*2026-11-15/)).toBeVisible();
+  await page.goto(
+    origins.contractor +
+      "/#/workspace/contractor/valuations?section=valuations",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Valuaciones por período" }),
+  ).toBeVisible();
+  await expect(page.getByText(/2026-11-01.*2026-11-15/)).toBeVisible();
 });
 
 test("Presupuestos API: comprador acepta total congelado, valuaciones por período e aislamiento por contratista", async ({
@@ -255,20 +263,58 @@ test("Presupuestos API: comprador acepta total congelado, valuaciones por perío
   await page.goto(`${origins.web}/#/workspace/owner/projects/${project.id}`);
   await page.getByRole("button", { name: "Aprobar", exact: true }).click();
   await expect(page.getByText(/Valuación · .* · Aprobada/)).toBeVisible();
-  await save({ action: "invoice", estimateId, recordId });
+  await page.goto(origins.contractor + "/#/workspace/contractor/billing?estimate=" + estimateId);
+  await page.getByRole("button", { name: "Nueva factura" }).click();
+  await page.getByLabel("Valuación aprobada o retención").selectOption(estimateId + ":" + recordId);
+  await page.getByLabel("Concepto (opcional)").fill("Primer avance de pintura");
+  await page.getByRole("button", { name: "Generar factura" }).click();
+  await expect(page.getByText("Factura emitida.")).toBeVisible();
   await save({ action: "invoice", estimateId, recordId });
   expect((await related()).invoices).toMatchObject([
     { grossCents: 51, retainedCents: 5, dueCents: 46, canPay: false },
   ]);
   const invoice = (await current()).invoices![0];
+  await page.getByRole("button", { name: "Enviar factura", exact: true }).click();
+  await expect(page.getByText("Factura enviada por Mensajes.")).toBeVisible();
+  const ownerPage = await page.context().newPage();
+  await ownerPage.goto(origins.web + "/#/workspace/owner/messages?professional=ruiz");
+  await ownerPage.getByRole("link", { name: "Ver factura" }).click();
+  await expect(ownerPage.getByText("Primer avance de pintura")).toBeVisible();
+  await ownerPage.close();
+  const billingPdf = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar factura PDF" }).click();
+  expect((await billingPdf).suggestedFilename()).toMatch(/\.pdf$/);
+  await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+  await page.getByLabel("Importe recibido (USD)").fill("0.20");
+  await page.getByLabel("Referencia del pago").fill("PARCIAL-01");
+  await page.getByLabel("Confirmo que recibí este pago.").check();
+  await page.getByRole("button", { name: "Guardar pago" }).click();
+  await expect(page.getByText("Pago registrado. El saldo se actualizó.")).toBeVisible();
+  expect((await related()).invoices[0].paidCents).toBe(20);
+  await page.getByRole("button", { name: "Adjuntar comprobante" }).click();
+  const proof = await PDFDocument.create();
+  proof.addPage();
+  await page.getByLabel(/Comprobante \(PDF o imagen/).setInputFiles({
+    name: "pago-parcial.pdf", mimeType: "application/pdf", buffer: Buffer.from(await proof.save()),
+  });
+  await page.getByRole("button", { name: "Guardar comprobante" }).click();
+  await page.getByRole("button", { name: "Comprobantes (1)" }).click();
+  await expect(page.getByRole("cell", { name: "pago-parcial.pdf" })).toBeVisible();
+  const receipt = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar", exact: true }).click();
+  expect((await receipt).suggestedFilename()).toBe("pago-parcial.pdf");
+  await page.getByRole("button", { name: "Pagos (1)" }).click();
+  await expect(page.getByRole("cell", { name: /PARCIAL-01/ })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   const payment = {
     action: "payment",
     estimateId,
     recordId: invoice.id,
     reference: "REC-01",
-    amountCents: 46,
+    amountCents: 26,
   };
-  expect((await send({ ...payment, amountCents: 47 })).status()).toBe(400);
+  expect((await send({ ...payment, amountCents: 27 })).status()).toBe(400);
   await save(payment);
   await save(payment);
   expect((await related()).invoices[0].paidCents).toBe(46);

@@ -444,11 +444,110 @@ export function currentCatalog(): Catalog {
   return { categories, subcategories, services };
 }
 
+export const catalogStates = ["active", "inactive", "hidden"] as const;
+const active = (item: Category | Subcategory | Service) =>
+  (item.status ?? "active") === "active";
+type CountyScope = string[] | undefined;
+type CatalogLevel = "category" | "subcategory" | "service";
+const scopesByLevel: Record<CatalogLevel, Map<string, CountyScope>> = {
+  category: new Map(),
+  subcategory: new Map(),
+  service: new Map(),
+};
+function intersectCatalogCounties(scopes: CountyScope[]): CountyScope {
+  const restricted = scopes.filter((scope): scope is string[] =>
+    Boolean(scope?.length),
+  );
+  return restricted[0]?.filter((county) =>
+    restricted.every((scope) => scope.includes(county)),
+  );
+}
+export function catalogCounties(kind: CatalogLevel, id: string): CountyScope {
+  return scopesByLevel[kind].get(id);
+}
+const visibleIn = (scope: CountyScope, county?: string) =>
+  scope === undefined || (county ? scope.includes(county) : scope.length > 0);
+function ordered<T extends Category | Subcategory | Service>(items: T[]) {
+  return items
+    .map((item, index) => ({
+      item,
+      order: item.sortOrder ?? (index + 1) * 10,
+      index,
+    }))
+    .sort((a, b) => a.order - b.order || a.index - b.index)
+    .map(({ item }) => item);
+}
+export let publicCategories = categories;
+export let publicSubcategories = subcategories;
+export let publicServices = services;
+let availableCategories = new Set(categories.map((item) => item.id));
+let availableSubcategories = new Set(subcategories.map((item) => item.id));
+let availableServices = new Set(services.map((item) => item.id));
+export function categoryAvailable(id: string, county?: string) {
+  return (
+    availableCategories.has(id) &&
+    visibleIn(catalogCounties("category", id), county)
+  );
+}
+export function subcategoryAvailable(id: string, county?: string) {
+  return (
+    availableSubcategories.has(id) &&
+    visibleIn(catalogCounties("subcategory", id), county)
+  );
+}
+export function serviceAvailable(id: string, county?: string) {
+  return (
+    availableServices.has(id) &&
+    visibleIn(catalogCounties("service", id), county)
+  );
+}
 export function installCatalog(catalog: Catalog) {
   categories = catalog.categories;
-  homeCategories = categories.filter(({ reference }) => reference <= 32);
   subcategories = catalog.subcategories;
   services = catalog.services;
+  scopesByLevel.category = new Map(
+    categories.map((item) => [
+      item.id,
+      item.counties?.length ? item.counties : undefined,
+    ]),
+  );
+  scopesByLevel.subcategory = new Map(
+    subcategories.map((item) => [
+      item.id,
+      intersectCatalogCounties([
+        item.counties,
+        catalogCounties("category", item.categoryId),
+      ]),
+    ]),
+  );
+  const parents = new Map(subcategories.map((item) => [item.id, item]));
+  scopesByLevel.service = new Map(
+    services.map((item) => [
+      item.id,
+      intersectCatalogCounties([
+        item.counties,
+        parents.get(item.subcategoryId)?.counties,
+        catalogCounties("category", item.categoryId),
+      ]),
+    ]),
+  );
+  publicCategories = ordered(categories).filter(active);
+  availableCategories = new Set(publicCategories.map((item) => item.id));
+  publicSubcategories = ordered(subcategories).filter(
+    (item) =>
+      active(item) &&
+      categoryAvailable(item.categoryId) &&
+      visibleIn(catalogCounties("subcategory", item.id)),
+  );
+  availableSubcategories = new Set(publicSubcategories.map((item) => item.id));
+  publicServices = ordered(services).filter(
+    (item) =>
+      active(item) &&
+      subcategoryAvailable(item.subcategoryId) &&
+      visibleIn(catalogCounties("service", item.id)),
+  );
+  availableServices = new Set(publicServices.map((item) => item.id));
+  homeCategories = publicCategories.slice(0, 32);
 }
 
 export function serviceInSubcategory(service: Service, id: string) {
@@ -461,7 +560,7 @@ export function serviceInSubcategory(service: Service, id: string) {
 export function serviceInCategory(service: Service, id: string) {
   return (
     service.categoryId === id ||
-    subcategories.some(
+    publicSubcategories.some(
       (area) =>
         area.categoryId === id &&
         service.additionalSubcategoryIds?.includes(area.id),

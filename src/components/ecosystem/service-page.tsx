@@ -4,7 +4,7 @@ import { CategoryScope } from "./category-scope";
 import { Panel } from "./primitives";
 import { PiCheck } from "react-icons/pi";
 import { isUsProfessional } from "@/domain/us-area";
-import { categories, services, subcategories } from "@/data/catalog";
+import { publicCategories as categories, publicServices as services, publicSubcategories as subcategories } from "@/data/catalog";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { Empty, copy } from "./primitives";

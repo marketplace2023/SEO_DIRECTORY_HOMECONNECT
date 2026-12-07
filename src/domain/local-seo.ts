@@ -134,7 +134,7 @@ export type SeoKeyword = {
 };
 export type SeoContent = {
   id: string;
-  type: "post" | "review" | "news";
+  type: "post" | "review" | "news" | "update";
   title: string;
   body: string;
   image: string;
@@ -158,6 +158,8 @@ export type SeoDirectory = {
   url: string;
   description: string;
   active: boolean;
+  type?: "directory" | "maps" | "social" | "profile" | "community";
+  updatedAt?: string;
 };
 export type SeoListing = {
   id: string;
@@ -187,6 +189,14 @@ export type SeoActivity = {
   after?: unknown;
 };
 export type SeoWorkspace = {
+  localProfile?: {
+    googleUrl?: string;
+    googleStatus: "linked" | "attention" | "registered" | "missing";
+    website?: string;
+    socials: { label: string; url: string }[];
+    backlinks: number;
+    sample: boolean;
+  };
   permissions?: {
     manage: boolean;
     master: boolean;

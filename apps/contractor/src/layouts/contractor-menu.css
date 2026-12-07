@@ -84,3 +84,74 @@
     visibility: hidden;
   }
 }
+
+.contractor-credential-alert {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  border: 1px solid #e1bc65;
+  border-radius: 9px;
+  padding: 8px 12px;
+  background: #fff8de;
+  color: #593900;
+  font-size: .85rem;
+}
+.contractor-credential-alert a { margin-left: auto; text-decoration: underline; }
+
+.contractor-alert-menu { position: relative; z-index: 22; }
+.contractor-alert-menu summary {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  list-style: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.contractor-alert-menu summary::-webkit-details-marker { display: none; }
+.contractor-alert-menu summary svg { font-size: 1.3rem; }
+.contractor-alert-menu[open] summary { background: var(--brand-tint); }
+.contractor-alert-menu > div {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto auto;
+  width: min(310px, calc(100vw - 32px));
+  max-height: min(55vh, 440px);
+  overflow: auto;
+  border: 1px solid #dfe2e5;
+  border-radius: 10px;
+  background: var(--settings-surface, white);
+  padding: 10px;
+  box-shadow: 0 12px 28px #0002;
+}
+.contractor-alert-menu a { display: grid; padding: 5px 0; border-bottom: 1px solid #aaa4; }
+.contractor-alert-menu a:hover b { text-decoration: underline; }
+.contractor-alert-menu span { overflow-wrap: anywhere; font-size: .75rem; }
+.portal-contractor[data-theme="dark"] {
+  color-scheme: dark;
+  background: #141c26;
+  color: #edf2f9;
+  --background: #141c26;
+  --foreground: #edf2f9;
+  --primary: #6ab7f0;
+  --brand-deep: #a8d7fa;
+  --brand-tint: #26394d;
+  --settings-surface: #202d3b;
+}
+.portal-contractor[data-theme="dark"] :is(.portal-header, .dashboard-sidebar, .eco-panel, .cp-panel, .workspace-role-bar, .cp-facts, .cp-form) {
+  background: var(--settings-surface);
+  color: var(--foreground);
+  border-color: #46586b;
+}
+.portal-contractor[data-theme="dark"] .cp-page { color: var(--foreground); --cp-line: #46586b; }
+.portal-contractor[data-theme="dark"] :is(.cp-metrics > div, .cp-button:not(.cp-primary):not([aria-pressed="true"]), input:not([type="checkbox"]), select, textarea, .cp-table th) {
+  background: var(--settings-surface);
+  color: var(--foreground);
+  border-color: #46586b;
+}
+.portal-contractor[data-theme="dark"] :is(.cp-facts dt, .eco-note, .cp-link) { color: #b7d9f4; }
+.portal-contractor[data-theme="dark"] .cp-table tr[data-selected="true"] { background: #26394d; }
+@media (max-width: 580px) {
+  .contractor-alert-menu > div { position: fixed; top: auto; margin-top: 4px; inset-inline-end: 12px; }
+}

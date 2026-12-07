@@ -1,5 +1,5 @@
 import type { Category, Language } from "@/domain/types";
-import { services } from "@/data/catalog";
+import { publicServices as services } from "@/data/catalog";
 import { copy } from "./primitives";
 export function CategoryScope({
   category,

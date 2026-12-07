@@ -134,7 +134,7 @@ export function exportInvoice(
   title: string,
   invoice: Pick<
     Invoice,
-    "number" | "issuedAt" | "grossCents" | "retainedCents" | "dueCents"
+    "number" | "issuedAt" | "grossCents" | "retainedCents" | "dueCents" | "dueDate" | "concept"
   >,
   paid: number,
   language: Language,
@@ -146,6 +146,8 @@ export function exportInvoice(
     [
       title,
       `${es ? "Fecha de emisión" : "Issue date"} · ${invoice.issuedAt.slice(0, 10)}`,
+      ...(invoice.dueDate ? [`${es ? "Vencimiento" : "Due date"} · ${invoice.dueDate}`] : []),
+      ...(invoice.concept ? [`${es ? "Concepto" : "Description"} · ${invoice.concept}`] : []),
       `${es ? "Importe bruto" : "Gross amount"} · ${money(invoice.grossCents / 100, language)}`,
       `${es ? "Retención" : "Retainage"} · ${money(invoice.retainedCents / 100, language)}`,
       `${es ? "Importe facturado" : "Invoice amount"} · ${money(invoice.dueCents / 100, language)}`,

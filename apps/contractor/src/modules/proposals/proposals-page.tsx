@@ -15,11 +15,13 @@ export function ProposalsPage({
   requestId,
   estimateId,
   createEstimate,
+  contactId,
 }: {
   language: Language;
   requestId?: string;
   estimateId?: string;
   createEstimate?: boolean;
+  contactId?: string;
 }) {
   const { user } = useAuth();
   const { professionalId } = useStore();
@@ -58,12 +60,15 @@ export function ProposalsPage({
       {canReadWorkspace && (
         <div ref={detailed} className="min-w-0 scroll-mt-24">
           <EstimateWorkspacePanel
-            key={[professionalId, estimateId, createEstimate].join(":")}
+            key={[professionalId, estimateId, createEstimate, contactId].join(
+              ":",
+            )}
             language={language}
             initialStage={
               createEstimate ? "measurement" : estimateId ? "budget" : "items"
             }
             initialEstimateId={estimateId}
+            contactId={contactId}
             onWorkspace={setWorkspace}
           />
         </div>

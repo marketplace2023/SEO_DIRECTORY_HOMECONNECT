@@ -185,7 +185,8 @@ export function Workspace({
           {tab === "quotes" && <OwnerQuotes route={route} language={language} />}
           {tab === "approvals" && <OwnerApprovals language={language} />}
           {tab === "documents" && <OwnerDocuments key={user?.id} language={language} />}
-          {tab === "billing" && <OwnerBilling key={user?.id} language={language} />}
+          {tab === "billing" && <OwnerBilling key={user?.id + ":" + route.params.toString()} language={language}
+            projectId={route.params.get("project") ?? undefined} invoiceId={route.params.get("invoice") ?? undefined} />}
           {tab === "agenda" && user && <OwnerAgenda key={user.id} ownerId={user.id} language={language} />}
           {tab === "overview" && <OwnerOverview language={language} />}
           {tab === "requests" &&

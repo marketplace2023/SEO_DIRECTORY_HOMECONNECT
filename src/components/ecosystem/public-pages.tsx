@@ -1,7 +1,9 @@
+import { resolveTerritory, territoryArea, territoryCityName } from "@/domain/coverage-network";
 import { isUsProfessional } from "@/domain/us-area";
 import { socialIcons } from "./contact-account-dialog";
 import { ProfessionalFilters } from "./professional-filters";
 import { PublicReviews } from "./pilot-panels";
+import { ProfileCoverage, ProfileTrust } from "./profile-public-details";
 import { useEffect, useState, useRef } from "react";
 import { trackSeoEvent } from "@/lib/seo-events";
 import {
@@ -11,13 +13,15 @@ import {
   PiHeartFill,
   PiMapPin,
   PiStarFill,
-  PiSealCheckFill,
-  PiBuildings,
+  PiPhone,
+  PiEnvelope,
+  PiTarget,
+  PiBinoculars,
 } from "react-icons/pi";
 import {
-  categories,
-  subcategories,
-  services,
+  publicCategories as categories,
+  publicSubcategories as subcategories,
+  publicServices as services,
   categoryName,
 } from "@/data/catalog";
 import { useStore } from "@/domain/store";
@@ -35,6 +39,7 @@ import {
   usAreaParams,
 } from "@/domain/us-area";
 import { normalize, type Language, type Professional } from "@/domain/types";
+import { profileCover, profilePhoto } from "@/domain/public-profile";
 import { socialContactUrl, socialPlatforms } from "@/domain/social-links";
 import { useAuth } from "@/auth/auth-provider";
 import { navigate, type Route } from "@/lib/navigation";
@@ -52,7 +57,6 @@ import {
   Field,
   Empty,
   Panel,
-  EvidenceBadge,
   copy,
 } from "./primitives";
 
@@ -61,9 +65,11 @@ export { CatalogPage } from "./catalog-page";
 export function ServiceTile({
   serviceId,
   language,
+  compact = false,
 }: {
   serviceId: string;
   language: Language;
+  compact?: boolean;
 }) {
   const service = services.find((s) => s.id === serviceId);
   if (!service) return null;
@@ -75,7 +81,7 @@ export function ServiceTile({
     >
       <span className="inline-flex items-center gap-2">
         <Icon aria-hidden="true" />
-        {categoryName(service.categoryId, language)}
+        {!compact && categoryName(service.categoryId, language)}
       </span>
       <h3>{service.name[language]}</h3>
       <PiArrowUpRight />
@@ -97,7 +103,7 @@ export function PersonCard({
       category={categoryName(person.categoryId, language)}
       experience={t("años de experiencia", "years of experience")}
       details={t("Ver perfil", "View profile")}
-      verifiedLabel={t("Verificado · demo", "Verified · demo")}
+      verifiedLabel={person.id.startsWith("pro-") ? t("Credencial revisada", "Reviewed credential") : t("Verificación de muestra", "Sample verification")}
       onOpen={() => navigate(`/professionals/${person.id}`)}
     />
   );
@@ -117,7 +123,7 @@ export function DirectoryPage({
     route.params.get("city") ||
     (route.params.get("us") === "1"
       ? route.params.get("areaCity")
-        ? cityLabel(route.params.get("areaCity")!, language).split(",")[0]
+        ? territoryCityName(state.territory, route.params.get("areaCity")!) ?? cityLabel(route.params.get("areaCity")!, language).split(",")[0]
         : route.params.get("county")
           ? (countyById.get(route.params.get("county")!) ?? "")
           : route.params.get("state")
@@ -134,10 +140,13 @@ export function DirectoryPage({
   const subcategory = route.params.get("subcategory") || "";
   const verified = route.params.get("verified") === "1";
   const min = Number(route.params.get("rating")) || 0;
-  const area =
-    route.params.get("us") === "1" ? readUsArea(route.params) : undefined;
+  const { zips } = useMarketplaceOperations();
+  const zip = zips.find((item) => item.zip === routeLocation.trim());
+  const place = resolveTerritory(routeLocation, state.territory);
+  const area = route.params.get("us") === "1" ? territoryArea(route.params, state.territory) ?? readUsArea(route.params) :
+    zip ? { state: "GA", county: zip.county, city: zip.cityId } : place.cityName ? place.area : undefined;
   const areaLabel = area?.city
-    ? cityLabel(area.city, language)
+    ? territoryCityName(state.territory, area.city) ?? cityLabel(area.city, language)
     : area?.county
       ? countyById.get(area.county)
       : area?.state
@@ -158,8 +167,9 @@ export function DirectoryPage({
     if (key === "category") params.delete("subcategory");
     navigate(route.path, params);
   };
-  const matched = findProfessionals(state, {
+  const matched = place.blocked ? [] : findProfessionals(state, {
     ...filtersFromParams(route.params),
+    ...(zip || area?.city ? { city: "" } : {}),
     usArea: area,
   });
   const results = orderProfessionals(
@@ -191,6 +201,7 @@ export function DirectoryPage({
           </Button>
         }
       />
+      <SponsoredCampaigns language={language} location={routeLocation} placement="directory" />
       {area && (
         <div className="us-directory-scope">
           <PiMapPin aria-hidden="true" />
@@ -201,6 +212,7 @@ export function DirectoryPage({
               const params = new URLSearchParams(route.params);
               for (const name of ["us", "state", "county", "areaCity"])
                 params.delete(name);
+              if (zip) params.delete("city");
               navigate(route.path, params);
             }}
           >
@@ -347,6 +359,23 @@ export function ProfilePage({
     (p) => p.id === id && p.publication === "published" && isUsProfessional(p),
   );
   const viewed = useRef("");
+  const profileLayout = useRef<HTMLDivElement>(null);
+  const profileSidebar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const layout = profileLayout.current;
+    const sidebar = profileSidebar.current;
+    const header = document.querySelector<HTMLElement>(".site-header");
+    if (!layout || !sidebar || !header) return;
+    const update = () => {
+      layout.style.setProperty("--profile-sticky-top", `${header.offsetHeight + 12}px`);
+      layout.style.setProperty("--profile-sidebar-height", `${sidebar.offsetHeight}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    observer.observe(sidebar);
+    return () => observer.disconnect();
+  }, [person?.id]);
   useEffect(() => {
     if (
       !checking &&
@@ -360,6 +389,27 @@ export function ProfilePage({
     }
   }, [checking, person?.id, profileUser?.role, profileUser?.professionalId]);
   if (!person) return <Missing language={language} />;
+  const serviceAreas = new Set([person.city, ...person.coverage].map(normalize));
+  const similar = findProfessionals(state, { categoryId: person.categoryId })
+    .filter((row) => row.id !== person.id && row.categoryId === person.categoryId)
+    .map((row) => ({
+      row,
+      overlap: new Set([row.city, ...row.coverage].map(normalize).filter((area) => serviceAreas.has(area))).size,
+      region: Number(normalize(row.region) === normalize(person.region)),
+    }))
+    .sort((a, b) => b.region - a.region || b.overlap - a.overlap || b.row.rating - a.row.rating || a.row.name.localeCompare(b.row.name, language))
+    .slice(0, 3);
+  const recordContact = () => {
+    if (
+      profileUser?.role !== "admin" &&
+      profileUser?.professionalId !== person.id
+    )
+      trackSeoEvent(person.id, "contact_click");
+  };
+  const publicPhone = person.publicProfile?.phone;
+  const publicEmail = person.publicProfile?.email;
+  const coverImage = profileCover(person);
+  const portfolio = person.portfolio.filter((work) => work.image !== coverImage);
   const favorite = state.favorites.includes(id);
   const socialLinks = socialPlatforms.map(([key, es, en]) => {
     const url = person.socialLinks?.[key];
@@ -383,8 +433,18 @@ export function ProfilePage({
         {t("Volver a profesionales", "Back to professionals")}
       </button>
       <div className="fur-hero">
-        <img src={person.img} alt={categoryName(person.categoryId, language)} />
+        <img
+          src={coverImage}
+          alt={categoryName(person.categoryId, language)}
+        />
         <div>
+          {person.publicProfile?.photoId && (
+            <img
+              className="fur-custom-avatar"
+              src={profilePhoto(person)}
+              alt=""
+            />
+          )}
           <p className="eyebrow">
             {person.fur} ·{" "}
             {person.id.startsWith("pro-")
@@ -406,27 +466,29 @@ export function ProfilePage({
           </p>
           <div className="eco-actions">
             <Button
-              onClick={() =>
+              onClick={() => {
+                recordContact();
                 navigate(
                   "/quote",
                   new URLSearchParams({
                     professional: id,
                     service: person.serviceIds[0],
                   }),
-                )
-              }
+                );
+              }}
             >
               {t("Solicitar presupuesto", "Request a quote")}
               <PiArrowUpRight />
             </Button>
             <Button
               variant="outline"
-              onClick={() =>
+              onClick={() => {
+                recordContact();
                 navigate(
                   "/workspace/owner/messages",
                   new URLSearchParams({ professional: id }),
-                )
-              }
+                );
+              }}
             >
               {t("Escribir un mensaje", "Send a message")}
             </Button>
@@ -446,22 +508,62 @@ export function ProfilePage({
           </div>
         </div>
       </div>
-      <div className="fur-layout">
+      <div className="fur-layout" ref={profileLayout}>
         <div>
-          <Panel title={t("Conoce nuestro trabajo", "Meet our team")}>
-            <p className="eco-body">{person.bio[language]}</p>
-            <div className="fur-portfolio">
-              {person.portfolio.map((work) => (
-                <figure key={work.id}>
-                  <img src={work.image} alt={work.title[language]} />
-                  <figcaption>
-                    {work.title[language]}
-                    {!person.id.startsWith("pro-") &&
-                      " · " + t("ilustrativo", "illustrative")}
-                  </figcaption>
-                </figure>
-              ))}
+          <Panel title={t("Conoce nuestro trabajo", "Explore our work")}>
+            <div className="profile-about">
+              {person.bio[language].trim() && <p>{person.bio[language]}</p>}
+              <p>
+                {t(
+                  "El primer paso es conocer qué quieres resolver, cómo usas el espacio y qué presupuesto tienes en mente. Con esa información podemos conversar sobre las opciones de trabajo, el alcance y los plazos antes de iniciar.",
+                  "The first step is to understand what you want to address, how you use the space, and what budget you have in mind. From there, we can discuss options, scope, and timing before work begins.",
+                )}
+              </p>
             </div>
+            <div className="profile-purpose">
+              <div>
+                <h3>
+                  <PiTarget aria-hidden="true" />
+                  {t("Misión", "Mission")}
+                </h3>
+                <p>
+                  {t(
+                    "Ofrecer soluciones que respondan a las necesidades de cada cliente, con un alcance claro y comunicación durante todo el proyecto.",
+                    "Provide solutions that meet each client's needs, with a clear scope and communication throughout the project.",
+                  )}
+                </p>
+              </div>
+              <div>
+                <h3>
+                  <PiBinoculars aria-hidden="true" />
+                  {t("Visión", "Vision")}
+                </h3>
+                <p>
+                  {t(
+                    "Ser un referente local por la calidad del trabajo y por crear espacios que se adapten a quienes los usan todos los días.",
+                    "Become a trusted local reference for quality work and spaces that suit the people who use them every day.",
+                  )}
+                </p>
+              </div>
+            </div>
+            {portfolio.length > 0 && (
+              <div className="fur-portfolio">
+                {portfolio.map((work) => (
+                  <figure key={work.id}>
+                    <img
+                      src={work.image}
+                      alt={work.title[language]}
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      {work.title[language]}
+                      {!person.id.startsWith("pro-") &&
+                        " · " + t("ilustrativo", "illustrative")}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
           </Panel>
           <PublicReviews
             key={id}
@@ -470,12 +572,13 @@ export function ProfilePage({
             resumeReview={resumeReview}
           />
           <Panel title={t("Nuestros servicios", "Our services")}>
-            <div className="service-grid">
+            <div className="service-grid profile-services-grid">
               {person.serviceIds.map((service) => (
                 <div key={service} className="profile-service-choice">
-                  <ServiceTile serviceId={service} language={language} />
+                  <ServiceTile serviceId={service} language={language} compact />
                   <Button
                     variant="outline"
+                    size="sm"
                     disabled={cart.items.some(
                       (item) =>
                         item.professionalId === person.id &&
@@ -501,10 +604,37 @@ export function ProfilePage({
             </div>
           </Panel>
         </div>
-        <aside>
+        <aside ref={profileSidebar} className="public-profile-sidebar" aria-label={t("Información del contratista", "Contractor information")}>
           <Panel
             title={t("Redes sociales y página web", "Social media and website")}
           >
+            {(publicPhone || publicEmail || person.publicProfile?.hours) && (
+              <div className="space-y-2 pb-3">
+                {publicPhone && (
+                  <a
+                    className="text-link"
+                    href={"tel:" + publicPhone.replace(/[^+\d]/g, "")}
+                    onClick={recordContact}
+                  >
+                    <PiPhone /> {publicPhone}
+                  </a>
+                )}
+                {publicEmail && (
+                  <a
+                    className="text-link"
+                    href={"mailto:" + publicEmail}
+                    onClick={recordContact}
+                  >
+                    <PiEnvelope /> {publicEmail}
+                  </a>
+                )}
+                {person.publicProfile?.hours && (
+                  <p>
+                    {t("Horario", "Hours")} · {person.publicProfile.hours}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="profile-social-grid">
               {socialLinks.map(({ key, label, url }) => {
                 const Icon = socialIcons[key];
@@ -539,6 +669,7 @@ export function ProfilePage({
                     onClick={() => {
                       if (key === "website")
                         trackSeoEvent(person.id, "website_click");
+                      if (key === "whatsapp") recordContact();
                     }}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -572,44 +703,22 @@ export function ProfilePage({
               )}
             </p>
           </Panel>
-          <Panel title={t("Credenciales y confianza", "Credentials and trust")}>
-            <p className="eco-note">
-              {t(
-                "Estados simulados. No acreditan una verificación real de personas o documentos.",
-                "Simulated states. They do not certify real people or documents.",
-              )}
-            </p>
-            {person.credentials.map((c) => (
-              <div className="credential-public" key={c.id}>
-                <PiSealCheckFill />
-                <strong>{c.name[language]}</strong>
-                <EvidenceBadge status={c.status} language={language} />
-              </div>
-            ))}
-          </Panel>
-          <Panel title={t("Sede y cobertura", "Office and service area")}>
-            <p className="eco-body">
-              {person.city} · {person.region}
-              <br />
-              {person.country}
-            </p>
-            <div className="coverage-chips">
-              {person.coverage.map((area) => (
-                <span key={area}>
-                  <PiMapPin />
-                  {area}
-                </span>
-              ))}
-            </div>
-            <p className="eco-note">
-              {t(
-                "Cobertura declarada para la demostración. Confirma disponibilidad al solicitar presupuesto.",
-                "Declared demo coverage. Confirm availability when requesting a quote.",
-              )}
-            </p>
-          </Panel>
+          <ProfileCoverage person={person} language={language} />
+          <ProfileTrust key={person.id} professionalId={person.id} language={language} />
         </aside>
       </div>
+      <section className="public-related" aria-labelledby="public-related-title">
+        <div className="public-related-heading">
+          <div><h2 id="public-related-title">{t("Contratistas del mismo rubro", "Contractors in the same trade")}</h2>
+            <p>{categoryName(person.categoryId, language)}</p></div>
+          <a className="text-link" href={"#/professionals?" + new URLSearchParams({ category: person.categoryId, region: "all" }).toString()}>
+            {t("Ver todos del rubro", "View all in this trade")} <PiArrowUpRight aria-hidden="true" />
+          </a>
+        </div>
+        {similar.length ? <div className="eco-people-grid professional-grid">
+          {similar.map(({ row }) => <PersonCard key={row.id} person={row} language={language} />)}
+        </div> : <p className="eco-note">{t("Por ahora esta es la única ficha publicada del rubro.", "This is currently the only published profile in this trade.")}</p>}
+      </section>
     </>
   );
 }
@@ -629,3 +738,5 @@ export function Missing({ language }: { language: Language }) {
     </Empty>
   );
 }
+import { useMarketplaceOperations } from "@/lib/marketplace-operations";
+import { SponsoredCampaigns } from "@/components/sponsored-campaigns";

@@ -16,6 +16,7 @@ export function Activity({ language }: { language: Language }) {
     ),
     milestone: t("Hito actualizado", "Milestone updated"),
     credential: t("Credencial enviada", "Credential submitted"),
+    credentialDelete: t("Credencial eliminada", "Credential deleted"),
     review: t("Credencial revisada", "Credential reviewed"),
     publication: t("Publicación modificada", "Publication changed"),
     profile: t("Ficha actualizada", "Profile updated"),

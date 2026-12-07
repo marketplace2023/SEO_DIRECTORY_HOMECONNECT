@@ -23,7 +23,15 @@ import { readFileData } from "./attachments-panel";
 import { copy } from "./primitives";
 import "./owner-documents.css";
 
-const kinds = ["contract", "plan", "estimate", "invoice", "other"] as const;
+const kinds = [
+  "contract",
+  "plan",
+  "estimate",
+  "invoice",
+  "progress",
+  "valuation",
+  "other",
+] as const;
 type Kind = (typeof kinds)[number];
 type Doc = {
   id: string;
@@ -73,6 +81,8 @@ function Preview({ doc, language }: { doc: Doc; language: Language }) {
     </p>
   ) : doc.mime === "application/pdf" ? (
     <iframe src={url} title={doc.name} />
+  ) : doc.mime.startsWith("video/") ? (
+    <video controls src={url} aria-label={doc.name} />
   ) : (
     <img src={url} alt={doc.name} />
   );
@@ -87,11 +97,19 @@ export function OwnerDocuments({ language }: { language: Language }) {
     plan: t("Planos", "Plans"),
     estimate: t("Presupuestos", "Estimates"),
     invoice: t("Facturas", "Invoices"),
+    progress: t("Avances e informes", "Progress and reports"),
+    valuation: t("Valuaciones", "Valuations"),
     other: t("Otros", "Other"),
   };
   const requests = state.requests,
-    ids = JSON.stringify(requests.map((r) => r.id)),
-    project = (id: string) => requests.find((r) => r.id === id)?.title ?? id;
+    ids = JSON.stringify([
+      ...requests.map((r) => r.id),
+      ...state.projects.map((p) => p.id),
+    ]),
+    projectRequests = new Map(state.projects.map((p) => [p.id, p.requestId])),
+    project = (id: string) =>
+      requests.find((r) => r.id === (projectRequests.get(id) ?? id))?.title ??
+      id;
   const [docs, setDocs] = useState<Doc[]>([]),
     [revision, setRevision] = useState(0),
     [loading, setLoading] = useState(true),
@@ -119,7 +137,9 @@ export function OwnerDocuments({ language }: { language: Language }) {
       setDocs(
         rs
           .flatMap((r) => (r.status === "fulfilled" ? r.value.files : []))
-          .filter((f) => ["request", "reference"].includes(f.purpose))
+          .filter((f) =>
+            ["request", "reference", "project", "invoice-receipt"].includes(f.purpose),
+          )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       );
       setPartial(rs.some((r) => r.status === "rejected"));
@@ -133,7 +153,7 @@ export function OwnerDocuments({ language }: { language: Language }) {
     new Intl.DateTimeFormat("sv-SE").format(new Date(v));
   const base = docs.filter(
     (d) =>
-      (!scope || scope === d.targetId) &&
+      (!scope || scope === (projectRequests.get(d.targetId) ?? d.targetId)) &&
       (!date || date === day(d.createdAt)) &&
       normalize(d.name + " " + project(d.targetId)).includes(
         normalize(query.trim()),
@@ -442,22 +462,24 @@ export function OwnerDocuments({ language }: { language: Language }) {
                     [PiPencilSimple, t("Editar", "Edit"), "edit"],
                     [PiTrash, t("Eliminar", "Delete"), "delete"],
                   ] as const
-                ).map(([Icon, label, m]) => (
-                  <button
-                    key={label}
-                    aria-label={label + " · " + d.name}
-                    title={label}
-                    onClick={() => {
-                      setSelected(d.id);
-                      open(m);
-                      document
-                        .getElementById("od-preview")
-                        ?.scrollIntoView({ block: "nearest" });
-                    }}
-                  >
-                    <Icon />
-                  </button>
-                ))}
+                )
+                  .filter(([, , m]) => !m || (d.purpose !== "project" && d.purpose !== "invoice-receipt"))
+                  .map(([Icon, label, m]) => (
+                    <button
+                      key={label}
+                      aria-label={label + " · " + d.name}
+                      title={label}
+                      onClick={() => {
+                        setSelected(d.id);
+                        open(m);
+                        document
+                          .getElementById("od-preview")
+                          ?.scrollIntoView({ block: "nearest" });
+                      }}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
                 <button
                   aria-label={t("Descargar", "Download") + " · " + d.name}
                   title={t("Descargar", "Download")}
@@ -571,7 +593,14 @@ export function OwnerDocuments({ language }: { language: Language }) {
               }}
             >
               <PiFolder />
-              {r.title} ({docs.filter((d) => d.targetId === r.id).length})
+              {r.title} (
+              {
+                docs.filter(
+                  (d) =>
+                    (projectRequests.get(d.targetId) ?? d.targetId) === r.id,
+                ).length
+              }
+              )
             </button>
           ))}
         </section>

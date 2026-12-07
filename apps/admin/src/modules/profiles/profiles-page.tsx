@@ -5,7 +5,7 @@ import { categoryName } from "@/data/catalog";
 import { Button } from "@/components/ui/button";
 import { Panel, copy } from "@/components/ecosystem/primitives";
 
-export function PublicationManager({ language }: { language: Language }) {
+export function PublicationManager({ language, initialQuery = "" }: { language: Language; initialQuery?: string }) {
   const { state, send } = useStore();
   const t = copy(language);
   const filter = useSectionFilter(
@@ -30,6 +30,7 @@ export function PublicationManager({ language }: { language: Language }) {
           ? t("Publicada", "Published")
           : t("Borrador", "Draft"),
     },
+    initialQuery,
   );
   return (
     <Panel title={t("Perfiles y publicación", "Profiles and publication")}>

@@ -1,4 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
+import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { tables, stateTables } from "./tables";
@@ -8,6 +8,7 @@ import { stateSchema, hasValidRelations } from "../../src/domain/schema";
 import type { DemoState } from "../../src/domain/types";
 import type { AuthUser } from "../../src/auth/types";
 export type StoredAccount = AuthUser & {
+  delegatedAdmin?: boolean;
   registrationCounty?: string;
   namespace: string;
   salt: string;
@@ -39,6 +40,9 @@ export class Database {
       "003_local_seo",
       "004_seo_management",
       "005_contractor_estimates",
+      "006_contractor_team",
+      "007_credential_reviews",
+      "008_security_events",
     ]) {
       const migration = await this.sql.query(
         "SELECT id FROM schema_migration WHERE id=$1",
@@ -72,7 +76,11 @@ export class Database {
       }
     });
   }
-  async saveState(namespace: string, state: DemoState) {
+  async saveState(
+    namespace: string,
+    state: DemoState,
+    saveRelated?: (tx: Transaction) => Promise<void>,
+  ) {
     const parsed = stateSchema.parse(state);
     if (!hasValidRelations(parsed)) throw Error("Invalid database state");
     await this.sql.transaction(async (tx) => {
@@ -81,6 +89,8 @@ export class Database {
       const metadata = {
         version: parsed.version,
         seedRevision: parsed.seedRevision,
+        credentialAlertDays: parsed.credentialAlertDays,
+        territory: parsed.territory,
         estimating: parsed.estimating,
         favoriteOwners: Object.keys(favoritesByOwner || {}),
       };
@@ -158,6 +168,7 @@ export class Database {
         tables.audit,
         rest.audit.map((event, index) => ({ ...event, _key: String(index) })),
       );
+      await saveRelated?.(tx);
     });
   }
   async loadStates(): Promise<Map<string, DemoState>> {
@@ -188,6 +199,8 @@ export class Database {
       const state = {
         version: 1,
         seedRevision: dataset.data.seedRevision,
+        credentialAlertDays: dataset.data.credentialAlertDays,
+        territory: dataset.data.territory,
         estimating: dataset.data.estimating,
         professionals: people.map((p) => ({
           ...p.data,

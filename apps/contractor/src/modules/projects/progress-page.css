@@ -1,0 +1,111 @@
+.pv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.pv-panel,
+.pv-table {
+  overflow-wrap: anywhere;
+}
+.pv-table th {
+  white-space: nowrap;
+}
+.pv-table .cp-project-link {
+  text-align: left;
+}
+.pv-table .cp-badge {
+  white-space: nowrap;
+}
+.pv-milestones li {
+  justify-content: space-between;
+}
+.pv-stars {
+  color: #926000;
+  font-size: 0.93rem;
+}
+.pv-stars b {
+  color: #252c33;
+  margin-left: 3px;
+}
+.pv-reviews li {
+  border-bottom: 1px solid #e9ecee;
+  padding: 7px 0;
+}
+.pv-reviews li header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  justify-content: space-between;
+}
+.pv-reviews li time,
+.pv-edited {
+  color: #596270;
+  font-size: 0.73rem;
+}
+.pv-reviews li p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.pv-review-controls {
+  margin-bottom: 7px;
+}
+.pv-edited {
+  display: block;
+}
+.pv-files {
+  display: grid;
+  gap: 4px;
+}
+.pv-files .cp-button {
+  font-size: 0.72rem;
+  justify-content: start;
+  text-align: left;
+}
+.pv-files .cp-button svg {
+  flex: none;
+}
+.pv-row-actions {
+  min-width: 70px;
+}
+.pv-row-actions .cp-button {
+  padding: 5px;
+}
+.pv-drop {
+  padding: 9px;
+  border: 1px dashed #9aa3ae;
+  border-radius: 7px;
+  background: #f8fafb;
+}
+.pv-drop svg {
+  color: var(--cp-red);
+}
+.pv-preview {
+  margin: auto;
+  max-width: min(92vw, 720px);
+  max-height: 90vh;
+  padding: 12px;
+  width: 100%;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 8px 35px #0004;
+  overflow: auto;
+}
+.pv-preview::backdrop {
+  background: #1119;
+}
+.pv-preview img,
+.pv-preview video,
+.pv-preview iframe {
+  width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+}
+.pv-preview iframe {
+  height: 65vh;
+}
+@container (max-width: 975px) {
+  .pv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

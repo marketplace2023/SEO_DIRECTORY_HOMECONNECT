@@ -1,5 +1,6 @@
 import { usCities, usCounties, usStates } from "@/data/us-areas";
 import { normalize, type Language, type Professional } from "./types";
+import { suspendedNow } from "./admin-operations";
 
 export type UsArea = { state: string; county: string; city: string };
 
@@ -41,7 +42,7 @@ export function professionalState(person: Professional) {
     : "";
 }
 export function isUsProfessional(person: Professional) {
-  return usNames.has(words(person.country));
+  return usNames.has(words(person.country)) && !suspendedNow(person.suspension);
 }
 export function matchesUsArea(person: Professional, area: UsArea) {
   if (!usNames.has(words(person.country))) return false;

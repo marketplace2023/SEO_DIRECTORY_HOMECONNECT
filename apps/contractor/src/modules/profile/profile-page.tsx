@@ -1,11 +1,10 @@
-import { AttachmentsPanel } from "@/components/ecosystem/attachments-panel";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { useState, type FormEvent } from "react";
-import { categoryName } from "@/data/catalog";
+import { categories, categoryName, services } from "@/data/catalog";
 import { cityLocation } from "@/domain/geography";
-import { isUsProfessional } from "@/domain/us-area";
-import { portalHref } from "@/lib/portals";
+import { emptyProfileDetails, profileDetails } from "@/domain/public-profile";
+import { PublicProfileDashboard } from "./public-profile-dashboard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +17,6 @@ import {
 import {
   Field,
   Panel,
-  EvidenceBadge,
   copy,
 } from "@/components/ecosystem/primitives";
 
@@ -26,10 +24,22 @@ export function ProfileEditor({ language }: { language: Language }) {
   const { state, professionalId, send } = useStore();
   const t = copy(language);
   const person = state.professionals.find((p) => p.id === professionalId)!;
+  const [mapMode, setMapMode] = useState(
+    person.location?.precision === "public"
+      ? "public"
+      : person.location === null
+        ? "hidden"
+        : "city",
+  );
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [categoryId, setCategoryId] = useState(person.categoryId);
+  const [serviceIds, setServiceIds] = useState(person.serviceIds);
+  const [draft, setDraft] = useState<Partial<typeof person>>({});
   const [locationError, setLocationError] = useState("");
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name")).trim();
     const city = String(data.get("city")).trim();
@@ -43,6 +53,32 @@ export function ProfileEditor({ language }: { language: Language }) {
       ),
     ];
     if (!name || !city || !bio || !coverage.length) return;
+    if (!serviceIds.length) {
+      setLocationError(
+        t("Selecciona al menos un servicio.", "Select at least one service."),
+      );
+      document
+        .getElementById("profile-services")
+        ?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const profile = profileDetails.safeParse(
+      Object.fromEntries(
+        ["hours", "email", "phone", "photoId", "coverId"].map((key) => [
+          key,
+          String(data.get(key) ?? "").trim(),
+        ]),
+      ),
+    );
+    if (!profile.success) {
+      setLocationError(
+        t(
+          "Verifica el correo y el teléfono público.",
+          "Check the public email and phone number.",
+        ),
+      );
+      return;
+    }
     const socialLinks: SocialLinks = {
       ...person.socialLinks,
       ...Object.fromEntries(
@@ -52,6 +88,15 @@ export function ProfileEditor({ language }: { language: Language }) {
         ]),
       ),
     };
+    if (!socialLinksSchema.safeParse(socialLinks).success) {
+      setLocationError(
+        t(
+          "Revisa los enlaces públicos y el número de WhatsApp.",
+          "Check your public links and WhatsApp number.",
+        ),
+      );
+      return;
+    }
     const manual = data.get("mapMode") === "public";
     const latitude = Number(data.get("latitude")),
       longitude = Number(data.get("longitude"));
@@ -63,7 +108,12 @@ export function ProfileEditor({ language }: { language: Language }) {
         !Number.isFinite(longitude) ||
         Math.abs(latitude) > 90 ||
         Math.abs(longitude) > 180 ||
-        !data.get("publicLocation"))
+        (!data.get("publicLocation") &&
+          !(
+            person.location?.precision === "public" &&
+            person.location.latitude === latitude &&
+            person.location.longitude === longitude
+          )))
     ) {
       setLocationError(
         t(
@@ -80,180 +130,143 @@ export function ProfileEditor({ language }: { language: Language }) {
         : manual
           ? { latitude, longitude, precision: "public" as const }
           : cityLocation(city, person.region, person.country);
-    send({
-      type: "profile",
-      name,
-      city,
-      bio,
-      coverage,
-      language,
-      location,
-      socialLinks,
-    });
-    setSaved(true);
+    setSaving(true);
+    send(
+      {
+        type: "profile",
+        name,
+        city,
+        bio,
+        coverage,
+        language,
+        location,
+        socialLinks,
+        publicProfile: profile.data,
+        years: Number(data.get("years")),
+        categoryId,
+        serviceIds,
+      },
+      (pending) =>
+        void pending
+          .then(() => {
+            setSaved(true);
+            setDraft({});
+          })
+          .catch(() =>
+            setLocationError(
+              t(
+                "No se guardaron los cambios. Revisa los datos o vuelve a intentarlo.",
+                "Changes could not be saved. Check the information or try again.",
+              ),
+            ),
+          )
+          .finally(() => setSaving(false)),
+    );
   };
+  const details = person.publicProfile ?? emptyProfileDetails;
+  const choices = services.filter(
+    (service) => service.categoryId === categoryId,
+  );
+  function previewChanged(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const field = (key: string) => String(data.get(key) ?? "").trim();
+    setSaved(false);
+    setDraft({
+      name: field("name"),
+      bio: { ...person.bio, [language]: field("bio") },
+      coverage: field("coverage")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      publicProfile: {
+        phone: field("phone"),
+        email: field("email"),
+        hours: field("hours"),
+        photoId: field("photoId"),
+        coverId: field("coverId"),
+      },
+      socialLinks: {
+        ...person.socialLinks,
+        whatsapp: field("whatsapp"),
+        website: field("website"),
+      },
+    });
+  }
   return (
-    <>
-      <Panel
-        title={t("Mi ficha de registro", "My registration record")}
-        action={
-          <div className="eco-actions">
-            {person.publication === "published" && isUsProfessional(person) && (
-              <a
-                className="text-link"
-                href={portalHref(
-                  "web",
-                  "/professionals/" + encodeURIComponent(person.id),
-                )}
-              >
-                {t("Ver perfil público", "View public profile")}
-              </a>
-            )}
-            <a className="text-link" href="#/workspace/contractor/coverage">
-              {t("Ver cobertura", "View service area")}
-            </a>
-            <span className="eco-badge">{person.fur}</span>
-          </div>
-        }
-      >
-        <form
-          key={`${person.id}-${language}`}
-          className="eco-form"
-          onSubmit={submit}
-          onChange={() => setSaved(false)}
-        >
-          <div className="eco-form-grid">
-            <Field label={t("Nombre profesional", "Professional name")}>
-              <Input
-                name="name"
-                defaultValue={person.name}
-                required
-                maxLength={100}
-              />
-            </Field>
-            <Field label={t("Ciudad de la sede", "Office city")}>
-              <Input
-                name="city"
-                defaultValue={person.city}
-                required
-                maxLength={100}
-              />
-            </Field>
-          </div>
-          <Field label={t("Presentación", "About us")}>
-            <Textarea
-              name="bio"
-              defaultValue={person.bio[language]}
-              rows={4}
-              required
-              maxLength={2000}
-            />
-          </Field>
-          <Field
-            label={t(
-              "Ciudades de cobertura (separadas por comas)",
-              "Service cities (comma separated)",
-            )}
-          >
-            <Input
-              name="coverage"
-              defaultValue={person.coverage.join(", ")}
-              required
-              maxLength={500}
-            />
-          </Field>
-          <p className="eco-note">
-            {categoryName(person.categoryId, language)} · {person.region} ·{" "}
-            {person.country}
-          </p>
-          <fieldset>
-            <legend className="font-semibold">
-              {t("Redes sociales y página web", "Social media and website")}
-            </legend>
-            <p className="eco-note">
-              {t(
-                "Los contactos aparecerán en tu perfil público. Usa el prefijo internacional para WhatsApp y una dirección completa para los enlaces. Deja el campo vacío para quitar un contacto.",
-                "Contacts appear on your public profile. Use the international dialing code for WhatsApp and a full URL for links. Leave a field empty to remove a contact.",
-              )}
-            </p>
-            <div className="eco-form-grid">
-              {socialPlatforms.map(([key, es, en]) => (
-                <Field key={key} label={t(es, en)}>
-                  <Input
-                    name={key}
-                    type={key === "whatsapp" ? "tel" : "url"}
-                    maxLength={key === "whatsapp" ? 40 : 2048}
-                    placeholder={
-                      key === "whatsapp" ? "+1 404 555 0123" : "https://"
-                    }
-                    defaultValue={person.socialLinks?.[key] ?? ""}
-                    onChange={(event) => {
-                      const input = event.currentTarget;
-                      input.setCustomValidity(
-                        key === "whatsapp"
-                          ? socialLinksSchema.shape.whatsapp.safeParse(
-                              input.value.trim(),
-                            ).success
-                            ? ""
-                            : t(
-                                "Introduce el número con + y el código del país.",
-                                "Enter the number with + and the country code.",
-                              )
-                          : !input.value.trim() ||
-                              isPublicWebUrl(input.value.trim())
-                            ? ""
-                            : t(
-                                "Introduce un enlace completo con https://.",
-                                "Enter a full URL starting with https://.",
-                              ),
-                      );
-                    }}
-                  />
-                </Field>
+    <PublicProfileDashboard
+      person={person}
+      preview={{ ...person, ...draft, categoryId, serviceIds }}
+      language={language}
+      saving={saving}
+      serviceEditor={
+        <div id="profile-services" className="cp-flow">
+          <label>
+            {t("Categoría principal", "Primary category")}
+            <select
+              form="public-profile-editor"
+              value={categoryId}
+              onChange={(event) => {
+                setCategoryId(event.currentTarget.value);
+                setServiceIds([]);
+                setSaved(false);
+              }}
+            >
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name[language]}
+                </option>
               ))}
-            </div>
-            <a className="text-link" href="#/workspace/contractor/google">
-              {t("Administrar conexión con Google", "Manage Google connection")}
-            </a>
-          </fieldset>
-          <fieldset className="map-profile-fields">
-            <legend>
-              {t("Ubicación en el mapa público", "Public map location")}
-            </legend>
-            <Field label={t("Tipo de ubicación", "Location type")}>
-              <select
-                name="mapMode"
-                defaultValue={
-                  person.location?.precision === "public"
-                    ? "public"
-                    : person.location === null
-                      ? "hidden"
-                      : "city"
-                }
-              >
-                <option value="city">
-                  {t(
-                    "Centro aproximado de la ciudad",
-                    "Approximate city center",
-                  )}
-                </option>
-                <option value="public">
-                  {t("Punto público autorizado", "Authorized public point")}
-                </option>
-                <option value="hidden">
-                  {t("Sin marcador público", "No public marker")}
-                </option>
-              </select>
-            </Field>
-            <p className="eco-note">
-              {t(
-                "El centro de ciudad no representa una dirección ni verifica tu cobertura. Si la ciudad no está en el piloto, puedes indicar un punto público autorizado o mantener la ficha sin marcador.",
-                "A city center is not an address or verified coverage. For other cities, choose an authorized public point or keep the listing without a marker.",
-              )}
-            </p>
-            <div className="eco-form-grid">
+            </select>
+          </label>
+          <div className="pp-services">
+            {choices.map((service) => (
+              <label key={service.id}>
+                <input
+                  type="checkbox"
+                  checked={serviceIds.includes(service.id)}
+                  onChange={(event) => {
+                    setServiceIds(
+                      event.currentTarget.checked
+                        ? [...serviceIds, service.id]
+                        : serviceIds.filter((id) => id !== service.id),
+                    );
+                    setSaved(false);
+                  }}
+                />{" "}
+                {service.name[language]}
+              </label>
+            ))}
+          </div>
+        </div>
+      }
+      coverageEditor={
+        <div id="public-map-fields" className="cp-flow pp-map-fields">
+          <Field label={t("Tipo de ubicación", "Location type")}>
+            <select
+              name="mapMode"
+              form="public-profile-editor"
+              value={mapMode}
+              onChange={(event) => {
+                setMapMode(event.target.value);
+                setSaved(false);
+              }}
+            >
+              <option value="city">
+                {t("Centro aproximado de la ciudad", "Approximate city center")}
+              </option>
+              <option value="public">
+                {t("Punto público autorizado", "Authorized public point")}
+              </option>
+              <option value="hidden">
+                {t("Sin marcador público", "No public marker")}
+              </option>
+            </select>
+          </Field>
+          {mapMode === "public" && (
+            <>
               <Field label={t("Latitud pública", "Public latitude")}>
                 <Input
+                  form="public-profile-editor"
                   type="number"
                   name="latitude"
                   step="any"
@@ -264,6 +277,7 @@ export function ProfileEditor({ language }: { language: Language }) {
               </Field>
               <Field label={t("Longitud pública", "Public longitude")}>
                 <Input
+                  form="public-profile-editor"
                   type="number"
                   name="longitude"
                   step="any"
@@ -272,83 +286,223 @@ export function ProfileEditor({ language }: { language: Language }) {
                   defaultValue={person.location?.longitude ?? ""}
                 />
               </Field>
-            </div>
-            <label className="verified-filter">
-              <input type="checkbox" name="publicLocation" />
-              {t(
-                "Autorizo mostrar este punto al seleccionar punto público. No es una dirección privada.",
-                "I authorize this point to be displayed when choosing public point. It is not a private address.",
-              )}
-            </label>
-            {locationError && <p role="alert">{locationError}</p>}
-          </fieldset>
-          <Button type="submit">{t("Guardar ficha", "Save record")}</Button>
-          {saved && (
-            <p role="status" className="eco-success">
-              {t("Ficha actualizada.", "Record updated.")}
-            </p>
+              <label className="verified-filter">
+                <input
+                  form="public-profile-editor"
+                  type="checkbox"
+                  name="publicLocation"
+                />
+                {t(
+                  "Autorizo mostrar este punto público.",
+                  "I authorize displaying this public point.",
+                )}
+              </label>
+            </>
           )}
-        </form>
-      </Panel>
-      <AttachmentsPanel targetId={professionalId} purpose="portfolio" />
-      <ContractorCredentials language={language} />
-    </>
-  );
-}
-
-export function ContractorCredentials({ language }: { language: Language }) {
-  const { state, professionalId, send } = useStore();
-  const person = state.professionals.find((p) => p.id === professionalId);
-  const t = copy(language);
-  if (!person) return null;
-  return (
-    <>
-      <AttachmentsPanel targetId={professionalId} purpose="credential" />
-      <Panel title={t("Credenciales y evidencias", "Credentials and evidence")}>
-        <p className="eco-note">
-          {t(
-            "Introduce una referencia documental ficticia. El aliado o administrador podrá revisarla. No cargues documentos personales reales.",
-            "Enter a fictional document reference. A partner or administrator can review it. Do not upload real personal documents.",
-          )}
-        </p>
-        {person.credentials.map((c) => (
+        </div>
+      }
+      editor={
+        <Panel title={t("Información del negocio", "Business information")}>
           <form
-            key={`${person.id}-${c.id}`}
-            className="credential-editor"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const reference = String(
-                new FormData(e.currentTarget).get("reference"),
-              ).trim();
-              if (reference)
-                send({ type: "credential", credentialId: c.id, reference });
-            }}
+            key={`${person.id}-${language}`}
+            id="public-profile-editor"
+            className="eco-form"
+            onSubmit={submit}
+            onChange={(event) => previewChanged(event.currentTarget)}
           >
-            <div>
-              <h3>{c.name[language]}</h3>
-              <EvidenceBadge status={c.status} language={language} />
-              {c.note && <p className="eco-note">{c.note}</p>}
+            <div className="eco-form-grid">
+              <Field label={t("Nombre profesional", "Professional name")}>
+                <Input
+                  name="name"
+                  defaultValue={person.name}
+                  required
+                  maxLength={100}
+                />
+              </Field>
+              <Field label={t("Ciudad de la sede", "Office city")}>
+                <Input
+                  name="city"
+                  defaultValue={person.city}
+                  required
+                  maxLength={100}
+                />
+              </Field>
             </div>
-            <Field label={t("Referencia del documento", "Document reference")}>
-              <Input
-                name="reference"
-                defaultValue={c.reference}
+            <Field label={t("Presentación", "About us")}>
+              <Textarea
+                name="bio"
+                defaultValue={person.bio[language]}
+                rows={4}
                 required
-                maxLength={150}
+                maxLength={2000}
               />
             </Field>
-            <Button
-              variant="outline"
-              type="submit"
-              disabled={c.status === "pending"}
+            <div className="eco-form-grid">
+              <Field label={t("Años de experiencia", "Years of experience")}>
+                <Input
+                  type="number"
+                  name="years"
+                  min={0}
+                  max={100}
+                  required
+                  defaultValue={person.years}
+                />
+              </Field>
+              <Field label={t("Horario de atención", "Opening hours")}>
+                <Input
+                  name="hours"
+                  maxLength={200}
+                  defaultValue={details.hours}
+                />
+              </Field>
+              <Field label={t("Teléfono público", "Public phone")}>
+                <Input
+                  type="tel"
+                  name="phone"
+                  maxLength={32}
+                  defaultValue={details.phone}
+                />
+              </Field>
+              <Field label={t("Correo público", "Public email")}>
+                <Input
+                  type="email"
+                  name="email"
+                  maxLength={254}
+                  defaultValue={details.email}
+                />
+              </Field>
+            </div>
+            <Field
+              label={t(
+                "Ciudades de cobertura (separadas por comas)",
+                "Service cities (comma separated)",
+              )}
             >
-              {c.status === "pending"
-                ? t("Esperando revisión", "Awaiting review")
-                : t("Enviar a revisión", "Submit for review")}
+              <Input
+                id="profile-coverage"
+                name="coverage"
+                defaultValue={person.coverage.join(", ")}
+                required
+                maxLength={500}
+              />
+            </Field>
+            <p className="eco-note">
+              {categoryName(person.categoryId, language)} · {person.region} ·{" "}
+              {person.country}
+            </p>
+            <details>
+              <summary>
+                {t("Foto de perfil y portada", "Profile photo and cover")}
+              </summary>
+              <div className="eco-form-grid">
+                <Field label={t("Foto de perfil", "Profile photo")}>
+                  <select name="photoId" defaultValue={details.photoId}>
+                    <option value="">
+                      {t("Foto actual", "Current photo")}
+                    </option>
+                    {person.portfolio.map((image) => (
+                      <option key={image.id} value={image.id}>
+                        {image.title[language]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("Portada", "Cover")}>
+                  <select name="coverId" defaultValue={details.coverId}>
+                    <option value="">
+                      {t("Primera imagen de la galería", "First gallery image")}
+                    </option>
+                    {person.portfolio.map((image) => (
+                      <option key={image.id} value={image.id}>
+                        {image.title[language]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+            </details>
+            <fieldset>
+              <legend className="font-semibold">
+                {t("Redes sociales y página web", "Social media and website")}
+              </legend>
+              <p className="eco-note">
+                {t(
+                  "Los contactos aparecerán en tu perfil público. Usa el prefijo internacional para WhatsApp y una dirección completa para los enlaces. Deja el campo vacío para quitar un contacto.",
+                  "Contacts appear on your public profile. Use the international dialing code for WhatsApp and a full URL for links. Leave a field empty to remove a contact.",
+                )}
+              </p>
+              <div className="eco-form-grid">
+                {socialPlatforms.slice(0, 2).map(([key, es, en]) => (
+                  <Field key={key} label={t(es, en)}>
+                    <Input
+                      name={key}
+                      type={key === "whatsapp" ? "tel" : "url"}
+                      maxLength={key === "whatsapp" ? 40 : 2048}
+                      placeholder={
+                        key === "whatsapp" ? "+1 404 555 0123" : "https://"
+                      }
+                      defaultValue={person.socialLinks?.[key] ?? ""}
+                      onChange={(event) => {
+                        const input = event.currentTarget;
+                        input.setCustomValidity(
+                          key === "whatsapp"
+                            ? socialLinksSchema.shape.whatsapp.safeParse(
+                                input.value.trim(),
+                              ).success
+                              ? ""
+                              : t(
+                                  "Introduce el número con + y el código del país.",
+                                  "Enter the number with + and the country code.",
+                                )
+                            : !input.value.trim() ||
+                                isPublicWebUrl(input.value.trim())
+                              ? ""
+                              : t(
+                                  "Introduce un enlace completo con https://.",
+                                  "Enter a full URL starting with https://.",
+                                ),
+                        );
+                      }}
+                    />
+                  </Field>
+                ))}
+              </div>
+              <details>
+                <summary>
+                  {t("Otras redes sociales", "More social networks")}
+                </summary>
+                <div className="eco-form-grid">
+                  {socialPlatforms.slice(2).map(([key, es, en]) => (
+                    <Field key={key} label={t(es, en)}>
+                      <Input
+                        name={key}
+                        type="url"
+                        maxLength={2048}
+                        defaultValue={person.socialLinks?.[key] ?? ""}
+                      />
+                    </Field>
+                  ))}
+                </div>
+              </details>
+              <a className="text-link" href="#/workspace/contractor/google">
+                {t(
+                  "Administrar conexión con Google",
+                  "Manage Google connection",
+                )}
+              </a>
+            </fieldset>
+            {locationError && <p role="alert">{locationError}</p>}
+            <Button type="submit" disabled={saving}>
+              {t("Guardar ficha", "Save record")}
             </Button>
+            {saved && (
+              <p role="status" className="eco-success">
+                {t("Ficha actualizada.", "Record updated.")}
+              </p>
+            )}
           </form>
-        ))}
-      </Panel>
-    </>
+        </Panel>
+      }
+    />
   );
 }

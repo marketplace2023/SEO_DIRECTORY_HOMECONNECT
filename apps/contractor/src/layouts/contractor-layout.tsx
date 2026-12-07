@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { copy } from "@/components/ecosystem/primitives";
-import { PiCrown, PiHardHat, PiSealCheckFill } from "react-icons/pi";
+import { useEffect, useState } from "react";
+import { PiCrown, PiHardHat, PiSealCheckFill, PiWarningCircle } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
 import { useStore } from "@/domain/store";
 import { DashboardFrame } from "@/components/dashboard/dashboard-frame";
@@ -8,6 +9,11 @@ import { PageTitle } from "@/components/ecosystem/primitives";
 import { navigate, type Route } from "@/lib/navigation";
 import type { Language } from "@/domain/types";
 import { categoryName } from "@/data/catalog";
+import { profilePhoto } from "@/domain/public-profile";
+import { defaultContractorPreferences } from "@/domain/contractor-settings";
+import { ContractorNotices } from "./contractor-notices";
+import { allows, teamRoleNames, type TeamModule } from "@/domain/contractor-team";
+import { credentialAlerts, credentialDate, credentialIsVerified } from "@/domain/credentials";
 import {
   ContractorRoutes,
   contractorModules,
@@ -24,10 +30,29 @@ export function ContractorLayout({
   onLanguage: (language: Language) => void;
 }) {
   const { user } = useAuth(),
-    { state, professionalId, setProfessionalId, send } = useStore();
+    { state, professionalId, setProfessionalId, send, operationError } = useStore();
   const person = state.professionals.find((p) => p.id === professionalId);
+  const vip = person ? hasVipAccess(person) : false;
   const t = copy(language);
   const tab = route.path.split("/")[3] || "overview";
+  const module = contractorMenuKey(tab) as TeamModule;
+  const permitted = allows(user, module) && !(tab === "google" && user?.team);
+  const readOnly = permitted && user?.team && !allows(user, module, true) && module !== "overview";
+  const [today, setToday] = useState(credentialDate);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const preferences = user?.contractorPreferences ?? defaultContractorPreferences;
+  const theme = preferences.theme === "dark" || (preferences.theme === "system" && systemDark) ? "dark" : "light";
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const change = () => setSystemDark(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(credentialDate()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const alerts = preferences.inApp && preferences.notices.credentials && user?.professionalId === person?.id && allows(user, "credentials") ? credentialAlerts(person?.credentials ?? [], today, state.credentialAlertDays) : [];
   const compactModule =
     [
       "overview",
@@ -37,6 +62,16 @@ export function ContractorLayout({
       "proposals",
       "apu",
       "catalog",
+      "projects",
+      "clients",
+      "valuations",
+      "local-seo",
+      "profile",
+      "reviews",
+      "billing",
+      "credentials",
+      "permissions",
+      "account",
     ].includes(tab) ||
     (tab === "requests" && !route.path.split("/")[4]);
   if (!user?.demo && professionalId !== user?.professionalId)
@@ -44,17 +79,26 @@ export function ContractorLayout({
   return (
     <DashboardFrame
       application="contractor"
+      dashboardTheme={theme}
+      notices={<ContractorNotices language={language} today={today} />}
       title={language === "es" ? "Portal de contratistas" : "Contractor portal"}
       icon={PiHardHat}
       language={language}
       onLanguage={onLanguage}
-      items={contractorModules.map((m) => ({ ...m, label: m[language] }))}
-      active={contractorMenuKey(tab)}
+      items={contractorModules.filter((m) => allows(user, m.key as TeamModule)).map((m) => ({ ...m, label: m[language] }))}
+      active={module}
       path="/workspace/contractor"
       sidebarIdentity={
         <div className="sidebar-account contractor-identity">
           {person?.img ? (
-            <img src={person.img} alt="" />
+            <img
+              src={
+                person.publication === "published"
+                  ? profilePhoto(person)
+                  : person.img
+              }
+              alt=""
+            />
           ) : (
             <span aria-hidden="true">
               {user?.name.slice(0, 2).toUpperCase()}
@@ -63,13 +107,13 @@ export function ContractorLayout({
           <div>
             <strong>{user?.name}</strong>
             <small>
-              {person?.name && person.name !== user?.name
+              {user?.team ? teamRoleNames[user.team.role][language] : person?.name && person.name !== user?.name
                 ? person.name
                 : person && categoryName(person.categoryId, language)}
             </small>
           </div>
           {person?.credentials.some(
-            (credential) => credential.status === "verified",
+            (credential) => credentialIsVerified(credential, today),
           ) && (
             <PiSealCheckFill
               className="contractor-verified"
@@ -106,11 +150,26 @@ export function ContractorLayout({
           />
         </div>
       )}
-      {compactModule && person && (
+      {tab !== "credentials" && alerts.length > 0 && (
+        <section className="contractor-credential-alert" aria-label={t("Alertas de vencimiento", "Expiry alerts")}>
+          <PiWarningCircle aria-hidden="true" />
+          <span>{alerts.length === 1 ? t("Tienes un documento vencido o por vencer.", "One document is expired or expiring soon.") :
+            t(`Tienes ${alerts.length} documentos vencidos o por vencer.`, `${alerts.length} documents are expired or expiring soon.`)}</span>
+          <a href={"#/workspace/contractor/credentials?" + new URLSearchParams({ document: alerts[0].id })}>{t("Revisar vigencias", "Review expiry dates")}</a>
+        </section>
+      )}
+      {!permitted && <section className="eco-panel"><h2>{t("Acceso restringido", "Restricted access")}</h2>
+        <p>{tab === "google" ? t("La cuenta titular administra la conexión con Google.", "The primary account manages the Google connection.") :
+          t("Tu rol no tiene acceso a esta sección.", "Your role does not have access to this section.")}</p>
+      </section>}
+      {readOnly && <p className="contractor-credential-alert">{t("Acceso de solo lectura en este módulo.", "This module is read-only for your role.")}</p>}
+      {user?.team && operationError && <p className="contractor-credential-alert" role="alert">{operationError}</p>}
+      {permitted && compactModule && (person || tab === "permissions") && (
         <ContractorRoutes
           route={route}
           language={language}
           professionalId={professionalId}
+          today={today}
         />
       )}
       {user?.demo && (
@@ -138,16 +197,16 @@ export function ContractorLayout({
           </label>
         </div>
       )}
-      {person && (
+      {person && !user?.team && (
         <section
           aria-label={t("Membresía VIP", "VIP membership")}
           className="vip-membership"
-          data-active={Boolean(person.vip)}
+          data-active={vip}
         >
           <PiCrown className="vip-crown" aria-hidden="true" />
           <div aria-live="polite">
             <h2>
-              {person.vip
+              {vip
                 ? t(
                     "Tu membresía VIP está activa",
                     "Your VIP membership is active",
@@ -155,12 +214,12 @@ export function ContractorLayout({
                 : person.vipRequested
                   ? t("Solicitud VIP pendiente", "VIP request pending")
                   : t(
-                      "Recibe oportunidades 5 minutos antes",
-                      "Get opportunities 5 minutes earlier",
+                      "Recibe oportunidades antes de su publicación",
+                      "Get opportunities before they go public",
                     )}
             </h2>
             <p>
-              {person.vip
+              {vip
                 ? t(
                     "En Solicitudes verás la cuenta regresiva de cada oportunidad con acceso anticipado.",
                     "In Requests you can see the countdown for each early-access opportunity.",
@@ -176,7 +235,7 @@ export function ContractorLayout({
                     )}
             </p>
           </div>
-          {person.vip
+          {vip
             ? tab !== "requests" && (
                 <Button
                   variant="outline"
@@ -192,14 +251,16 @@ export function ContractorLayout({
               )}
         </section>
       )}
-      {person && !compactModule && (
+      {permitted && person && !compactModule && (
         <ContractorRoutes
           route={route}
           language={language}
           professionalId={professionalId}
+          today={today}
         />
       )}
       {!person && <p role="status">Preparando tu ficha…</p>}
     </DashboardFrame>
   );
 }
+import { hasVipAccess } from "@/domain/admin-operations";

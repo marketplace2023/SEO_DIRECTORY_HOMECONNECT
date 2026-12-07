@@ -1,4 +1,3 @@
-import { useSectionFilter } from "@/components/ecosystem/section-filter";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Panel, Field, copy } from "./primitives";
 import { Input } from "@/components/ui/input";
@@ -9,6 +8,8 @@ import { useAuth } from "@/auth/auth-provider";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { ContactAccountDialog } from "./contact-account-dialog";
+import { reviewCriteria, type PublicReview } from "@/domain/reputation";
+import { PiStarFill } from "react-icons/pi";
 export function ProjectFeedback({ projectId }: { projectId: string }) {
   const [message, setMessage] = useState(""),
     [error, setError] = useState("");
@@ -46,9 +47,15 @@ export function ProjectFeedback({ projectId }: { projectId: string }) {
             projectId,
             rating: Number(data.get("rating")),
             text: data.get("text"),
+            aspects: Object.fromEntries(
+              reviewCriteria.flatMap(([key]) =>
+                data.get(key) ? [[key, Number(data.get(key))]] : [],
+              ),
+            ),
           });
         }}
       >
+        <p className="eco-note">Al publicarse, la reseña mostrará el nombre de tu cuenta.</p>
         <Field label="Calificación">
           <select name="rating">
             {[5, 4, 3, 2, 1].map((n) => (
@@ -61,6 +68,21 @@ export function ProjectFeedback({ projectId }: { projectId: string }) {
         <Field label="Tu experiencia">
           <Textarea name="text" required minLength={20} maxLength={2000} />
         </Field>
+        <details>
+          <summary>Calificar por criterio (opcional)</summary>
+          <div className="eco-form-grid">
+            {reviewCriteria.map(([key, label]) => (
+              <Field key={key} label={label}>
+                <select name={key}>
+                  <option value="">Sin calificar</option>
+                  {[5, 4, 3, 2, 1].map((rating) => (
+                    <option key={rating}>{rating}</option>
+                  ))}
+                </select>
+              </Field>
+            ))}
+          </div>
+        </details>
         <Button>Enviar reseña a moderación</Button>
       </form>
       {message && <p role="status">{message}</p>}
@@ -102,18 +124,18 @@ export function PublicReviews({
   useEffect(() => {
     if (resumeReview) reviewSection.current?.scrollIntoView({ block: "start" });
   }, [resumeReview]);
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<PublicReview[]>();
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    apiRequest(
+    apiRequest<{ reviews: PublicReview[] }>(
       "/api/reviews?professional=" + encodeURIComponent(professionalId),
     )
       .then((result) => {
         if (active) setReviews(result.reviews);
       })
       .catch(() => {
-        if (active) setError("No se pudieron consultar las reseñas.");
+        if (active) setError(t("No se pudieron consultar las reseñas.", "Reviews could not be loaded."));
       });
     return () => {
       active = false;
@@ -183,11 +205,30 @@ export function PublicReviews({
             )}
           </div>
         )}
-        {reviews.length ? (
+        {!!reviews?.length && (
+          <div className="public-review-summary">
+            <PiStarFill aria-hidden="true" />
+            <strong>{(reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)} / 5</strong>
+            <span>{reviews.length} {reviews.length === 1 ? t("reseña publicada", "published review") : t("reseñas publicadas", "published reviews")}</span>
+            {reviews.some((review) => review.sample) && <small>{t("Incluye opiniones ficticias de la demostración.", "Includes fictional demo reviews.")}</small>}
+          </div>
+        )}
+        {reviews?.length ? (
           reviews.map((review) => (
             <article className="eco-record" key={review.id}>
               <div>
-                <strong>{review.rating}/5 · Interacción documentada</strong>
+                <div className="public-review-meta">
+                  <strong>{review.authorName || t("Cliente de Home Connect", "Home Connect customer")}</strong>
+                  <span>{review.rating}/5</span>
+                  {review.sample ? <span className="eco-badge">{t("Reseña de muestra", "Sample review")}</span> :
+                    review.verifiedInteraction && <span className="eco-badge">{t("Interacción documentada", "Documented interaction")}</span>}
+                  <time dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString(language, { dateStyle: "medium" })}</time>
+                </div>
+                {review.featured && (
+                  <span className="eco-badge">
+                    {t("Destacada", "Featured")}
+                  </span>
+                )}
                 <p>{review.text}</p>
                 {review.reply && (
                   <p>
@@ -195,7 +236,7 @@ export function PublicReviews({
                     {review.reply}
                   </p>
                 )}
-                {user?.role === "contractor" &&
+                {!review.sample && user?.role === "contractor" &&
                   user.professionalId === professionalId && (
                     <form
                       className="eco-form"
@@ -210,7 +251,7 @@ export function PublicReviews({
                         })
                           .then(() =>
                             setReviews((current) =>
-                              current.map((row) =>
+                              current?.map((row) =>
                                 row.id === review.id ? { ...row, reply } : row,
                               ),
                             ),
@@ -230,14 +271,12 @@ export function PublicReviews({
                       <Button>Guardar respuesta</Button>
                     </form>
                   )}
+                {!review.sample && user?.emailVerified && ["owner","contractor"].includes(user.role) && <ReviewReportForm id={review.id} language={language}/>}
               </div>
             </article>
           ))
         ) : !error ? (
-          <p>
-            Todavía no hay reseñas reales publicadas en HOME CONNECT para este
-            profesional.
-          </p>
+          <p>{reviews ? t("Todavía no hay reseñas publicadas para este contratista.", "There are no published reviews for this contractor yet.") : t("Consultando reseñas…", "Loading reviews…")}</p>
         ) : null}
         {error && <p role="alert">{error}</p>}
       </Panel>
@@ -245,84 +284,22 @@ export function PublicReviews({
   );
 }
 export { SupportPanel } from "./support-panel";
-export function ReviewModeration() {
-  const { state } = useStore();
-  const [reviews, setReviews] = useState<any[]>([]),
-    [error, setError] = useState("");
-  const names = new Map(state.professionals.map((p) => [p.id, p.name]));
-  const statuses: Record<string, string> = {
-    pending: "Pendiente",
-    published: "Publicada",
-    rejected: "Rechazada",
-  };
-  const filter = useSectionFilter(
-    reviews,
-    (r) => [
-      r.text,
-      r.rating,
-      r.professionalId,
-      names.get(r.professionalId),
-      statuses[r.status],
-    ],
-    "Profesional, comentario o puntuación",
-    "es",
-    { label: "Estado de reseña", value: (r) => statuses[r.status] || r.status },
-  );
-  async function load() {
-    try {
-      setReviews((await apiRequest("/api/reviews?moderation=1")).reviews);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, []);
-  return (
-    <Panel title="Moderación de reseñas">
-      {filter.controls}
-      {filter.visible.map((review) => (
-        <article key={review.id} className="eco-panel">
-          <strong>
-            {review.rating}/5 ·{" "}
-            {names.get(review.professionalId) || review.professionalId} ·{" "}
-            {statuses[review.status] || review.status}
-          </strong>
-          <p>{review.text}</p>
-          <form
-            className="eco-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const data = new FormData(event.currentTarget);
-              void apiRequest("/api/reviews/moderate", {
-                id: review.id,
-                status: data.get("status"),
-                note: data.get("note"),
-              })
-                .then(load)
-                .catch((e) => setError(e.message));
-            }}
-          >
-            <Field label="Decisión">
-              <select
-                name="status"
-                defaultValue={
-                  review.status === "rejected" ? "rejected" : "published"
-                }
-              >
-                <option value="published">Publicar</option>
-                <option value="rejected">Rechazar</option>
-              </select>
-            </Field>
-            <Field label="Motivo de moderación">
-              <Input name="note" required minLength={5} maxLength={1000} />
-            </Field>
-            <Button>Guardar decisión</Button>
-          </form>
-        </article>
-      ))}
-      {!reviews.length && <p>No hay reseñas para moderar.</p>}
+function ReviewReportForm({ id, language }: { id: string; language: Language }) {
+  const t=copy(language);
+  const [message,setMessage]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  return <details className="my-2"><summary>{t("Denunciar reseña","Report review")}</summary>
+    {message ? <p role="status">{message}</p> : <form className="eco-form" onSubmit={(event)=>{
+      event.preventDefault();
+      if (busy) return;
+      setBusy(true);setError("");
+      const fields = new FormData(event.currentTarget);
+      void apiRequest("/api/reviews/report",{id,reason: fields.get("reason"),evidenceUrl: fields.get("evidenceUrl")}).then(()=>setMessage(t("Denuncia registrada.","Report submitted.")))
+        .catch((cause:Error)=>setError(cause.message)).finally(()=>setBusy(false));
+    }}>
+      <Field label={t("Motivo de la denuncia","Reason for reporting")}><Textarea name="reason" minLength={8} maxLength={500} required /></Field>
+      <Field label={t("Enlace de evidencia (opcional)", "Evidence link (optional)")}><Input name="evidenceUrl" type="url" placeholder="https://" /></Field>
+      <Button variant="outline" disabled={busy}>{t("Enviar denuncia","Submit report")}</Button>
       {error && <p role="alert">{error}</p>}
-    </Panel>
-  );
+    </form>}
+  </details>;
 }

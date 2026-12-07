@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { PiMagnifyingGlass, PiMapPin, PiCrosshair, PiX } from "react-icons/pi";
-import { categories, services } from "@/data/catalog";
+import { publicCategories as categories, publicServices as services } from "@/data/catalog";
 import { categoryIcon } from "@/components/category-icons";
 import { useStore } from "@/domain/store";
 import { normalize } from "@/domain/types";

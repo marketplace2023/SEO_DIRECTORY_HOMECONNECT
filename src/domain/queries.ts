@@ -1,5 +1,8 @@
 import {
-  services,
+  publicServices as services,
+  categoryAvailable,
+  subcategoryAvailable,
+  serviceAvailable,
   serviceInCategory,
   serviceInSubcategory,
 } from "@/data/catalog";
@@ -9,9 +12,14 @@ import {
   type Language,
   type Professional,
 } from "./types";
-import { isUsProfessional, matchesUsArea, type UsArea } from "./us-area";
+import { isUsProfessional, parseAreaQuery, type UsArea } from "./us-area";
 import { displayedLocation, parseBounds, type MapBounds } from "./geography";
 import { matchesSearch } from "./search";
+import {
+  matchesTerritory,
+  resolveTerritory,
+  territoryAllowsCategory,
+} from "./coverage-network";
 
 export type ProfessionalFilters = {
   query?: string;
@@ -98,31 +106,49 @@ export function findProfessionals(
   state: DemoState,
   filters: ProfessionalFilters = {},
 ) {
+  const resolved =
+    filters.city && state.territory
+      ? resolveTerritory(filters.city, state.territory)
+      : undefined;
+  if (resolved?.blocked) return [];
+  const area =
+    filters.usArea ?? (resolved?.cityName ? resolved.area : undefined);
+  const county =
+    area?.county || parseAreaQuery(filters.city || "").area?.county;
   return state.professionals.filter((person) => {
-    const offered = services.filter((service) =>
-      person.serviceIds.includes(service.id),
+    const offered = services.filter(
+      (service) =>
+        person.serviceIds.includes(service.id) &&
+        (!county || serviceAvailable(service.id, county)) &&
+        (!area ||
+          matchesTerritory(person, area, state.territory, service.categoryId)),
     );
     return (
       person.publication === "published" &&
       isUsProfessional(person) &&
       matchesInitial(person.name, filters.initials) &&
-      (!filters.usArea || matchesUsArea(person, filters.usArea)) &&
+      (!area || matchesTerritory(person, area, state.territory)) &&
       (!filters.categoryId ||
-        person.categoryId === filters.categoryId ||
-        offered.some((service) =>
-          serviceInCategory(service, filters.categoryId!),
-        )) &&
+        (categoryAvailable(filters.categoryId, county) &&
+          territoryAllowsCategory(area, filters.categoryId, state.territory) &&
+          ((!county && person.categoryId === filters.categoryId) ||
+            offered.some((service) =>
+              serviceInCategory(service, filters.categoryId!),
+            )))) &&
       (!filters.region || person.region === filters.region) &&
-      (!filters.serviceId || person.serviceIds.includes(filters.serviceId)) &&
+      (!filters.serviceId ||
+        offered.some((service) => service.id === filters.serviceId)) &&
       (!filters.bounds || !!displayedLocation(person, filters.bounds)) &&
       (!filters.subcategoryId ||
-        offered.some((service) =>
-          serviceInSubcategory(service, filters.subcategoryId!),
-        )) &&
+        (subcategoryAvailable(filters.subcategoryId, county) &&
+          offered.some((service) =>
+            serviceInSubcategory(service, filters.subcategoryId!),
+          ))) &&
       (!filters.country || person.country === filters.country) &&
-      normalize([person.city, ...person.coverage].join(" ")).includes(
-        normalize(filters.city || ""),
-      ) &&
+      (resolved?.cityName ||
+        normalize([person.city, ...person.coverage].join(" ")).includes(
+          normalize(filters.city || ""),
+        )) &&
       (!filters.verifiedOnly ||
         person.credentials.some(
           (credential) => credential.status === "verified",

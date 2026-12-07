@@ -96,6 +96,9 @@ export function AttachmentsPanel({
         purpose,
         targetId,
         publicConsent: data.has("publicConsent"),
+        ...(purpose === "portfolio"
+          ? { portfolioKind: data.get("portfolioKind") }
+          : {}),
       });
       setMessage("Archivo guardado.");
       await load();
@@ -184,10 +187,18 @@ export function AttachmentsPanel({
             />
           </Field>
           {purpose === "portfolio" && (
-            <label>
-              <input type="checkbox" name="publicConsent" required /> Autorizo
-              publicar esta imagen como parte de mi portafolio.
-            </label>
+            <>
+              <Field label="Tipo de imagen">
+                <select name="portfolioKind" defaultValue="work">
+                  <option value="work">Proyecto realizado</option>
+                  <option value="photo">Foto de la galería</option>
+                </select>
+              </Field>
+              <label>
+                <input type="checkbox" name="publicConsent" required /> Autorizo
+                publicar esta imagen como parte de mi portafolio.
+              </label>
+            </>
           )}
           <Button disabled={busy || !user?.emailVerified}>
             {busy ? "Cargando…" : "Subir archivo"}

@@ -12,10 +12,10 @@ import { StoreProvider, useStore } from "@/domain/store";
 import { roleNames, type Language, type Role } from "@/domain/types";
 import { rolePortal, workspaceHref } from "@/lib/portals";
 import {
-  categories,
+  publicCategories as categories,
   serviceName,
-  subcategories,
-  services,
+  publicSubcategories as subcategories,
+  publicServices as services,
 } from "@/data/catalog";
 import { navigate, useRoute } from "@/lib/navigation";
 import {

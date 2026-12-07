@@ -36,6 +36,7 @@ export const statusLabels: Record<string, string> = {
   inactive: "Inactivo",
   post: "Post",
   news: "Noticia",
+  update: "Actualización",
   review: "Reseña",
 };
 export function TextField({
@@ -450,11 +451,13 @@ export function ContentPanel({
     post: "Crear post",
     review: "Registrar reseña",
     news: "Crear noticia",
+    update: "Registrar actualización",
   };
   const pluralLabels: Record<string, string> = {
     post: "Posts",
     review: "Reseñas",
     news: "Noticias",
+    update: "Actualizaciones",
   };
   function create(contentType: string) {
     setType(contentType);
@@ -473,7 +476,7 @@ export function ContentPanel({
             Selecciona qué vas a guardar para {workspace.project.nap.name}.
           </p>
           <div className="flex flex-wrap gap-3">
-            {["post", "review", "news"].map((t) => (
+            {["post", "review", "news", "update"].map((t) => (
               <Button
                 key={t}
                 variant={t === "post" ? "default" : "outline"}
@@ -494,12 +497,12 @@ export function ContentPanel({
           {savedMessage}
         </p>
       )}
-      <Panel title="Posts, Reviews y Noticias">
+      <Panel title="Publicaciones, reseñas, noticias y actualizaciones">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">
           Consultar registros guardados
         </p>
         <div className="mb-5 flex flex-wrap gap-3">
-          {["post", "review", "news"].map((t) => (
+          {["post", "review", "news", "update"].map((t) => (
             <Button
               key={t}
               variant={type === t ? "default" : "outline"}
@@ -641,7 +644,9 @@ export function ContentPanel({
                   ? "Guardar post"
                   : type === "review"
                     ? "Guardar reseña"
-                    : "Guardar noticia"
+                    : type === "news"
+                      ? "Guardar noticia"
+                      : "Guardar actualización"
               }
               reset={false}
               footerClassName="sticky -bottom-6 z-10 -mx-6 -mb-6 border-t bg-white px-6 py-4"

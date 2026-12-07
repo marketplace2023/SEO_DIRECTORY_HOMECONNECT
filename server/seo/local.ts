@@ -1,5 +1,7 @@
 import type { DemoState, Professional } from "../../src/domain/types";
-import { categories, services } from "../../src/data/catalog";
+import { publicCategories as categories, publicServices as services, categoryAvailable } from "../../src/data/catalog";
+import { parseAreaQuery } from "../../src/domain/us-area";
+import { suspendedNow } from "../../src/domain/admin-operations";
 export const georgiaCities = [
   { slug: "atlanta", name: "Atlanta" },
   { slug: "lawrenceville", name: "Lawrenceville" },
@@ -48,11 +50,14 @@ export function georgiaPeople(state: DemoState) {
   return state.professionals.filter(
     (p) =>
       p.publication === "published" &&
+      !suspendedNow(p.suspension) &&
       /georgia/i.test(p.region) &&
       /estados unidos|united states|usa|us/i.test(p.country),
   );
 }
 export function cityPeople(state: DemoState, city: string, category?: string) {
+  const county = parseAreaQuery(city.replace(/-/g, " ")).area?.county;
+  if (category && !categoryAvailable(category, county)) return [];
   return georgiaPeople(state).filter(
     (p) =>
       (slugify(p.city) === city ||
@@ -116,7 +121,7 @@ export function renderLocal(
         entry?.description ||
         `Explore home services in ${city.name}, Georgia. Check declared service areas and request a project proposal.`;
       body = `<h1>${escapeHtml(title.replace(" | HOME CONNECT", ""))}</h1><p>${escapeHtml(entry?.content || description)}</p><nav>${entries
-        .filter((e) => e.published && e.city === city.slug && e.categoryId)
+        .filter((e) => e.published && e.city === city.slug && e.categoryId && cityPeople(state, city.slug, e.categoryId).length)
         .map(
           (e) =>
             `<a href="/georgia/${city.slug}/${e.categoryId}">${escapeHtml(categories.find((c) => c.id === e.categoryId)?.name.en)}</a>`,
@@ -141,7 +146,7 @@ export function renderLocal(
       description = person.bio.en;
       indexable =
         enabled && person.id.startsWith("pro-") && contact?.publish === true;
-      body = `<h1>${escapeHtml(person.name)}</h1><p>${escapeHtml(person.city)}, Georgia · ${escapeHtml(categories.find((c) => c.id === person.categoryId)?.name.en)}</p><p>${escapeHtml(person.bio.en)}</p><h2>Service areas</h2><p>${escapeHtml(person.coverage.join(", "))}</p>${contact?.publish ? `<h2>Contact information</h2><p>${escapeHtml(contact.telephone || "")}</p><p>${escapeHtml(contact.address || "")}</p>` : ""}<h2>Services</h2><ul>${person.serviceIds.map((id) => `<li>${escapeHtml(services.find((s) => s.id === id)?.name.en || id)}</li>`).join("")}</ul><a class="button" href="/#/quote?professional=${encodeURIComponent(person.id)}">Request a proposal</a><p>A request is not a confirmed appointment or signed work agreement.</p>`;
+      body = `<h1>${escapeHtml(person.name)}</h1><p>${escapeHtml(person.city)}, Georgia · ${escapeHtml(categories.find((c) => c.id === person.categoryId)?.name.en)}</p><p>${escapeHtml(person.bio.en)}</p><h2>Service areas</h2><p>${escapeHtml(person.coverage.join(", "))}</p>${contact?.publish ? `<h2>Contact information</h2><p>${escapeHtml(contact.telephone || "")}</p><p>${escapeHtml(contact.address || "")}</p>` : ""}<h2>Services</h2><ul>${services.filter((service) => person.serviceIds.includes(service.id)).map((service) => `<li>${escapeHtml(service.name.en)}</li>`).join("")}</ul><a class="button" href="/#/quote?professional=${encodeURIComponent(person.id)}&amp;source=directory">Request a proposal</a><p>A request is not a confirmed appointment or signed work agreement.</p>`;
       if (indexable && contact.telephone && contact.address)
         schema.push({
           "@context": "https://schema.org",

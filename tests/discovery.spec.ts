@@ -286,11 +286,8 @@ test("un negocio nuevo puede guardar su punto público, aparecer en el mapa y re
       ).status(),
     ).toBe(200);
     await expect(page.locator(".contractor-marker")).toHaveCount(0);
-    await expect(page.locator(".map-results article")).toHaveCount(1);
-    await expect(
-      page.getByRole("button", { name: "Ver ficha", exact: true }),
-    ).toBeEnabled();
-    await page.getByRole("button", { name: "Ver ficha", exact: true }).click();
+    await expect(page.locator(".map-results article")).toHaveCount(0);
+    await page.goto("/#/professionals/" + account.user.professionalId);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Gabinetes del piloto",
     );

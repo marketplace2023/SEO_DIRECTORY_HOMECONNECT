@@ -13,7 +13,13 @@ export type Role =
   | "admin";
 export type EvidenceState = "declared" | "pending" | "verified" | "rejected";
 export type PublicationState = "published" | "draft";
-export type Category = {
+export type CatalogVisibility = {
+  status?: "active" | "inactive" | "hidden";
+  sortOrder?: number;
+  counties?: string[];
+  createdAt?: string;
+};
+export type Category = CatalogVisibility & {
   id: string;
   name: Localized;
   reference: number;
@@ -25,7 +31,7 @@ export type Category = {
   concept?: Localized;
   when?: Localized;
 };
-export type Subcategory = {
+export type Subcategory = CatalogVisibility & {
   id: string;
   categoryId: string;
   name: Localized;
@@ -33,7 +39,7 @@ export type Subcategory = {
   concept?: Localized;
   when?: Localized;
 };
-export type Service = {
+export type Service = CatalogVisibility & {
   id: string;
   categoryId: string;
   subcategoryId: string;
@@ -74,8 +80,12 @@ export type Professional = {
   rating: number;
   img: string;
   bio: Localized;
+  publicProfile?: import("./public-profile").PublicProfileDetails;
+  company?: import("./contractor-settings").PrivateCompany;
+  suspension?: import("./admin-operations").Suspension;
   socialLinks?: SocialLinks;
   vip?: boolean;
+  vipWindows?: { start: string; end: string }[];
   vipRequested?: boolean;
   publication: PublicationState;
   credentials: {
@@ -84,8 +94,15 @@ export type Professional = {
     status: EvidenceState;
     reference: string;
     note: string;
+    details?: import("./credentials").CredentialDetails;
+    review?: { decision: import("./credentials").CredentialDecision; at: string };
   }[];
-  portfolio: { id: string; title: Localized; image: string }[];
+  portfolio: {
+    id: string;
+    title: Localized;
+    image: string;
+    kind?: "work" | "photo";
+  }[];
 };
 export type QuoteRequest = {
   id: string;
@@ -96,11 +113,14 @@ export type QuoteRequest = {
   serviceId: string;
   professionalId?: string;
   location: string;
+  assignedArea?: string;
   description: string;
   budget: number | null;
   date: string;
   createdAt: string;
   publicAt?: string;
+  origin?: import("./lead-distribution").LeadOrigin;
+  lead?: import("./lead-distribution").LeadMetadata;
   status: "open" | "awarded" | "cancelled";
 };
 export type Proposal = {
@@ -125,7 +145,10 @@ export type Project = {
   professionalId: string;
   amount: number;
   status: "active" | "completed";
-  milestones: { id: string; title: Localized; done: boolean }[];
+  createdAt?: string;
+  milestones: { id: string; title: Localized; done: boolean; due?: string }[];
+  plan?: import("./project-tracking").ProjectPlan;
+  updates?: import("./project-tracking").ProjectUpdate[];
 };
 export type Message = {
   ownerName?: string;
@@ -134,6 +157,8 @@ export type Message = {
   ownerId?: string;
   sender: "owner" | "contractor";
   text: string;
+  reviewProjectId?: string;
+  billing?: { projectId: string; invoiceId: string };
   createdAt: string;
 };
 export type Material = {
@@ -148,12 +173,15 @@ export type AuditEvent = {
   id: string;
   at: string;
   actor: Role;
+  actorId?: string;
   action: string;
   entityId: string;
 };
 export type DemoState = {
   version: 1;
   seedRevision?: number;
+  credentialAlertDays?: number;
+  territory?: import("./coverage-network").Territory;
   estimating?: Estimating;
   professionals: Professional[];
   requests: QuoteRequest[];

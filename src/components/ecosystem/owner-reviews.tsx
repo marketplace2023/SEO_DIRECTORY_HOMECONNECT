@@ -10,11 +10,12 @@ import {
 import { useStore } from "@/domain/store";
 import { useAuth } from "@/auth/auth-provider";
 import type { Language } from "@/domain/types";
+import { reviewCriteria, type ReviewScores } from "@/domain/reputation";
 import { apiRequest } from "@/lib/http";
 import { copy } from "./primitives";
 import "./owner-approvals.css";
 import "./owner-reviews.css";
-type Scores = { quality: number; timing: number; communication: number };
+type Scores = ReviewScores;
 type Review = {
   id: string;
   projectId: string;
@@ -80,11 +81,9 @@ export function OwnerReviews({ language }: { language: Language }) {
     r = row?.review,
     project = projects.find((p) => p.id === row?.id),
     person = state.professionals.find((p) => p.id === row?.pid);
-  const aspects = [
-    ["quality", t("Calidad del trabajo", "Work quality")],
-    ["timing", t("Cumplimiento de tiempos", "Timeliness")],
-    ["communication", t("Comunicación", "Communication")],
-  ] as const;
+  const aspects = reviewCriteria.map(
+    ([key, es, en]) => [key, t(es, en)] as const,
+  );
   const status = (v: Review["status"]) =>
     v === "published"
       ? t("Publicada", "Published")
@@ -112,7 +111,9 @@ export function OwnerReviews({ language }: { language: Language }) {
           rating: Number(data.get("rating")),
           text: String(data.get("text")),
           aspects: Object.fromEntries(
-            aspects.map(([key]) => [key, Number(data.get(key))]),
+            aspects.flatMap(([key]) =>
+              data.get(key) ? [[key, Number(data.get(key))]] : [],
+            ),
           ),
         };
         if (r)
@@ -400,7 +401,12 @@ export function OwnerReviews({ language }: { language: Language }) {
                             {label}
                             <select
                               name={k}
-                              required
+                              required={
+                                k === "rating" ||
+                                k === "quality" ||
+                                k === "timing" ||
+                                k === "communication"
+                              }
                               defaultValue={
                                 k === "rating"
                                   ? (r?.rating ?? "")
@@ -467,14 +473,17 @@ export function OwnerReviews({ language }: { language: Language }) {
                     <dt>{t("Estado", "Status")}</dt>
                     <dd>{status(r.status)}</dd>
                     {r.aspects &&
-                      aspects.map(([key, label]) => (
-                        <div className="rv-aspect" key={key}>
-                          <dt>{label}</dt>
-                          <dd className="rv-stars">
-                            {"★".repeat(r.aspects![key])} · {r.aspects![key]}/5
-                          </dd>
-                        </div>
-                      ))}
+                      aspects
+                        .filter(([key]) => r.aspects?.[key] !== undefined)
+                        .map(([key, label]) => (
+                          <div className="rv-aspect" key={key}>
+                            <dt>{label}</dt>
+                            <dd className="rv-stars">
+                              {"★".repeat(r.aspects?.[key] ?? 0)} ·{" "}
+                              {r.aspects?.[key]}/5
+                            </dd>
+                          </div>
+                        ))}
                   </dl>
                   <blockquote>{r.text}</blockquote>
                   {r.reply && (

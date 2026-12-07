@@ -13,6 +13,7 @@ import {
   PiChatCircleDots,
 } from "react-icons/pi";
 import { useStore } from "@/domain/store";
+import { projectProgress } from "@/domain/project-tracking";
 import { categories } from "@/data/catalog";
 import type { Language, Project } from "@/domain/types";
 import { copy, Empty } from "./primitives";
@@ -21,7 +22,7 @@ import "./owner-projects.css";
 type Phase = "active" | "progress" | "completed";
 function phase(p: Project): Phase {
   if (p.status === "completed") return "completed";
-  return p.milestones.some((m) => m.done) ? "progress" : "active";
+  return projectProgress(p) > 0 ? "progress" : "active";
 }
 export function OwnerProjects({ language }: { language: Language }) {
   const { state } = useStore(),
@@ -137,12 +138,7 @@ export function OwnerProjects({ language }: { language: Language }) {
               ),
               status = phase(p),
               done = p.milestones.filter((m) => m.done).length;
-            const progress =
-              p.status === "completed"
-                ? 100
-                : p.milestones.length
-                  ? Math.round((100 * done) / p.milestones.length)
-                  : null;
+            const progress = projectProgress(p);
             const href =
               "#/workspace/owner/projects/" + encodeURIComponent(p.id);
             return (

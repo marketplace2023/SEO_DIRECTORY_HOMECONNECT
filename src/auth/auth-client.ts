@@ -30,16 +30,17 @@ export async function authRequest<T>(path: string, body?: unknown): Promise<T> {
   });
   const data = await response.json();
   if (!response.ok)
-    throw new Error(
+    throw Object.assign(new Error(
       data.error || "No se pudo conectar con el servicio de cuentas.",
-    );
+    ), { status: response.status, secondFactor: data.secondFactor === true });
   return data;
 }
 export const loginAccount = (
   email: string,
   password: string,
   application: string,
-) => authRequest<AuthSession>("login", { email, password, application });
+  code?: string,
+) => authRequest<AuthSession>("login", { email, password, application, code });
 export const registerAccount = (input: RegisterInput) =>
   authRequest<AuthSession>("register", input);
 export const loadAccount = () => authRequest<{ user: AuthUser }>("me");

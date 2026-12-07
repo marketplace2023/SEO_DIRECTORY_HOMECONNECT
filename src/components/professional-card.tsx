@@ -10,6 +10,7 @@ import { useAuth } from "@/auth/auth-provider";
 import { useStore } from "@/domain/store";
 import { Badge } from "@/components/ui/badge";
 import type { Language, Professional } from "@/domain/types";
+import { profilePhoto } from "@/domain/public-profile";
 import type { ReactNode } from "react";
 import "@/styles/professional-cards.css";
 
@@ -53,7 +54,12 @@ export function ProfessionalCard({
           onClick={onOpen}
           aria-label={`${details}: ${person.name}`}
         >
-          <img src={person.img} alt="" loading="lazy" decoding="async" />
+          <img
+            src={profilePhoto(person)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
         </button>
         <Badge variant="secondary" className="professional-card-badge">
           {person.id.startsWith("pro-") ? "HOME CONNECT" : "DEMO"}

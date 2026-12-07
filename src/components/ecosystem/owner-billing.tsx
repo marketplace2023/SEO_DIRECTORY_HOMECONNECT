@@ -15,13 +15,13 @@ import { apiRequest } from "@/lib/http";
 import { downloadPdf, exportInvoice } from "@/lib/contractor-documents";
 import { copy } from "./primitives";
 import "./owner-billing.css";
-export function OwnerBilling({ language }: { language: Language }) {
+export function OwnerBilling({ language, projectId, invoiceId }: { language: Language; projectId?: string; invoiceId?: string }) {
   const { state } = useStore(),
     t = copy(language),
-    [scope, setScope] = useState(""),
+    [scope, setScope] = useState(projectId ?? ""),
     [status, setStatus] = useState("all"),
     [tab, setTab] = useState("invoices"),
-    [picked, setPicked] = useState(""),
+    [picked, setPicked] = useState(invoiceId ?? ""),
     [records, setRecords] = useState<Record<string, ClientEstimate>>({}),
     [version, setVersion] = useState(0),
     [loading, setLoading] = useState(true),
@@ -384,6 +384,7 @@ export function OwnerBilling({ language }: { language: Language }) {
                   )?.name
                 }
               </p>
+              {current.inv.concept && <p>{current.inv.concept}</p>}
               {records[current.project.id]?.valuations
                 .find((v) => v.id === current.inv.valuationId)
                 ?.lines.map((l) => (

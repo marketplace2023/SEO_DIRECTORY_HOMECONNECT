@@ -571,3 +571,20 @@ a.profile-social-item:focus-visible {
   color: #737b85;
   background: #f8f9fa;
 }
+.public-profile-sidebar .profile-social-grid { gap: 5px; }
+.public-profile-sidebar .profile-social-item {
+  gap: 5px;
+  padding: 5px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.public-profile-sidebar .profile-social-icon {
+  width: 21px;
+  height: 21px;
+  font-size: 15px;
+}
+@media (min-width: 1080px) {
+  .public-profile-sidebar .profile-social-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

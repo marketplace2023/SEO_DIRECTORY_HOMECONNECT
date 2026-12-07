@@ -17,10 +17,11 @@ export function AccountClosure({ language }: { language: Language }) {
     const password = String(
       new FormData(event.currentTarget).get("password") || "",
     );
+    const code = String(new FormData(event.currentTarget).get("code") || "");
     setBusy(true);
     setError("");
     try {
-      await closeAccount(password);
+      await closeAccount(password, code);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -36,7 +37,7 @@ export function AccountClosure({ language }: { language: Language }) {
           "Closing your account permanently ends your access and signs you out of all sessions.",
         )}
       </p>
-      {user?.role === "contractor" && (
+      {user?.role === "contractor" && !user.team && (
         <p>
           {t(
             "Tu ficha dejará de aparecer en el directorio público.",
@@ -60,6 +61,10 @@ export function AccountClosure({ language }: { language: Language }) {
               autoFocus
             />
           </label>
+          {user?.mfaEnabled && <label>
+            {t("Código de autenticación o recuperación", "Authentication or recovery code")}
+            <Input name="code" autoComplete="one-time-code" maxLength={48} required />
+          </label>}
           {error && <p role="alert">{error}</p>}
           <div className="eco-actions">
             <Button

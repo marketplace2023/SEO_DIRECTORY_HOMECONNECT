@@ -114,6 +114,8 @@ export type Invoice = {
   valuationId?: string;
   issuedAt: string;
   dueDate?: string;
+  concept?: string;
+  sentAt?: string;
   grossCents: number;
   retainedCents: number;
   dueCents: number;
@@ -128,8 +130,10 @@ export type Invoice = {
 
 export type Estimate = {
   id: string;
+  sample?: boolean;
   title: string;
   requestId: string;
+  contactId?: string;
   measurements: Measurement[];
   budget?: Budget;
   agreement?: string;

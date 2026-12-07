@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { leadOrigin } from "./lead-distribution";
 
 export const guestContactSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -15,4 +16,5 @@ export const quoteInputSchema = z.object({
   description: z.string().trim().min(1).max(3000),
   budget: z.number().nonnegative().nullable(),
   date: z.string().max(10),
+  origin: leadOrigin.optional(),
 });

@@ -1,8 +1,9 @@
 import { isUsProfessional } from "@/domain/us-area";
+import type { LeadOrigin } from "@/domain/lead-distribution";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/auth/auth-provider";
 import { PiArrowRight, PiArrowUpRight, PiImage } from "react-icons/pi";
-import { categories, services } from "@/data/catalog";
+import { publicCategories as categories, publicServices as services } from "@/data/catalog";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { navigate, type Route } from "@/lib/navigation";
@@ -47,27 +48,25 @@ export function RequestPage({
       p.publication === "published" &&
       isUsProfessional(p),
   );
+  const offers = services.filter((service) => !recipient || recipient.serviceIds.includes(service.id));
   const initial =
-    services.find(
-      (s) =>
-        s.id === (draft.serviceId || route.params.get("service")) &&
-        (!recipient || recipient.serviceIds.includes(s.id)),
-    ) ||
-    services.find((s) => s.id === recipient?.serviceIds[0]) ||
-    services.find(
-      (s) =>
-        s.categoryId === route.params.get("category") &&
-        (!recipient || recipient.serviceIds.includes(s.id)),
-    ) ||
-    services[0];
-  const [categoryId, setCategory] = useState(initial.categoryId);
-  const [serviceId, setService] = useState(initial.id);
+    offers.find((s) => s.id === (draft.serviceId || route.params.get("service"))) ||
+    offers.find((s) => s.categoryId === route.params.get("category")) ||
+    offers[0];
+  const [selectedCategory, setCategory] = useState(initial?.categoryId ?? "");
+  const [selectedService, setService] = useState(initial?.id ?? "");
+  const categoryId = offers.some((s) => s.categoryId === selectedCategory) ? selectedCategory : initial?.categoryId ?? "";
+  const available = offers.filter((s) => s.categoryId === categoryId);
+  const serviceId = available.some((s) => s.id === selectedService) ? selectedService : available[0]?.id ?? "";
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [posted, setPosted] = useState("");
   if (!user?.emailVerified || user.role !== "owner") return null;
+  if (!initial) return <Panel title={t("Sin servicios disponibles", "No available services")}>
+    <a className="text-link" href="#/catalog">{t("Consultar el catálogo", "Browse the catalog")}</a>
+  </Panel>;
   if (
     (route.params.has("professional") && !recipient) ||
     (route.params.has("service") &&
@@ -78,11 +77,6 @@ export function RequestPage({
       ))
   )
     return <Missing language={language} />;
-  const available = services.filter(
-    (s) =>
-      s.categoryId === categoryId &&
-      (!recipient || recipient.serviceIds.includes(s.id)),
-  );
   function addPhotos(additions: File[]) {
     if (!additions.length) return;
     if (
@@ -128,6 +122,12 @@ export function RequestPage({
       );
       return;
     }
+    const urlParams = new URLSearchParams(window.location.search);
+    const campaign = (key: string) => (route.params.get(key) ?? urlParams.get(key) ?? "").trim().toLowerCase();
+    let origin: LeadOrigin = recipient ? "profile" : "marketplace";
+    if (route.params.get("source") === "directory") origin = "directory";
+    else if (campaign("gclid") || ["paid", "cpc", "ppc", "paid_social"].includes(campaign("utm_medium"))) origin = "advertising";
+    else if (["google", "gbp", "google_business_profile"].includes(campaign("utm_source"))) origin = "google";
     const value = {
       title,
       location,
@@ -136,6 +136,7 @@ export function RequestPage({
       categoryId,
       serviceId,
       date: String(data.get("date")),
+      origin,
       ...(recipient ? { professionalId: recipient.id } : {}),
     };
     setBusy(true);
@@ -233,11 +234,11 @@ export function RequestPage({
                   onChange={(e) => {
                     setCategory(e.target.value);
                     setService(
-                      services.find((s) => s.categoryId === e.target.value)!.id,
+                      offers.find((s) => s.categoryId === e.target.value)?.id ?? "",
                     );
                   }}
                 >
-                  {categories.map((c) => (
+                  {categories.filter((c) => offers.some((s) => s.categoryId === c.id)).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name[language]}
                     </option>

@@ -1,0 +1,120 @@
+.clients-page .cp-title h1 {
+  flex: 1 1 220px;
+}
+.clients-page .cp-title {
+  flex-wrap: wrap;
+}
+.clients-page .cp-title .cp-button {
+  color: var(--cp-red);
+  background: white;
+  font-size: 0.8rem;
+}
+.clients-page .cp-table {
+  min-width: 370px;
+}
+.clients-page .cp-table button {
+  text-align: left;
+  min-width: 115px;
+}
+.clients-page .cp-panel > h2 {
+  min-height: 34px;
+}
+.clients-page .cp-detail-title {
+  flex-wrap: wrap;
+}
+.clients-page .cp-detail-title > div:nth-child(2) {
+  flex: 1;
+}
+.clients-page .cp-facts dt {
+  flex-basis: 95px;
+}
+.clients-page .cp-facts dd {
+  overflow-wrap: anywhere;
+}
+.clients-page .cp-badge[data-client-status="active"] {
+  background: #dcf3d7;
+  color: #245c27;
+}
+.clients-page .cp-badge[data-client-status="following"] {
+  background: #fff0bf;
+  color: #704800;
+}
+.clients-page .cp-badge[data-client-status="prospect"] {
+  background: #deeeff;
+  color: #174e85;
+}
+.cl-export {
+  position: relative;
+}
+.cl-export summary {
+  list-style: none;
+  cursor: pointer;
+}
+.cl-export summary::-webkit-details-marker {
+  display: none;
+}
+.cl-export div {
+  margin-top: 3px;
+}
+.cl-bottom {
+  display: grid;
+  grid-template-columns: minmax(235px, 0.9fr) minmax(0, 2fr);
+  gap: 9px;
+}
+.cl-bottom > .cp-panel {
+  align-self: start;
+}
+.cl-bottom small {
+  display: block;
+  margin-top: 7px;
+  color: #52616b;
+}
+.cl-bottom .cp-ring small {
+  margin-top: 0;
+}
+.cl-recent li {
+  align-items: baseline;
+}
+.cl-recent li svg {
+  color: var(--cp-red);
+  flex: none;
+  align-self: center;
+}
+.cl-recent li button {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.cl-recent li time {
+  margin-left: auto;
+}
+.cl-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.cl-fields label {
+  display: grid;
+  gap: 4px;
+}
+.cl-wide {
+  grid-column: 1/-1;
+}
+.cl-feedback {
+  padding: 8px 10px;
+  background: white;
+  border-radius: 6px;
+  border: 1px solid var(--cp-line);
+}
+.clients-page .cp-folder > div {
+  padding: 3px 6px;
+}
+@container (max-width: 710px) {
+  .cl-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 360px) {
+  .cl-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

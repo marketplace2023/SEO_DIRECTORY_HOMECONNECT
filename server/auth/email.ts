@@ -12,6 +12,7 @@ export class EmailService {
     account: StoredAccount,
     purpose: "verify" | "reset",
     application: string,
+    invitation: boolean | "portal" = false,
   ) {
     if (!process.env.SMTP_HOST && !this.local)
       throw Error("El envío de correo no está configurado.");
@@ -29,7 +30,7 @@ export class EmailService {
         account.id,
         purpose,
         new Date(
-          Date.now() + (purpose === "reset" ? 30 : 1440) * 60000,
+          Date.now() + (purpose === "reset" && !invitation ? 30 : 1440) * 60000,
         ).toISOString(),
       ],
     );
@@ -43,7 +44,7 @@ export class EmailService {
             "http://127.0.0.1:5175";
     const link = `${origin}/#/${purpose === "verify" ? "verify-email" : "reset-password"}?token=${token}&session=${encodeURIComponent(account.namespace)}`;
     const subject =
-      purpose === "verify"
+      invitation === "portal" ? "Invitación a HOME CONNECT" : invitation ? "Invitación al equipo de HOME CONNECT" : purpose === "verify"
         ? "Confirma tu correo en HOME CONNECT"
         : "Restablece tu contraseña de HOME CONNECT";
     const record = {
@@ -85,6 +86,7 @@ export class EmailService {
         JSON.stringify(this.local ? record : { ...record, text: undefined }),
       ],
     );
+    return record.status;
   }
   async consume(token: string, purpose: "verify" | "reset") {
     const result = await this.db.sql.query<{

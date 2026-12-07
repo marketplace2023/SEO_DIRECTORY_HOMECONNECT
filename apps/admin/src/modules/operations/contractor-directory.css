@@ -1,0 +1,31 @@
+.contractor-directory .owner-person img {
+  width: 40px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 5px;
+  flex: none;
+}
+.contractor-directory .owner-person small {
+  display: block;
+  color: #536371;
+  white-space: nowrap;
+}
+.contractor-directory .owner-main .adm-table-scroll td:last-child {
+  min-width: 65px;
+}
+.contractor-directory-links,
+.contractor-account-actions,
+.contractor-publication-actions {
+  margin-top: 9px;
+}
+.contractor-account-actions,
+.contractor-publication-actions {
+  border-top: 1px solid #edf0f3;
+  padding-top: 9px;
+}
+.contractor-publication-actions > span {
+  font-size: 0.75rem;
+}
+.contractor-directory .owner-controls select {
+  max-width: 100%;
+}

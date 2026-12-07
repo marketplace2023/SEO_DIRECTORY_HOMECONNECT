@@ -22,6 +22,8 @@ export type ContractorActivity = LeadVisit & {
   requestId: string;
   title: string;
   kind: (typeof agendaKinds)[number];
+  contactId?: string;
+  savedAt?: string;
 };
 
 export type LeadRecord = {
@@ -45,4 +47,17 @@ export type CrmContact = {
   phone: string;
   notes: string;
   updatedAt: string;
+  company?: string;
+  location?: string;
+  status?: (typeof clientStatuses)[number];
+  ownerId?: string;
+  createdAt?: string;
+  history?: { id: string; text: string; createdAt: string }[];
 };
+
+export const clientStatuses = [
+  "active",
+  "following",
+  "inactive",
+  "prospect",
+] as const;

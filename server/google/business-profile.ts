@@ -8,6 +8,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Database } from "../database/database";
 import type { AuthUser } from "../../src/auth/types";
 import { z } from "zod";
+import { marketingRanges } from "../../src/domain/marketing";
+import { googlePerformance } from "./performance";
 const scope = "https://www.googleapis.com/auth/business.manage";
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -133,6 +135,10 @@ export class GoogleBusiness {
     await this.db.sql.query(
       "UPDATE google_business_connection SET data=data-'locations'-'syncedAt' WHERE data ? 'syncedAt' AND (data->>'syncedAt')::timestamptz < now()-interval '24 hours'",
     );
+  }
+  async hasActiveProfile(namespace: string, accountId: string) {
+    const connection = await this.connection(namespace, accountId);
+    return Boolean(connection?.selected && !connection.issue);
   }
   private async connection(
     namespace: string,
@@ -356,6 +362,46 @@ export class GoogleBusiness {
       });
       return true;
     }
+    if (req.method === "GET" && url.pathname === "/api/google/performance") {
+      const range = marketingRanges.find(
+        (days) => String(days) === url.searchParams.get("days"),
+      );
+      if (!range) {
+        send(400, { error: "El período solicitado no está disponible." });
+        return true;
+      }
+      if (
+        !config.configured ||
+        !user.emailVerified ||
+        !connection?.selected ||
+        !/^locations\/\d+$/.test(connection.selected)
+      ) {
+        send(409, {
+          error: "Vincula una ficha autorizada en Google Business Profile.",
+        });
+        return true;
+      }
+      try {
+        const token = await this.access(namespace, user.id, connection);
+        send(
+          200,
+          await googlePerformance(
+            connection.selected,
+            range,
+            { Authorization: "Bearer " + token },
+            googleFetch,
+          ),
+        );
+      } catch (cause) {
+        send(502, {
+          error:
+            cause instanceof GoogleFailure
+              ? cause.message
+              : "No se pudieron consultar las métricas de Google.",
+        });
+      }
+      return true;
+    }
     if (!user.emailVerified) {
       send(403, { error: "Confirma tu email antes de conectar Google." });
       return true;
@@ -467,7 +513,7 @@ export class GoogleBusiness {
         for (let page = 0; page < 20; page++) {
           const query = new URLSearchParams({
             readMask:
-              "name,title,phoneNumbers,websiteUri,storefrontAddress,serviceArea,regularHours,metadata",
+              "name,title,phoneNumbers,websiteUri,storefrontAddress,serviceArea,regularHours,metadata,openInfo,latlng",
             pageSize: "100",
             ...(pageToken ? { pageToken } : {}),
           });

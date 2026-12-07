@@ -368,6 +368,18 @@ test("SEO API: importación validada y competidores separados del negocio propio
   expect(new Set(snapshot.runs.map((run: SeoRun) => run.targetId)).size).toBe(
     2,
   );
+  const dashboard = await request.get(
+    `http://127.0.0.1:5197/api/seo/directory-dashboard?session=${demoSession}`,
+    { headers },
+  );
+  expect(dashboard.ok()).toBe(true);
+  const { observations } = await dashboard.json();
+  expect(observations).toHaveLength(1);
+  expect(observations[0]).toMatchObject({
+    professionalId: "ruiz",
+    keyword: input.keyword,
+    points: run.points.map(({ row, column, rank }) => ({ row, column, rank })),
+  });
   expect(snapshot.reputation.average).toBeNull();
 });
 

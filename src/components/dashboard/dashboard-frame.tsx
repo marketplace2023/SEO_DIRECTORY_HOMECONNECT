@@ -29,6 +29,9 @@ export function DashboardFrame({
   active,
   path,
   sidebarIdentity,
+  dashboardTheme,
+  notices,
+  toolbar,
   children,
 }: {
   application: "contractor" | "admin";
@@ -40,6 +43,9 @@ export function DashboardFrame({
   active: string;
   path: string;
   sidebarIdentity?: ReactNode;
+  dashboardTheme?: "light" | "dark";
+  notices?: ReactNode;
+  toolbar?: ReactNode;
   children: ReactNode;
 }) {
   const { user, logout } = useAuth(),
@@ -50,6 +56,7 @@ export function DashboardFrame({
     <div
       className={`portal-application portal-${application}${open ? " sidebar-open" : ""}`}
       data-application={application}
+      data-theme={dashboardTheme}
     >
       <header className="portal-header">
         <div className="site-container portal-header-inner">
@@ -66,10 +73,12 @@ export function DashboardFrame({
             <Icon />
             {title}
           </span>
+          {toolbar}
           <div className="portal-header-actions">
-            {application === "contractor" && user && (
+            {application === "contractor" && user && user.contractorPreferences?.inApp !== false && (
               <GoogleNotice key={user.id} language={language} />
             )}
+            {notices}
             <label>
               <span className="sr-only">Idioma / Language</span>
               <select

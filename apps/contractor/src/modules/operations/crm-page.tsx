@@ -61,12 +61,18 @@ export function CrmPage({ language }: { language: Language }) {
   );
   const jobs = new Map(projects.map((project) => [project.requestId, project]));
   const records = new Map(data?.records.map((item) => [item.requestId, item]));
+  const linkedContacts = new Map(
+    data?.contacts
+      .filter((item) => item.ownerId)
+      .map((item) => [item.ownerId, item]),
+  );
   const entries = related
     .map((request) => {
       const record = records.get(request.id),
         quote = quotes.get(request.id),
         job = jobs.get(request.id);
       const name =
+        linkedContacts.get(request.ownerId)?.name ??
         data?.owners[request.id] ??
         state.messages.find(
           (message) =>
@@ -112,7 +118,9 @@ export function CrmPage({ language }: { language: Language }) {
   );
   const manualClients = scope
     ? []
-    : (data?.contacts ?? []).filter((contact) => matches(contact.name));
+    : (data?.contacts ?? []).filter(
+        (contact) => !contact.ownerId && matches(contact.name),
+      );
   const focused =
     scoped.find(({ request }) => request.id === pick) ?? scoped[0];
   const manual = manualClients.find((contact) => contact.id === pick);
@@ -120,7 +128,11 @@ export function CrmPage({ language }: { language: Language }) {
     [
       PiUsers,
       t("Clientes registrados", "Registered clients"),
-      clients.size + (scope ? 0 : (data?.contacts?.length ?? 0)),
+      clients.size +
+        (scope
+          ? 0
+          : (data?.contacts ?? []).filter((contact) => !contact.ownerId)
+              .length),
     ],
     [PiStack, t("Oportunidades", "Opportunities"), scoped.length],
     [

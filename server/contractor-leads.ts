@@ -6,6 +6,7 @@ import type { DemoState } from "../src/domain/types";
 import {
   agendaKinds,
   agendaStatuses,
+  clientStatuses,
   type ContractorActivity,
   type CrmContact,
   type LeadRecord,
@@ -50,6 +51,7 @@ const command = z.discriminatedUnion("action", [
     action: z.literal("activity"),
     id: z.uuid(),
     requestId: z.union([requestId, z.literal("")]),
+    contactId: z.uuid().optional(),
     title: z.string().trim().min(2).max(140),
     kind: z.enum(agendaKinds),
     ...schedule,
@@ -70,6 +72,16 @@ const command = z.discriminatedUnion("action", [
       .trim()
       .regex(/^[0-9+(). -]{0,32}$/),
     notes: z.string().trim().max(1500),
+    company: z.string().trim().max(120).optional(),
+    location: z.string().trim().max(180).optional(),
+    status: z.enum(clientStatuses).optional(),
+    ownerId: z.string().min(1).max(100).optional(),
+    projectId: z.string().min(1).max(100).optional(),
+  }),
+  z.object({
+    action: z.literal("contact-note"),
+    id: z.uuid(),
+    text: z.string().trim().min(1).max(1500),
   }),
 ]);
 
@@ -107,8 +119,19 @@ export async function contractorLeadRoute(
   const contactKey = "contractor:contacts:" + professionalId;
   const agendaKey = "contractor:agenda:" + professionalId;
   const canAccess = (id: string) => eligible.has(id) || quoted.has(id);
+  const canLinkOwner = (id: string) =>
+    state.requests.some(
+      (request) =>
+        request.ownerId === id &&
+        (quoted.has(request.id) ||
+          (eligible.has(request.id) &&
+            request.professionalId === professionalId)),
+    );
   const records = await readSetting<LeadRecord[]>(db, namespace, key, []);
   if (method === "GET") {
+    const fullContacts = may(user, ["crm", "clients", "leads"]);
+    const visibleRecords = may(user, ["leads", "crm", "agenda", "requests"]);
+    const contacts = await readSetting<CrmContact[]>(db, namespace, contactKey, []);
     const owners = Object.fromEntries(
       state.requests.flatMap((request) => {
         if (
@@ -124,17 +147,17 @@ export async function contractorLeadRoute(
       }),
     );
     send(200, {
-      records: records.filter(
+      records: visibleRecords ? records.filter(
         (record) =>
           eligible.has(record.requestId) || quoted.has(record.requestId),
-      ),
+      ) : [],
       owners,
-      contacts: await readSetting<CrmContact[]>(db, namespace, contactKey, []),
-      activities: (
+      contacts: fullContacts ? contacts : contacts.map(({ id, name, company, ownerId }) => ({ id, name, company, ownerId })),
+      activities: may(user, ["agenda", "crm", "clients", "projects"]) ? (
         await readSetting<ContractorActivity[]>(db, namespace, agendaKey, [])
       ).filter(
         (activity) => !activity.requestId || canAccess(activity.requestId),
-      ),
+      ) : [],
     });
     return;
   }
@@ -167,12 +190,34 @@ export async function contractorLeadRoute(
       send(404, { error: "Actividad o proyecto no disponible." });
       return;
     }
+    if (input.action === "activity" && input.contactId) {
+      const contacts = await readSetting<CrmContact[]>(
+        db,
+        namespace,
+        contactKey,
+        [],
+      );
+      const contact = contacts.find((entry) => entry.id === input.contactId);
+      const linkedRequest = state.requests.find(
+        (entry) => entry.id === input.requestId,
+      );
+      if (
+        !contact ||
+        (linkedRequest && contact.ownerId !== linkedRequest.ownerId)
+      ) {
+        send(409, {
+          error: "El contacto debe corresponder al proyecto seleccionado.",
+        });
+        return;
+      }
+    }
+    const savedAt = new Date().toISOString();
     let activity: ContractorActivity;
     if (input.action === "activity-status") {
-      activity = { ...current!, status: input.status };
+      activity = { ...current!, status: input.status, savedAt };
     } else {
       const { action, ...fields } = input;
-      activity = { ...fields, status: current?.status ?? "scheduled" };
+      activity = { ...fields, status: current?.status ?? "scheduled", savedAt };
     }
     await writeSetting(db, namespace, agendaKey, [
       ...list.filter((item) => item.id !== activity.id),
@@ -181,21 +226,80 @@ export async function contractorLeadRoute(
     send(200, { activity });
     return;
   }
-  if (input.action === "contact") {
-    const { action, ...fields } = input;
+  if (input.action === "contact" || input.action === "contact-note") {
     const contacts = await readSetting<CrmContact[]>(
       db,
       namespace,
       contactKey,
       [],
     );
-    const contact = { ...fields, updatedAt: new Date().toISOString() };
+    const current = contacts.find((item) => item.id === input.id);
     if (
-      contacts.length >= 500 &&
-      !contacts.some((item) => item.id === contact.id)
+      input.action === "contact-note" &&
+      (!current || (current.history?.length ?? 0) >= 200)
     ) {
+      send(409, {
+        error: "Contacto no disponible o límite de notas alcanzado.",
+      });
+      return;
+    }
+    if (contacts.length >= 500 && !current) {
       send(409, { error: "El CRM alcanzó su límite de contactos." });
       return;
+    }
+    const now = new Date().toISOString();
+    let contact: CrmContact;
+    if (input.action === "contact-note") {
+      contact = {
+        ...current!,
+        updatedAt: now,
+        history: [
+          { id: randomUUID(), text: input.text, createdAt: now },
+          ...(current!.history ?? []),
+        ],
+      };
+    } else {
+      const { action, ...fields } = input;
+      const { projectId, ...contactFields } = fields;
+      if (projectId) {
+        const project = state.projects.find(
+          (entry) =>
+            entry.id === projectId && entry.professionalId === professionalId,
+        );
+        const request = state.requests.find(
+          (entry) => entry.id === project?.requestId,
+        );
+        if (
+          !request ||
+          (contactFields.ownerId && contactFields.ownerId !== request.ownerId)
+        ) {
+          send(404, { error: "Proyecto no disponible para este contacto." });
+          return;
+        }
+        contactFields.ownerId = request.ownerId;
+      }
+      if (
+        contactFields.ownerId &&
+        (!canLinkOwner(contactFields.ownerId) ||
+          (current?.ownerId && current.ownerId !== contactFields.ownerId) ||
+          contacts.some(
+            (item) =>
+              item.ownerId === contactFields.ownerId &&
+              item.id !== contactFields.id,
+          ))
+      ) {
+        send(409, {
+          error:
+            "Este cliente de Home Connect ya está vinculado o no está disponible.",
+        });
+        return;
+      }
+      contact = {
+        ...current,
+        ...contactFields,
+        createdAt: current?.createdAt ?? current?.updatedAt ?? now,
+        updatedAt: now,
+      };
     }
     await writeSetting(db, namespace, contactKey, [
       contact,
@@ -265,3 +369,4 @@ export async function contractorLeadRoute(
   ]);
   send(200, { record });
 }
+import { may } from "./security/contractor-access";
