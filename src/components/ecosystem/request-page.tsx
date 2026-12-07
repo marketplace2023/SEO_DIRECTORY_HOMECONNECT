@@ -266,6 +266,7 @@ export function RequestPage({
                 maxLength={160}
                 defaultValue={
                   draft.location ??
+                  route.params.get("location")?.slice(0, 160) ??
                   (recipient ? `${recipient.city}, ${recipient.country}` : "")
                 }
                 placeholder="Caracas, Venezuela"
@@ -309,7 +310,7 @@ export function RequestPage({
                 <Input
                   name="date"
                   type="date"
-                  defaultValue={draft.date ?? ""}
+                  defaultValue={draft.date ?? route.params.get("date") ?? ""}
                 />
               </Field>
             </div>

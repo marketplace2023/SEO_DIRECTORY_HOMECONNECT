@@ -2,6 +2,7 @@ import { useEffect, lazy, Suspense, type ReactNode } from "react";
 import { PiShieldCheck } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
 import { useStore } from "@/domain/store";
+import { verificationBadgeKinds, verificationBadgeNames } from "@/domain/credentials";
 import { DashboardFrame } from "@/components/dashboard/dashboard-frame";
 import { PageTitle } from "@/components/ecosystem/primitives";
 import { type Route } from "@/lib/navigation";
@@ -45,18 +46,52 @@ function MaintenanceNotice() {
   const { data } = useAdminOperations();
   return data?.configuration?.maintenance ? <aside className="adm-maintenance"><strong>Mantenimiento</strong><span>{data.configuration.maintenance}</span></aside> : null;
 }
-function AdminNotices({ pending }: { pending: number }) {
+function AdminNotices({ pending, language }: { pending: number; language: Language }) {
   const { data } = useAdminOperations();
+  const { state } = useStore();
   const rules = data?.configuration?.notifications ?? defaultPlatformConfiguration.notifications;
   const notices = [
     { name: "Documentos pendientes", count: pending, enabled: rules.verification, href: linkTo("verifications") },
     { name: "Tickets en espera", count: data?.tickets.filter(({ status }) => status === "open").length ?? 0, enabled: rules.support, href: linkTo("support", { view: "waiting" }) },
     { name: "Incidencias de Google Business Profile", count: data?.googleIssues ?? 0, enabled: rules.google, href: linkTo("local-seo") },
   ].filter(({ enabled }) => enabled);
+  const reviews = rules.verification
+    ? state.professionals.flatMap((person) =>
+        person.credentials.flatMap((document) => {
+          const kind = verificationBadgeKinds.find((key) => key === document.details?.kind);
+          if (!kind || document.status !== "pending" || !document.details) return [];
+          return [{
+            person,
+            document,
+            kind,
+            revision: document.details.revision,
+            href: linkTo("verifications", { professional: person.id, document: document.id }),
+          }];
+        }),
+      ).sort((a, b) => b.revision.localeCompare(a.revision)).slice(0, 5)
+    : [];
+  function closeMenu(event: React.MouseEvent<HTMLAnchorElement>) {
+    const menu = event.currentTarget.closest("details");
+    if (menu) menu.open = false;
+  }
   return <div className="adm-header-links">
     {notices.length > 0 && <details className="adm-notice-menu">
       <summary aria-label="Notificaciones administrativas"><PiBell />{notices.some(({ count }) => count > 0) && <i />}</summary>
-      <div>{notices.map(({ name, count, href }) => <a href={href} key={name} onClick={(e) => { const details = e.currentTarget.closest("details"); if (details) details.open = false; }}><span>{name}</span><strong>{count}</strong></a>)}</div>
+      <div>
+        {notices.map(({ name, count, href }) => <a href={href} key={name} onClick={closeMenu}><span>{name}</span><strong>{count}</strong></a>)}
+        {reviews.length > 0 && (
+          <section aria-label={language === "es" ? "Insignias pendientes de verificar" : "Badges pending verification"} className="adm-notice-credentials">
+            {reviews.map(({ document, person, kind, href }) => (
+              <a href={href} key={href} onClick={closeMenu}>
+                <span>
+                  <strong>{verificationBadgeNames[kind][language]} · {person.name}</strong>
+                  <small>{document.name[language]}</small>
+                </span>
+              </a>
+            ))}
+          </section>
+        )}
+      </div>
     </details>}
     <a href={linkTo("support")} aria-label="Ayuda y soporte"><PiQuestion /></a>
   </div>;
@@ -136,7 +171,7 @@ export function AdminLayout({
         }
         notices={
           selected === "admin" &&
-          !delegated && <AdminNotices pending={pending} />
+          !delegated && <AdminNotices pending={pending} language={language} />
         }
         sidebarIdentity={
           selected === "admin" && (

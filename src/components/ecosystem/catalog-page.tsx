@@ -15,15 +15,15 @@ import {
   serviceInCategory,
   serviceInSubcategory,
 } from "@/data/catalog";
-import { serviceScope } from "@/data/service-guides";
 import { normalize, type Language } from "@/domain/types";
 import { useStore } from "@/domain/store";
 import { navigate, type Route } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { categoryIcon, serviceIcon } from "@/components/category-icons";
+import { categoryIcon } from "@/components/category-icons";
+import { ServiceBox } from "@/components/service-box";
+import { ServiceGuideCard } from "./service-guide";
 import { BlurFade } from "@/components/ui/blur-fade";
 import { Button } from "@/components/ui/button";
-import { DirectionAwareHover } from "@/components/ui/direction-aware-hover";
 import { Input } from "@/components/ui/input";
 import { MagicCard } from "@/components/ui/magic-card";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -363,7 +363,7 @@ export function CatalogPage({
                 className="grid items-start gap-5 xl:grid-cols-2"
                 data-catalog-areas
               >
-                {groups.map((group, index) => {
+                {groups.map((group) => {
                   const items = services.filter((service) =>
                     serviceInSubcategory(service, group.id),
                   );
@@ -380,65 +380,19 @@ export function CatalogPage({
                         className="p-3 sm:p-4"
                         data-catalog-area={group.id}
                       >
-                        <DirectionAwareHover
-                          imageUrl={group.image}
-                          alt={group.name[language]}
-                          className="h-52! w-full! rounded-xl sm:h-56!"
-                          imageClassName="scale-[1.04]"
-                          childrenClassName="pointer-events-none text-sm font-semibold"
-                        >
-                          <span>{group.name[language]}</span>
-                        </DirectionAwareHover>
-                        <div className="px-2 pt-5 pb-2">
-                          <div className="mb-5 flex items-start gap-3">
-                            <span className="mt-0.5 text-xs font-semibold text-primary">
-                              0{index + 1}
-                            </span>
-                            <h3 className="flex-1 text-lg leading-6 font-semibold tracking-tight">
-                              {group.name[language]}
-                            </h3>
-                            <span className="mt-0.5 text-xs text-neutral-400">
-                              {items.length}
-                            </span>
+                        <div className="p-2">
+                          <h3 className="mb-4 text-lg font-semibold tracking-tight">
+                            {group.name[language]}
+                          </h3>
+                          <div className="grid grid-cols-2 gap-3">
+                            {items.map((service) => (
+                              <ServiceGuideCard
+                                key={service.id}
+                                service={service}
+                                language={language}
+                              />
+                            ))}
                           </div>
-                          <ul className="divide-y divide-neutral-100 xl:min-h-40">
-                            {items.map((service) => {
-                              const ServiceIcon = serviceIcon(service);
-                              return (
-                                <li key={service.id}>
-                                  <button
-                                    aria-label={service.name[language]}
-                                    className="service-tile group/row relative flex min-h-0! w-full items-center justify-between gap-4 rounded-none! border-0! bg-transparent! px-0! py-4! text-left hover:text-primary"
-                                    onClick={() =>
-                                      navigate(`/services/${service.id}`)
-                                    }
-                                  >
-                                    <span className="static! flex min-w-0 flex-col gap-1">
-                                      <strong className="text-sm leading-5 font-semibold text-neutral-800 group-hover/row:text-primary">
-                                        <ServiceIcon
-                                          className="mr-2 inline size-5 text-primary"
-                                          aria-hidden="true"
-                                        />
-                                        {service.name[language]}
-                                      </strong>
-                                      <span className="static! mt-0! text-sm! leading-6! text-neutral-600!">
-                                        {
-                                          (service.scope ??
-                                            serviceScope(service.id))?.[
-                                            language
-                                          ]
-                                        }
-                                      </span>
-                                    </span>
-                                    <PiArrowUpRight
-                                      aria-hidden="true"
-                                      className="static! size-4 shrink-0 text-neutral-400 transition-transform group-hover/row:translate-x-0.5 group-hover/row:-translate-y-0.5 group-hover/row:text-primary"
-                                    />
-                                  </button>
-                                </li>
-                              );
-                            })}
-                          </ul>
                           <Button
                             variant="secondary"
                             className="mt-5 h-10 w-full rounded-lg bg-neutral-100 text-xs"
@@ -515,56 +469,16 @@ export function CatalogPage({
                   {visible.length} {t("categorías", "categories")}
                 </span>
               </div>
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {visible.map((category) => {
-                  const CategoryIcon = categoryIcon(category.id);
-                  return (
-                    <MagicCard
-                      key={category.id}
-                      className="rounded-2xl"
-                      gradientFrom="var(--primary)"
-                      gradientTo="#ff8010"
-                      gradientColor="var(--brand-tint)"
-                      gradientOpacity={0.22}
-                    >
-                      <button
-                        className="catalog-category h-full w-full border-0! bg-transparent!"
-                        onClick={() => selectCategory(category.id)}
-                      >
-                        <img
-                          src={category.image}
-                          alt=""
-                          loading="lazy"
-                          width={376}
-                          height={332}
-                        />
-                        <h2 className="text-base! leading-6! font-semibold!">
-                          <CategoryIcon
-                            className="mr-2 inline size-5 text-primary"
-                            aria-hidden="true"
-                          />
-                          {category.name[language]}
-                        </h2>
-                        <p>{category.description[language]}</p>
-                        <span className="flex w-full items-center justify-between text-xs font-semibold text-primary">
-                          {t("Explorar servicios", "Explore services")}
-                          <PiArrowUpRight aria-hidden="true" />
-                        </span>
-                        <small>
-                          {published(category.id)
-                            ? t(
-                                "Con perfiles en Georgia",
-                                "Profiles in Georgia",
-                              )
-                            : t(
-                                "Sin oferta publicada en Georgia",
-                                "No published supply in Georgia",
-                              )}
-                        </small>
-                      </button>
-                    </MagicCard>
-                  );
-                })}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                {visible.map((category) => (
+                  <div key={category.id} data-catalog-category-tile={category.id}>
+                    <ServiceBox
+                      icon={categoryIcon(category.id)}
+                      name={category.name[language]}
+                      onClick={() => selectCategory(category.id)}
+                    />
+                  </div>
+                ))}
               </div>
               {!visible.length && (
                 <Empty

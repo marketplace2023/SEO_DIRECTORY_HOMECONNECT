@@ -8,7 +8,7 @@ test("catálogo: categorías, áreas y mapa conservan la selección", async ({
     "Revestimientos exteriores",
   );
   await expect(page.locator("[data-catalog-area]")).toHaveCount(2);
-  await expect(page.locator(".service-tile")).toHaveCount(5);
+  await expect(page.locator("[data-catalog-areas] .category-tile")).toHaveCount(5);
   const navigation = page.getByRole("navigation", {
     name: "Categorías del catálogo",
   });
@@ -57,7 +57,7 @@ test("catálogo móvil: selector, servicio y búsqueda sin resultados", async ({
     .selectOption("painting");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pintura");
   await page
-    .getByRole("button", { name: "Pintura de interiores", exact: true })
+    .getByRole("link", { name: "Pintura de interiores", exact: true })
     .click();
   await expect(page).toHaveURL(/services\/painting-1/);
   await page.goto("/#/catalog");
@@ -68,7 +68,7 @@ test("catálogo móvil: selector, servicio y búsqueda sin resultados", async ({
     page.getByRole("heading", { name: "No encontramos esa categoría" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
-  await expect(page.locator(".catalog-category")).toHaveCount(48);
+  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(49);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

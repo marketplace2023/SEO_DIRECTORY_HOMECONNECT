@@ -7,6 +7,7 @@ export function useMarketplaceOperations(location = "", placement = "marketplace
   const [data, setData] = useState<{
     ads: Pick<AdminAd, "id" | "title" | "professionalId">[];
     zips: CoverageZip[];
+    popularServiceIds?: string[];
     key?: string;
   }>({ ads: [], zips: [] });
   useEffect(() => {

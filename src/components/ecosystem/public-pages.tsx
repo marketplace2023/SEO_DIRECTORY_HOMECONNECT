@@ -3,7 +3,15 @@ import { isUsProfessional } from "@/domain/us-area";
 import { socialIcons } from "./contact-account-dialog";
 import { ProfessionalFilters } from "./professional-filters";
 import { PublicReviews } from "./pilot-panels";
-import { ProfileCoverage, ProfileTrust } from "./profile-public-details";
+import {
+  ProfileCoverage,
+  ProfileMap,
+  ProfileTrust,
+} from "./profile-public-details";
+import { ProfileDirectory, ProfileVipAds } from "./profile-directory";
+import { DirectoryServices, DirectoryTools } from "./directory-support";
+import { useStickyColumns } from "./use-sticky-columns";
+import "@/styles/directory.css";
 import { useEffect, useState, useRef } from "react";
 import { trackSeoEvent } from "@/lib/seo-events";
 import {
@@ -23,6 +31,8 @@ import {
   publicSubcategories as subcategories,
   publicServices as services,
   categoryName,
+  serviceInCategory,
+  serviceInSubcategory,
 } from "@/data/catalog";
 import { useStore } from "@/domain/store";
 import {
@@ -51,7 +61,6 @@ import { useCart } from "@/domain/cart";
 import { ProfessionalCard } from "@/components/professional-card";
 import { serviceIcon } from "@/components/category-icons";
 
-import { parseBounds } from "@/domain/geography";
 import {
   PageTitle,
   Field,
@@ -91,21 +100,27 @@ export function ServiceTile({
 export function PersonCard({
   person,
   language,
+  horizontal,
 }: {
   person: Professional;
   language: Language;
+  horizontal?: boolean;
 }) {
   const t = copy(language);
   return (
     <ProfessionalCard
       person={person}
       language={language}
+      horizontal={horizontal}
       category={categoryName(person.categoryId, language)}
       experience={t("años de experiencia", "years of experience")}
       details={t("Ver perfil", "View profile")}
-      verifiedLabel={person.id.startsWith("pro-") ? t("Credencial revisada", "Reviewed credential") : t("Verificación de muestra", "Sample verification")}
       onOpen={() => navigate(`/professionals/${person.id}`)}
-    />
+    >
+      {horizontal && (
+        <p className="directory-contractor-bio">{person.bio[language]}</p>
+      )}
+    </ProfessionalCard>
   );
 }
 export function DirectoryPage({
@@ -118,12 +133,14 @@ export function DirectoryPage({
   const { state } = useStore();
   const t = copy(language);
   const [query, setQuery] = useState(route.params.get("q") || "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [country, setCountry] = useState(route.params.get("country") || "");
   const routeLocation =
     route.params.get("city") ||
     (route.params.get("us") === "1"
       ? route.params.get("areaCity")
-        ? territoryCityName(state.territory, route.params.get("areaCity")!) ?? cityLabel(route.params.get("areaCity")!, language).split(",")[0]
+        ? (territoryCityName(state.territory, route.params.get("areaCity")!) ??
+          cityLabel(route.params.get("areaCity")!, language).split(",")[0])
         : route.params.get("county")
           ? (countyById.get(route.params.get("county")!) ?? "")
           : route.params.get("state")
@@ -140,15 +157,26 @@ export function DirectoryPage({
   const subcategory = route.params.get("subcategory") || "";
   const verified = route.params.get("verified") === "1";
   const min = Number(route.params.get("rating")) || 0;
-  const { zips } = useMarketplaceOperations();
+  const { zips, popularServiceIds } = useMarketplaceOperations(
+    routeLocation,
+    "directory",
+  );
   const zip = zips.find((item) => item.zip === routeLocation.trim());
   const place = resolveTerritory(routeLocation, state.territory);
-  const area = route.params.get("us") === "1" ? territoryArea(route.params, state.territory) ?? readUsArea(route.params) :
-    zip ? { state: "GA", county: zip.county, city: zip.cityId } : place.cityName ? place.area : undefined;
+  const area =
+    route.params.get("us") === "1"
+      ? (territoryArea(route.params, state.territory) ??
+        readUsArea(route.params))
+      : zip
+        ? { state: "GA", county: zip.county, city: zip.cityId }
+        : place.cityName
+          ? place.area
+          : undefined;
   const areaLabel = area?.city
-    ? territoryCityName(state.territory, area.city) ?? cityLabel(area.city, language)
+    ? (territoryCityName(state.territory, area.city) ??
+      cityLabel(area.city, language))
     : area?.county
-      ? countyById.get(area.county)
+      ? countyById.get(area.county) ?? area.county
       : area?.state
         ? stateLabel(area.state, language)
         : t("Estados Unidos", "United States");
@@ -165,33 +193,66 @@ export function DirectoryPage({
     const params = new URLSearchParams(route.params);
     value ? params.set(key, value) : params.delete(key);
     if (key === "category") params.delete("subcategory");
+    if (key === "category" || key === "subcategory") params.delete("service");
     navigate(route.path, params);
   };
-  const matched = place.blocked ? [] : findProfessionals(state, {
-    ...filtersFromParams(route.params),
-    ...(zip || area?.city ? { city: "" } : {}),
-    usArea: area,
-  });
+  const matched = place.blocked
+    ? []
+    : findProfessionals(state, {
+        ...filtersFromParams(route.params),
+        ...(zip || area?.city ? { city: "" } : {}),
+        usArea: area,
+      });
   const results = orderProfessionals(
     matched,
     route.params.get("sort"),
     language,
   );
+  const scopedServices = services.filter(
+    (service) =>
+      (!category || serviceInCategory(service, category)) &&
+      (!subcategory || serviceInSubcategory(service, subcategory)),
+  );
+  const offeredIds = new Set(results.flatMap((person) => person.serviceIds));
+  const relevantServices = scopedServices.filter((service) =>
+    offeredIds.has(service.id),
+  );
+  const availableServices = relevantServices.length
+    ? relevantServices
+    : scopedServices;
+  const offered = new Map(
+    availableServices.map((service) => [service.id, service]),
+  );
+  const popular = (popularServiceIds ?? []).flatMap((id) => {
+    const service = offered.get(id);
+    return service ? [service] : [];
+  });
+  const featured = (popular.length ? popular : availableServices).slice(0, 4);
+  const selectedTrade =
+    subcategories.find((item) => item.id === subcategory)?.name[language] ||
+    (category ? categoryName(category, language) : "");
+  const region = route.params.get("region");
+  const location = area
+    ? areaLabel
+    : routeLocation || (region && region !== "all" ? region : "");
+  const layout = useRef<HTMLDivElement>(null);
+  const toolsKey = `${location}:${category}:${subcategory}:${route.params.get("service") || ""}`;
+  useStickyColumns(layout, toolsKey);
+  const title = selectedTrade
+    ? location
+      ? t(
+          `Contratistas de ${selectedTrade} en ${location}`,
+          `${selectedTrade} contractors in ${location}`,
+        )
+      : t(`Contratistas de ${selectedTrade}`, `${selectedTrade} contractors`)
+    : location
+      ? t(`Contratistas en ${location}`, `Contractors in ${location}`)
+      : t("Encuentra contratistas", "Find contractors");
   return (
-    <>
+    <div className="directory-page">
       <PageTitle
-        eyebrow={t(
-          "PERSONAS DETRÁS DE CADA PROYECTO",
-          "PEOPLE BEHIND EVERY PROJECT",
-        )}
-        title={t(
-          "Encuentra tu próxima conexión.",
-          "Find your next connection.",
-        )}
-        description={t(
-          "Busca por especialidad y por área de cobertura, más allá de la ciudad de la sede.",
-          "Search by specialty and service area, beyond the city of the main office.",
-        )}
+        eyebrow={t("Directorio de profesionales", "Professional directory")}
+        title={title}
         action={
           <Button asChild variant="outline">
             <a href={mapParams.size ? `#/areas?${mapParams}` : "#/areas"}>
@@ -201,145 +262,213 @@ export function DirectoryPage({
           </Button>
         }
       />
-      <SponsoredCampaigns language={language} location={routeLocation} placement="directory" />
-      {area && (
-        <div className="us-directory-scope">
-          <PiMapPin aria-hidden="true" />
-          <strong>{areaLabel}</strong>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              const params = new URLSearchParams(route.params);
-              for (const name of ["us", "state", "county", "areaCity"])
-                params.delete(name);
-              if (zip) params.delete("city");
-              navigate(route.path, params);
-            }}
-          >
-            {t("Quitar filtro de zona", "Remove area filter")}
-          </Button>
-        </div>
-      )}
-      <SearchBar
-        language={language}
-        query={query}
-        city={city}
-        country={country}
-        onQuery={setQuery}
-        onCity={setCity}
-        onCountry={setCountry}
-        onSearch={() => {
-          const params = new URLSearchParams(route.params);
-          if (query !== (route.params.get("q") || "")) {
-            params.delete("category");
-            params.delete("subcategory");
-          }
-          for (const key of [
-            "q",
-            "city",
-            "country",
-            "us",
-            "state",
-            "county",
-            "areaCity",
-          ])
-            params.delete(key);
-          for (const [key, value] of searchParams(query, city, country))
-            params.set(key, value);
-          navigate(route.path, params);
-        }}
-      />
-      <div className="filter-toolbar">
-        <Field label={t("Categoría", "Category")}>
-          <select
-            value={category}
-            onChange={(e) => update("category", e.target.value)}
-          >
-            <option value="">
-              {t("Todas las categorías", "All categories")}
-            </option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name[language]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("Subcategoría", "Subcategory")}>
-          <select
-            value={subcategory}
-            onChange={(e) => update("subcategory", e.target.value)}
-          >
-            <option value="">{t("Todos los servicios", "All services")}</option>
-            {subcategories
-              .filter((s) => !category || s.categoryId === category)
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {categoryName(s.categoryId, language)} · {s.name[language]}
-                </option>
-              ))}
-          </select>
-        </Field>
-        <ProfessionalFilters
-          language={language}
-          params={route.params}
-          update={update}
-        />
-        <label className="verified-filter">
-          <input
-            type="checkbox"
-            checked={verified}
-            onChange={(e) => update("verified", e.target.checked ? "1" : "")}
-          />
-          {t("Con credencial verificada", "With verified credential")}
-        </label>
-        <Field label={t("Calificación mínima", "Minimum rating")}>
-          <select
-            value={min}
-            onChange={(e) => update("rating", e.target.value)}
-          >
-            <option value="0">{t("Todas", "All")}</option>
-            <option value="4">4.0+</option>
-            <option value="4.5">4.5+</option>
-          </select>
-        </Field>
-      </div>
-      <div className="eco-results-summary">
-        <p role="status">
-          {results.length} {t("perfiles publicados", "published profiles")}
-        </p>
-        <Button
-          variant="outline"
-          onClick={() =>
-            navigate("/coverage", new URLSearchParams(route.params))
-          }
+      <div className="directory-layout" ref={layout}>
+        <aside
+          className="directory-filters"
+          data-sticky-column
+          aria-label={t("Filtros de contratistas", "Contractor filters")}
         >
-          <PiMapPin />
-          {t("Ver en el mapa", "View on map")}
-        </Button>
-        <Button variant="ghost" onClick={() => navigate(route.path)}>
-          {t("Limpiar filtros", "Clear filters")}
-        </Button>
-      </div>
-      {results.length ? (
-        <div className="eco-people-grid professional-grid directory-grid">
-          {results.map((p) => (
-            <PersonCard key={p.id} person={p} language={language} />
-          ))}
-        </div>
-      ) : (
-        <Empty
-          title={t(
-            "No hay perfiles publicados con estos filtros.",
-            "No published profiles match these filters.",
-          )}
-          description={t(
-            "Prueba otra especialidad o una ubicación cercana.",
-            "Try another specialty or a nearby location.",
-          )}
+          <Panel title={t("Filtrar contratistas", "Filter contractors")}>
+            <Button
+              className="directory-filter-toggle w-full"
+              variant="outline"
+              aria-expanded={filtersOpen}
+              aria-controls="directory-filters-body"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              {filtersOpen
+                ? t("Ocultar filtros", "Hide filters")
+                : t("Mostrar filtros", "Show filters")}
+            </Button>
+            <div id="directory-filters-body" data-expanded={filtersOpen}>
+              {area && (
+                <div className="us-directory-scope">
+                  <PiMapPin aria-hidden="true" />
+                  <strong>{areaLabel}</strong>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      const params = new URLSearchParams(route.params);
+                      for (const name of ["us", "state", "county", "areaCity"])
+                        params.delete(name);
+                      if (zip) params.delete("city");
+                      navigate(route.path, params);
+                    }}
+                  >
+                    {t("Quitar filtro de zona", "Remove area filter")}
+                  </Button>
+                </div>
+              )}
+              <SearchBar
+                language={language}
+                query={query}
+                city={city}
+                country={country}
+                onQuery={setQuery}
+                onCity={setCity}
+                onCountry={setCountry}
+                onSearch={() => {
+                  const params = new URLSearchParams(route.params);
+                  if (query !== (route.params.get("q") || "")) {
+                    params.delete("category");
+                    params.delete("subcategory");
+                    params.delete("service");
+                  }
+                  for (const key of [
+                    "q",
+                    "city",
+                    "country",
+                    "us",
+                    "state",
+                    "county",
+                    "areaCity",
+                  ])
+                    params.delete(key);
+                  for (const [key, value] of searchParams(query, city, country))
+                    params.set(key, value);
+                  navigate(route.path, params);
+                }}
+              />
+              <div className="directory-filter-fields">
+                <Field label={t("Categoría", "Category")}>
+                  <select
+                    value={category}
+                    onChange={(e) => update("category", e.target.value)}
+                  >
+                    <option value="">
+                      {t("Todas las categorías", "All categories")}
+                    </option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name[language]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("Subcategoría", "Subcategory")}>
+                  <select
+                    value={subcategory}
+                    onChange={(e) => update("subcategory", e.target.value)}
+                  >
+                    <option value="">
+                      {t("Todos los servicios", "All services")}
+                    </option>
+                    {subcategories
+                      .filter((s) => !category || s.categoryId === category)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {categoryName(s.categoryId, language)} ·{" "}
+                          {s.name[language]}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+                <Field label={t("Servicio", "Service")}>
+                  <select
+                    value={route.params.get("service") || ""}
+                    onChange={(e) => update("service", e.target.value)}
+                  >
+                    <option value="">
+                      {t("Todos los servicios", "All services")}
+                    </option>
+                    {scopedServices.map((service) => (
+                      <option key={service.id} value={service.id}>
+                        {service.name[language]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <ProfessionalFilters
+                  language={language}
+                  params={route.params}
+                  update={update}
+                />
+                <label className="verified-filter">
+                  <input
+                    type="checkbox"
+                    checked={verified}
+                    onChange={(e) =>
+                      update("verified", e.target.checked ? "1" : "")
+                    }
+                  />
+                  {t("Con credencial verificada", "With verified credential")}
+                </label>
+                <Field label={t("Calificación mínima", "Minimum rating")}>
+                  <select
+                    value={min}
+                    onChange={(e) => update("rating", e.target.value)}
+                  >
+                    <option value="0">{t("Todas", "All")}</option>
+                    <option value="4">4.0+</option>
+                    <option value="4.5">4.5+</option>
+                  </select>
+                </Field>
+                <Button variant="ghost" onClick={() => navigate(route.path)}>
+                  {t("Limpiar filtros", "Clear filters")}
+                </Button>
+              </div>
+            </div>
+          </Panel>
+        </aside>
+        <DirectoryTools
+          key={toolsKey}
+          language={language}
+          services={scopedServices}
+          serviceId={route.params.get("service") || ""}
+          location={location}
+          results={results}
+          params={route.params}
         />
-      )}
-    </>
+        <div className="directory-main">
+          <DirectoryServices
+            language={language}
+            featured={featured}
+            popular={popular.length > 0}
+          />
+          <div className="directory-advertising">
+            <SponsoredCampaigns
+              language={language}
+              location={routeLocation}
+              placement="directory"
+            />
+          </div>
+          <section aria-labelledby="directory-results-title">
+            <div className="directory-results-heading">
+              <h2 id="directory-results-title">
+                {t("Contratistas disponibles", "Available contractors")}
+              </h2>
+              <p role="status">
+                {results.length}{" "}
+                {t("perfiles publicados", "published profiles")}
+              </p>
+            </div>
+            {results.length ? (
+              <div className="eco-people-grid professional-grid directory-grid">
+                {results.map((p) => (
+                  <PersonCard
+                    key={p.id}
+                    person={p}
+                    language={language}
+                    horizontal
+                  />
+                ))}
+              </div>
+            ) : (
+              <Empty
+                title={t(
+                  "No hay perfiles publicados con estos filtros.",
+                  "No published profiles match these filters.",
+                )}
+                description={t(
+                  "Prueba otra especialidad o una ubicación cercana.",
+                  "Try another specialty or a nearby location.",
+                )}
+              />
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }
 export function ProfilePage({
@@ -360,22 +489,7 @@ export function ProfilePage({
   );
   const viewed = useRef("");
   const profileLayout = useRef<HTMLDivElement>(null);
-  const profileSidebar = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const layout = profileLayout.current;
-    const sidebar = profileSidebar.current;
-    const header = document.querySelector<HTMLElement>(".site-header");
-    if (!layout || !sidebar || !header) return;
-    const update = () => {
-      layout.style.setProperty("--profile-sticky-top", `${header.offsetHeight + 12}px`);
-      layout.style.setProperty("--profile-sidebar-height", `${sidebar.offsetHeight}px`);
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(header);
-    observer.observe(sidebar);
-    return () => observer.disconnect();
-  }, [person?.id]);
+  useStickyColumns(profileLayout, person?.id);
   useEffect(() => {
     if (
       !checking &&
@@ -389,15 +503,29 @@ export function ProfilePage({
     }
   }, [checking, person?.id, profileUser?.role, profileUser?.professionalId]);
   if (!person) return <Missing language={language} />;
-  const serviceAreas = new Set([person.city, ...person.coverage].map(normalize));
+  const serviceAreas = new Set(
+    [person.city, ...person.coverage].map(normalize),
+  );
   const similar = findProfessionals(state, { categoryId: person.categoryId })
-    .filter((row) => row.id !== person.id && row.categoryId === person.categoryId)
+    .filter(
+      (row) => row.id !== person.id && row.categoryId === person.categoryId,
+    )
     .map((row) => ({
       row,
-      overlap: new Set([row.city, ...row.coverage].map(normalize).filter((area) => serviceAreas.has(area))).size,
+      overlap: new Set(
+        [row.city, ...row.coverage]
+          .map(normalize)
+          .filter((area) => serviceAreas.has(area)),
+      ).size,
       region: Number(normalize(row.region) === normalize(person.region)),
     }))
-    .sort((a, b) => b.region - a.region || b.overlap - a.overlap || b.row.rating - a.row.rating || a.row.name.localeCompare(b.row.name, language))
+    .sort(
+      (a, b) =>
+        b.region - a.region ||
+        b.overlap - a.overlap ||
+        b.row.rating - a.row.rating ||
+        a.row.name.localeCompare(b.row.name, language),
+    )
     .slice(0, 3);
   const recordContact = () => {
     if (
@@ -409,7 +537,9 @@ export function ProfilePage({
   const publicPhone = person.publicProfile?.phone;
   const publicEmail = person.publicProfile?.email;
   const coverImage = profileCover(person);
-  const portfolio = person.portfolio.filter((work) => work.image !== coverImage);
+  const portfolio = person.portfolio.filter(
+    (work) => work.image !== coverImage,
+  );
   const favorite = state.favorites.includes(id);
   const socialLinks = socialPlatforms.map(([key, es, en]) => {
     const url = person.socialLinks?.[key];
@@ -432,84 +562,87 @@ export function ProfilePage({
         <PiArrowLeft />
         {t("Volver a profesionales", "Back to professionals")}
       </button>
-      <div className="fur-hero">
-        <img
-          src={coverImage}
-          alt={categoryName(person.categoryId, language)}
-        />
-        <div>
-          {person.publicProfile?.photoId && (
-            <img
-              className="fur-custom-avatar"
-              src={profilePhoto(person)}
-              alt=""
-            />
-          )}
-          <p className="eyebrow">
-            {person.fur} ·{" "}
-            {person.id.startsWith("pro-")
-              ? t("PERFIL PROFESIONAL", "BUSINESS PROFILE")
-              : t("PERFIL DE DEMOSTRACIÓN", "DEMO PROFILE")}
-          </p>
-          <h1>{person.name}</h1>
-          <p className="fur-specialty">
-            {categoryName(person.categoryId, language)}
-          </p>
-          <p>
-            <PiMapPin />
-            {person.city}, {person.country}
-          </p>
-          <p>
-            <PiStarFill />
-            {person.rating.toFixed(1)} · {person.years}{" "}
-            {t("años de experiencia", "years of experience")}
-          </p>
-          <div className="eco-actions">
-            <Button
-              onClick={() => {
-                recordContact();
-                navigate(
-                  "/quote",
-                  new URLSearchParams({
-                    professional: id,
-                    service: person.serviceIds[0],
-                  }),
-                );
-              }}
-            >
-              {t("Solicitar presupuesto", "Request a quote")}
-              <PiArrowUpRight />
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                recordContact();
-                navigate(
-                  "/workspace/owner/messages",
-                  new URLSearchParams({ professional: id }),
-                );
-              }}
-            >
-              {t("Escribir un mensaje", "Send a message")}
-            </Button>
-            {role === "owner" && (
-              <Button
-                variant="outline"
-                disabled={checking}
-                aria-pressed={favorite}
-                onClick={() => send({ type: "favorite", professionalId: id })}
-              >
-                {favorite ? <PiHeartFill /> : <PiHeart />}
-                {favorite
-                  ? t("En favoritos", "In favorites")
-                  : t("Añadir a favoritos", "Add to favorites")}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
       <div className="fur-layout" ref={profileLayout}>
-        <div>
+        <ProfileDirectory language={language} />
+        <div className="profile-main">
+          <div className="fur-hero">
+            <img
+              src={coverImage}
+              alt={categoryName(person.categoryId, language)}
+            />
+            <div>
+              {person.publicProfile?.photoId && (
+                <img
+                  className="fur-custom-avatar"
+                  src={profilePhoto(person)}
+                  alt=""
+                />
+              )}
+              <p className="eyebrow">
+                {person.fur} ·{" "}
+                {person.id.startsWith("pro-")
+                  ? t("PERFIL PROFESIONAL", "BUSINESS PROFILE")
+                  : t("PERFIL DE DEMOSTRACIÓN", "DEMO PROFILE")}
+              </p>
+              <h1>{person.name}</h1>
+              <p className="fur-specialty">
+                {categoryName(person.categoryId, language)}
+              </p>
+              <p>
+                <PiMapPin />
+                {person.city}, {person.country}
+              </p>
+              <p>
+                <PiStarFill />
+                {person.rating.toFixed(1)} · {person.years}{" "}
+                {t("años de experiencia", "years of experience")}
+              </p>
+              <div className="eco-actions">
+                <Button
+                  onClick={() => {
+                    recordContact();
+                    navigate(
+                      "/quote",
+                      new URLSearchParams({
+                        professional: id,
+                        service: person.serviceIds[0],
+                      }),
+                    );
+                  }}
+                >
+                  {t("Solicitar presupuesto", "Request a quote")}
+                  <PiArrowUpRight />
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    recordContact();
+                    navigate(
+                      "/workspace/owner/messages",
+                      new URLSearchParams({ professional: id }),
+                    );
+                  }}
+                >
+                  {t("Escribir un mensaje", "Send a message")}
+                </Button>
+                {role === "owner" && (
+                  <Button
+                    variant="outline"
+                    disabled={checking}
+                    aria-pressed={favorite}
+                    onClick={() =>
+                      send({ type: "favorite", professionalId: id })
+                    }
+                  >
+                    {favorite ? <PiHeartFill /> : <PiHeart />}
+                    {favorite
+                      ? t("En favoritos", "In favorites")
+                      : t("Añadir a favoritos", "Add to favorites")}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
           <Panel title={t("Conoce nuestro trabajo", "Explore our work")}>
             <div className="profile-about">
               {person.bio[language].trim() && <p>{person.bio[language]}</p>}
@@ -575,7 +708,11 @@ export function ProfilePage({
             <div className="service-grid profile-services-grid">
               {person.serviceIds.map((service) => (
                 <div key={service} className="profile-service-choice">
-                  <ServiceTile serviceId={service} language={language} compact />
+                  <ServiceTile
+                    serviceId={service}
+                    language={language}
+                    compact
+                  />
                   <Button
                     variant="outline"
                     size="sm"
@@ -603,8 +740,6 @@ export function ProfilePage({
               ))}
             </div>
           </Panel>
-        </div>
-        <aside ref={profileSidebar} className="public-profile-sidebar" aria-label={t("Información del contratista", "Contractor information")}>
           <Panel
             title={t("Redes sociales y página web", "Social media and website")}
           >
@@ -704,21 +839,64 @@ export function ProfilePage({
             </p>
           </Panel>
           <ProfileCoverage person={person} language={language} />
-          <ProfileTrust key={person.id} professionalId={person.id} language={language} />
+          <ProfileTrust
+            key={`trust-${person.id}`}
+            professionalId={person.id}
+            language={language}
+          />
+          <section
+            className="public-related"
+            aria-labelledby="public-related-title"
+          >
+            <div className="public-related-heading">
+              <div>
+                <h2 id="public-related-title">
+                  {t(
+                    "Contratistas del mismo rubro",
+                    "Contractors in the same trade",
+                  )}
+                </h2>
+                <p>{categoryName(person.categoryId, language)}</p>
+              </div>
+              <a
+                className="text-link"
+                href={
+                  "#/professionals?" +
+                  new URLSearchParams({
+                    category: person.categoryId,
+                    region: "all",
+                  }).toString()
+                }
+              >
+                {t("Ver todos del rubro", "View all in this trade")}{" "}
+                <PiArrowUpRight aria-hidden="true" />
+              </a>
+            </div>
+            {similar.length ? (
+              <div className="eco-people-grid professional-grid">
+                {similar.map(({ row }) => (
+                  <PersonCard key={row.id} person={row} language={language} />
+                ))}
+              </div>
+            ) : (
+              <p className="eco-note">
+                {t(
+                  "Por ahora esta es la única ficha publicada del rubro.",
+                  "This is currently the only published profile in this trade.",
+                )}
+              </p>
+            )}
+          </section>
+        </div>
+        <aside
+          className="public-profile-sidebar"
+          data-sticky-column
+          aria-label={t("Ubicación y publicidad", "Location and advertising")}
+        >
+          <ProfileMap person={person} language={language} />
+          <ProfileVipAds person={person} language={language} />
         </aside>
       </div>
-      <section className="public-related" aria-labelledby="public-related-title">
-        <div className="public-related-heading">
-          <div><h2 id="public-related-title">{t("Contratistas del mismo rubro", "Contractors in the same trade")}</h2>
-            <p>{categoryName(person.categoryId, language)}</p></div>
-          <a className="text-link" href={"#/professionals?" + new URLSearchParams({ category: person.categoryId, region: "all" }).toString()}>
-            {t("Ver todos del rubro", "View all in this trade")} <PiArrowUpRight aria-hidden="true" />
-          </a>
-        </div>
-        {similar.length ? <div className="eco-people-grid professional-grid">
-          {similar.map(({ row }) => <PersonCard key={row.id} person={row} language={language} />)}
-        </div> : <p className="eco-note">{t("Por ahora esta es la única ficha publicada del rubro.", "This is currently the only published profile in this trade.")}</p>}
-      </section>
     </>
   );
 }

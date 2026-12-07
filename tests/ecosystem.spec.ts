@@ -63,14 +63,14 @@ test("catálogo normalizado, servicio y enlace compartible con filtros", async (
   page,
 }) => {
   await page.goto("/#/catalog");
-  await expect(page.locator(".catalog-category")).toHaveCount(48);
+  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(49);
   await page
-    .locator(".catalog-category")
+    .locator("[data-catalog-category-tile]")
     .filter({ hasText: "Pintura" })
     .click();
   await expect(page).toHaveURL(/category=painting/);
-  await expect(page.locator(".service-tile")).toHaveCount(5);
-  await page.getByRole("button", { name: /Pintura de interiores/ }).click();
+  await expect(page.locator("[data-catalog-areas] .category-tile")).toHaveCount(5);
+  await page.getByRole("link", { name: /Pintura de interiores/ }).click();
   await expect(page).toHaveURL(/services\/painting-1/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Pintura de interiores",

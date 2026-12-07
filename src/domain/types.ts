@@ -88,6 +88,7 @@ export type Professional = {
   vipWindows?: { start: string; end: string }[];
   vipRequested?: boolean;
   publication: PublicationState;
+  verifiedBadgeKinds?: import("./credentials").VerificationBadgeKind[];
   credentials: {
     id: string;
     name: Localized;

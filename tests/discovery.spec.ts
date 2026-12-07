@@ -70,9 +70,14 @@ test("catálogo explicado, nueva especialidad y selección de servicio accesible
   await expect
     .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
-  await expect(page.locator(".service-tile")).toHaveCount(5);
+  await expect(
+    page.locator("[data-catalog-areas] .category-tile"),
+  ).toHaveCount(5);
   await page
-    .getByRole("button", { name: /Configuración de sensores domésticos/ })
+    .getByRole("link", {
+      name: "Configuración de sensores domésticos",
+      exact: true,
+    })
     .click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Configuración de sensores domésticos",

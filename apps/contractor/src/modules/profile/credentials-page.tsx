@@ -1,4 +1,10 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   PiCalendarBlank,
   PiCheckCircle,
@@ -21,7 +27,11 @@ import {
   credentialIsVerified,
   credentialKinds,
   credentialValidity,
+  verificationBadgeKinds,
+  verificationBadgeNames,
+  verifiedBadgeKinds,
   type Credential,
+  type VerificationBadgeKind,
 } from "@/domain/credentials";
 import { useStore } from "@/domain/store";
 import { normalize, type Language } from "@/domain/types";
@@ -88,6 +98,8 @@ export function CredentialsPage({
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState(initialId ?? "");
   const [editor, setEditor] = useState<Editor>();
+  const [editorKind, setEditorKind] = useState("");
+  const documentDetail = useRef<HTMLDivElement>(null);
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -121,12 +133,17 @@ export function CredentialsPage({
   }, [canManage, professionalId, version, language]);
 
   const kinds = {
+    "business-registration": t("Registro empresarial", "Business registration"),
     license: t("Licencia", "License"),
     insurance: t("Seguro", "Insurance"),
     permit: t("Permiso", "Permit"),
   };
   const sections = [
     ["", t("Mis documentos", "My documents")],
+    [
+      "business-registration",
+      t("Registros empresariales", "Business registrations"),
+    ],
     ["license", t("Licencias", "Licenses")],
     ["insurance", t("Seguros", "Insurance")],
     ["permit", t("Permisos", "Permits")],
@@ -190,7 +207,9 @@ export function CredentialsPage({
   const verified = documents.filter((document) =>
     credentialIsVerified(document, today),
   ).length;
-  const listed = Boolean(verified && person?.publication === "published");
+  const verifiedBadges = verifiedBadgeKinds(documents, today);
+  const listed =
+    verifiedBadges.length > 0 && person?.publication === "published";
   const file = files.find((item) => item.id === active?.details?.fileId);
   const loose = files.filter(
     (item) =>
@@ -205,10 +224,11 @@ export function CredentialsPage({
       </span>
     );
   }
-  function edit(document?: Credential) {
+  function edit(document?: Credential, badgeKind?: VerificationBadgeKind) {
     setError("");
     setNotice("");
     setRemove(false);
+    setEditorKind(badgeKind ?? (document && kindOf(document)) ?? "");
     setEditor({ id: document?.id ?? crypto.randomUUID(), document });
   }
   function choose(id: string) {
@@ -228,13 +248,13 @@ export function CredentialsPage({
     const input = new FormData(event.currentTarget);
     const file = input.get("file");
     const issuedOn = String(input.get("issuedOn"));
-    const expiresOn = String(input.get("expiresOn"));
+    const expiresOn = String(input.get("expiresOn") || "");
     if (
-      issuedOn > expiresOn ||
+      (expiresOn && issuedOn > expiresOn) ||
       (file instanceof File && file.size > 5 * 1024 * 1024)
     ) {
       setError(
-        issuedOn > expiresOn
+        expiresOn && issuedOn > expiresOn
           ? t(
               "El vencimiento debe ser igual o posterior a la emisión.",
               "The expiry must be on or after the issue date.",
@@ -256,7 +276,7 @@ export function CredentialsPage({
         reference: input.get("reference"),
         issuer: input.get("issuer"),
         issuedOn,
-        expiresOn,
+        expiresOn: expiresOn || undefined,
         ...(file instanceof File && file.size
           ? {
               file: {
@@ -349,6 +369,9 @@ export function CredentialsPage({
       return tones[value] + " " + start + "% " + edge + "%";
     });
   const registered = editor?.document;
+  const editorBadgeKind = verificationBadgeKinds.find(
+    (key) => key === editorKind,
+  );
   return (
     <section className="cp-page lc-page">
       <header className="cp-title">
@@ -368,8 +391,8 @@ export function CredentialsPage({
       </header>
       <p>
         {t(
-          "Revisa la vigencia de tus licencias, seguros y permisos y envía sus archivos a verificación.",
-          "Track your licenses, insurance and permits and submit files for verification.",
+          "Gestiona tu registro empresarial, seguros, licencias y permisos. Adjunta los documentos que quieras enviar a verificación.",
+          "Manage your business registration, insurance, licenses and permits. Attach the documents you want to submit for verification.",
         )}
       </p>
       {!canManage && (
@@ -409,6 +432,73 @@ export function CredentialsPage({
           </div>
         ))}
       </div>
+      <Panel
+        title={t(
+          "Documentos para insignias de verificación",
+          "Documents for verification badges",
+        )}
+        icon={<PiSealCheck aria-hidden="true" />}
+      >
+        <ul className="lc-verification-grid">
+          {verificationBadgeKinds.map((key) => {
+            const related = documents.filter(
+              (document) => document.details?.kind === key,
+            );
+            const approved = verifiedBadges.includes(key);
+            const pending = related.find(
+              (document) => document.status === "pending",
+            );
+            const document =
+              pending ??
+              related.find((item) =>
+                verifiedBadgeKinds([item], today).includes(key),
+              ) ??
+              related.at(-1);
+            const name = verificationBadgeNames[key][language];
+            const status = approved
+              ? t("Verificado", "Verified")
+              : pending
+                ? t("En revisión", "Under review")
+                : document
+                  ? t("Sin verificar", "Unverified")
+                  : t("Sin documento", "No document");
+            return (
+              <li key={key} data-verified={approved}>
+                <strong>{name}</strong>
+                <span>{status}</span>
+                {document ? (
+                  <button
+                    type="button"
+                    className="cp-link"
+                    onClick={() => {
+                      resetFilters();
+                      choose(document.id);
+                      requestAnimationFrame(() =>
+                        documentDetail.current?.scrollIntoView({
+                          block: "nearest",
+                        }),
+                      );
+                    }}
+                  >
+                    {t(`Ver documento de ${name}`, `View ${name} document`)}
+                  </button>
+                ) : (
+                  canManage && (
+                    <button
+                      type="button"
+                      className="cp-button"
+                      disabled={busy}
+                      onClick={() => edit(undefined, key)}
+                    >
+                      {t(`Cargar ${name}`, `Upload ${name}`)}
+                    </button>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
       {canManage && editor && (
         <Panel
           title={
@@ -428,7 +518,10 @@ export function CredentialsPage({
               <input
                 autoFocus
                 name="title"
-                defaultValue={registered?.name[language]}
+                defaultValue={
+                  registered?.name[language] ??
+                  (editorBadgeKind && kinds[editorBadgeKind])
+                }
                 required
                 minLength={2}
                 maxLength={120}
@@ -438,7 +531,8 @@ export function CredentialsPage({
               {t("Tipo", "Type")}
               <select
                 name="kind"
-                defaultValue={(registered && kindOf(registered)) || ""}
+                value={editorKind}
+                onChange={(event) => setEditorKind(event.currentTarget.value)}
                 required
               >
                 <option value="">
@@ -480,12 +574,14 @@ export function CredentialsPage({
               />
             </label>
             <label>
-              {t("Fecha de vencimiento", "Expiry date")}
+              {editorKind === "business-registration"
+                ? t("Fecha de vencimiento (opcional)", "Expiry date (optional)")
+                : t("Fecha de vencimiento", "Expiry date")}
               <input
                 type="date"
                 name="expiresOn"
                 defaultValue={registered?.details?.expiresOn}
-                required
+                required={editorKind !== "business-registration"}
               />
             </label>
             <label>
@@ -686,7 +782,7 @@ export function CredentialsPage({
           icon={<PiShieldCheck aria-hidden="true" />}
         >
           {active ? (
-            <div className="cp-flow" key={active.id}>
+            <div className="cp-flow" key={active.id} ref={documentDetail}>
               <div className="cp-detail-title lc-detail">
                 <h3>{active.name[language]}</h3>
                 {badge(active)}

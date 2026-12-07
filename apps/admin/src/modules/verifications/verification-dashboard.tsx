@@ -34,6 +34,7 @@ import "./verification-dashboard.css";
 
 const endpoint = "/api/admin/credentials";
 const types = {
+  "business-registration": { name: "Registros empresariales", singular: "Registro empresarial", color: "#8151ad" },
   license: { name: "Licencias", singular: "Licencia", color: "#388524" },
   insurance: { name: "Seguros", singular: "Seguro", color: "#156eaf" },
   permit: { name: "Permisos", singular: "Permiso", color: "#a36e06" },
@@ -140,6 +141,7 @@ function DecisionForm({
   busy: boolean;
   children?: React.ReactNode;
 }) {
+  const { user } = useAuth();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
@@ -183,7 +185,7 @@ function DecisionForm({
             )?.setCustomValidity("")
           }
         >
-          Aprobar en demo
+          {user?.demo ? "Aprobar en demo" : "Aprobar documento"}
         </button>
         <button className="adm-button primary" value="reject" disabled={busy}>
           Rechazar
@@ -275,10 +277,12 @@ export function VerificationDashboard({
   language,
   expiryView = false,
   professionalId = "",
+  documentId = "",
 }: {
   language: Language;
   expiryView?: boolean;
   professionalId?: string;
+  documentId?: string;
 }) {
   const { state } = useStore();
   const { user } = useAuth();
@@ -294,7 +298,9 @@ export function VerificationDashboard({
   const days = selectedDays ?? (expiryView ? horizon : 0);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(false);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(
+    professionalId && documentId ? JSON.stringify([professionalId, documentId]) : "",
+  );
   const [page, setPage] = useState(0);
   const [batch, setBatch] = useState(false);
   const [checked, setChecked] = useState<Record<string, Target>>({});
@@ -355,7 +361,7 @@ export function VerificationDashboard({
     expired: 0,
     action: 0,
   };
-  const byType = { license: 0, insurance: 0, permit: 0, other: 0 };
+  const byType = { "business-registration": 0, license: 0, insurance: 0, permit: 0, other: 0 };
   for (const row of rows) {
     byStatus[row.status]++;
     byType[row.type]++;
@@ -383,6 +389,7 @@ export function VerificationDashboard({
     )
     .sort(
       (a, b) =>
+        Number(b.document.id === documentId) - Number(a.document.id === documentId) ||
         (a.validity.days ?? Infinity) - (b.validity.days ?? Infinity) ||
         a.title.localeCompare(b.title, "es"),
     );

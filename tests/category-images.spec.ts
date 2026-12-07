@@ -33,37 +33,22 @@ test("las 144 imágenes usan derivados JPEG válidos y conservan sus originales 
   }
 });
 
-test("home: fotografías de categoría y subcategorías conectadas con la búsqueda", async ({
+test("home: cajas con icono y nombre conectadas con la búsqueda", async ({
   page,
 }) => {
   await page.goto("/");
-  const firstCategory = page.locator(".home-category-grid img").first();
-  await expect(firstCategory).toHaveAttribute(
-    "src",
-    "/CATEGORY_PICS/compatible/roofing.jpg",
-  );
+  const categories = page.locator(".home-category-grid");
+  const roofing = categories.getByRole("button", { name: "Techos y cubiertas" });
+  await expect(roofing).toHaveText("Techos y cubiertas");
+  await expect(roofing.locator("svg")).toHaveCount(1);
+  await expect(categories.locator("img")).toHaveCount(0);
   await page
     .getByRole("combobox", { name: "Categoría para ver subcategorías" })
     .selectOption("hvac");
   const area = page.locator('[data-subcategory="hvac-installation"]');
-  await expect(area.getByRole("img")).toHaveAttribute(
-    "src",
-    "/CATEGORY_PICS/compatible/hvac-installation.jpg",
-  );
-  await area.scrollIntoViewIfNeeded();
-  await expect
-    .poll(() =>
-      area
-        .getByRole("img")
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  await area
-    .getByRole("button", {
-      name: "Ver profesionales de esta área",
-      exact: true,
-    })
-    .click();
+  await expect(area.locator("img")).toHaveCount(0);
+  await expect(area.locator("svg")).toHaveCount(1);
+  await area.getByRole("button").click();
   await expect(page).toHaveURL(/category=hvac&subcategory=hvac-installation/);
 });
 

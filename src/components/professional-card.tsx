@@ -4,6 +4,7 @@ import {
   PiHeartFill,
   PiMapPin,
   PiSealCheckFill,
+  PiXCircleFill,
   PiStarFill,
 } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
@@ -11,6 +12,11 @@ import { useStore } from "@/domain/store";
 import { Badge } from "@/components/ui/badge";
 import type { Language, Professional } from "@/domain/types";
 import { profilePhoto } from "@/domain/public-profile";
+import {
+  verificationBadgeKinds,
+  verificationBadgeNames,
+  verifiedBadgeKinds,
+} from "@/domain/credentials";
 import type { ReactNode } from "react";
 import "@/styles/professional-cards.css";
 
@@ -20,7 +26,6 @@ export function ProfessionalCard({
   experience,
   details,
   language,
-  verifiedLabel = "Verificado · demo",
   onOpen,
   horizontal = false,
   children,
@@ -31,7 +36,6 @@ export function ProfessionalCard({
   experience: string;
   details: string;
   language: Language;
-  verifiedLabel?: string;
   onOpen: () => void;
   horizontal?: boolean;
   children?: ReactNode;
@@ -42,6 +46,8 @@ export function ProfessionalCard({
   const favorite =
     user?.role === "owner" && state.favorites.includes(person.id);
   const favoriteLabel = language === "es" ? "Favorito" : "Favorite";
+  const verified =
+    person.verifiedBadgeKinds ?? verifiedBadgeKinds(person.credentials);
   return (
     <article
       className={`professional-card${horizontal ? " professional-card-horizontal" : ""}${selected ? " selected" : ""}`}
@@ -108,14 +114,38 @@ export function ProfessionalCard({
             <PiArrowUpRight aria-hidden="true" />
           </button>
         </div>
-        {person.credentials.some(
-          (credential) => credential.status === "verified",
-        ) && (
-          <Badge variant="outline" className="professional-card-verified">
-            <PiSealCheckFill aria-hidden="true" />
-            {verifiedLabel}
-          </Badge>
-        )}
+        <ul
+          className="professional-card-verifications"
+          aria-label={
+            language === "es"
+              ? "Insignias de verificación"
+              : "Verification badges"
+          }
+        >
+          {verificationBadgeKinds.map((kind) => {
+            const approved = verified.includes(kind);
+            const Icon = approved ? PiSealCheckFill : PiXCircleFill;
+            const name = verificationBadgeNames[kind][language];
+            const status = approved
+              ? language === "es"
+                ? "Verificado"
+                : "Verified"
+              : language === "es"
+                ? "Sin verificar"
+                : "Unverified";
+            return (
+              <li
+                key={kind}
+                data-verified={approved}
+                title={`${name} · ${status}`}
+              >
+                <Icon aria-hidden="true" />
+                <span>{name}</span>
+                <span className="sr-only"> · {status}</span>
+              </li>
+            );
+          })}
+        </ul>
         {children}
       </div>
     </article>

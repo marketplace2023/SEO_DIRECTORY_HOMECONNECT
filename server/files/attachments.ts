@@ -164,8 +164,12 @@ export class Attachments {
     let file: { id: string; ownerId: string; targetId: string; purpose: "credential"; name: string; mime: string; size: number; createdAt: string } | undefined;
     let bytes: Buffer | undefined;
     if (input.action === "save") {
-      if (input.issuedOn > input.expiresOn || (!input.file && !previousFile)) {
-        send(400, { error: "Adjunta el documento y verifica que el vencimiento sea igual o posterior a la emisión." });
+      if (
+        (!input.expiresOn && input.kind !== "business-registration") ||
+        (input.expiresOn && input.issuedOn > input.expiresOn) ||
+        (!input.file && !previousFile)
+      ) {
+        send(400, { error: "Adjunta el documento y revisa sus fechas. Solo el registro empresarial puede ir sin fecha de vencimiento." });
         return;
       }
       const revision = new Date().toISOString();

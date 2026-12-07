@@ -22,18 +22,6 @@
   display: block;
   margin-bottom: 12px;
 }
-.category-tile {
-  height: auto !important;
-  min-height: 205px;
-  align-items: flex-start !important;
-  padding: 15px !important;
-  position: relative;
-}
-.category-tile .compact-category-icon {
-  width: 18px;
-  height: 18px;
-  margin: 0 0 6px !important;
-}
 .catalog-category {
   position: relative;
   text-align: left;
@@ -610,8 +598,5 @@
   }
   .category-art-thumb {
     height: 85px;
-  }
-  .category-tile {
-    min-height: 185px;
   }
 }

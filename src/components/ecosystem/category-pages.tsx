@@ -22,7 +22,8 @@ import type { Route } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { MagicCard } from "@/components/ui/magic-card";
+import { categoryIcon } from "@/components/category-icons";
+import { ServiceBox } from "@/components/service-box";
 import { BlurFade } from "@/components/ui/blur-fade";
 import { Empty, copy } from "./primitives";
 import { Missing } from "./public-pages";
@@ -231,67 +232,15 @@ export function CategoryPages({
               />
             </div>
           </div>
-          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="home-category-grid">
             {visible.map((category) => (
-              <MagicCard
-                key={category.id}
-                className="rounded-2xl"
-                gradientFrom="#e00707"
-                gradientTo="#f5b5a7"
-                gradientColor="#fff1f1"
-                gradientOpacity={0.2}
-              >
-                <article className="p-4" data-category-summary={category.id}>
-                  <a href={categoryHref(category.id)} className="group block">
-                    <img
-                      src={category.image}
-                      alt={category.name[language]}
-                      loading="lazy"
-                      width={376}
-                      height={332}
-                      className="aspect-[16/10] w-full rounded-xl object-cover"
-                    />
-                    <h2 className="mt-5 text-lg font-semibold tracking-tight group-hover:text-primary">
-                      {category.name[language]}
-                    </h2>
-                  </a>
-                  <p className="mt-3 text-sm leading-6 text-neutral-500">
-                    {category.description[language]}
-                  </p>
-                  <p className="mt-3 text-xs font-semibold text-neutral-700 tabular-nums">
-                    {
-                      services.filter((service) =>
-                        serviceInCategory(service, category.id),
-                      ).length
-                    }{" "}
-                    {t("servicios", "services")}
-                  </p>
-                  <ul className="mt-5 divide-y divide-neutral-100 border-t border-neutral-100">
-                    {subcategories
-                      .filter((area) => area.categoryId === category.id)
-                      .map((area) => (
-                        <li key={area.id}>
-                          <a
-                            href={categoryHref(category.id, area.id)}
-                            className="flex min-h-12 items-center justify-between gap-3 py-3 text-[13px] leading-5 hover:text-primary"
-                          >
-                            <span>{area.name[language]}</span>
-                            <PiArrowRight
-                              aria-hidden="true"
-                              className="shrink-0 text-primary"
-                            />
-                          </a>
-                        </li>
-                      ))}
-                  </ul>
-                  <Button asChild variant="link" className="mt-2 px-0">
-                    <a href={categoryHref(category.id)}>
-                      {t("Conocer esta categoría", "About this category")}
-                      <PiArrowUpRight aria-hidden="true" />
-                    </a>
-                  </Button>
-                </article>
-              </MagicCard>
+              <div key={category.id} data-category-summary={category.id}>
+                <ServiceBox
+                  icon={categoryIcon(category.id)}
+                  name={category.name[language]}
+                  href={categoryHref(category.id)}
+                />
+              </div>
             ))}
           </div>
           {!visible.length && (
@@ -349,7 +298,7 @@ export function CategoryPages({
                   "Services in this subcategory",
                 )}
               </h2>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {selectedServices.map((service) => (
                   <ServiceGuideCard
                     key={service.id}
@@ -378,14 +327,6 @@ export function CategoryPages({
                     data-category-subcategory={area.id}
                   >
                     <CardContent className="space-y-4 bg-[#faf8f5] p-5 sm:p-6">
-                      <img
-                        src={area.image}
-                        alt={area.name[language]}
-                        width={640}
-                        height={360}
-                        loading="lazy"
-                        className="aspect-[2.1] max-h-56 w-full rounded-lg object-cover"
-                      />
                       <h3 className="text-xl font-semibold tracking-tight">
                         <a
                           href={categoryHref(category.id, area.id)}
@@ -404,21 +345,23 @@ export function CategoryPages({
                         </a>
                       </Button>
                     </CardContent>
-                    <div className="divide-y divide-neutral-200 border-t border-neutral-200 px-2 py-3 sm:px-4 lg:border-t-0 lg:border-l">
+                    <div className="border-t border-neutral-200 p-4 lg:border-t-0 lg:border-l">
                       <h4 className="px-4 py-3 text-base font-bold sm:px-5">
                         {t("Servicios", "Services")}
                       </h4>
-                      {selectedServices
-                        .filter((service) =>
-                          serviceInSubcategory(service, area.id),
-                        )
-                        .map((service) => (
-                          <ServiceGuideCard
-                            key={service.id}
-                            service={service}
-                            language={language}
-                          />
-                        ))}
+                      <div className="grid grid-cols-2 gap-3">
+                        {selectedServices
+                          .filter((service) =>
+                            serviceInSubcategory(service, area.id),
+                          )
+                          .map((service) => (
+                            <ServiceGuideCard
+                              key={service.id}
+                              service={service}
+                              language={language}
+                            />
+                          ))}
+                      </div>
                     </div>
                   </Card>
                 ))}

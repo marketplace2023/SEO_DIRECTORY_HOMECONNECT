@@ -120,11 +120,31 @@
   height: 24px;
   place-items: center;
 }
-.professional-card-verified {
-  width: fit-content;
-  max-width: 100%;
-  font-size: 10px;
-  white-space: normal;
+.professional-card-verifications {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.professional-card-verifications li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid #f1d4d7;
+  border-radius: 6px;
+  color: #a92332;
+  background: #fff7f7;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+.professional-card-verifications li[data-verified="true"] {
+  color: #176a38;
+  background: #f0faf3;
+  border-color: #cce8d5;
+}
+.professional-card-verifications svg {
+  flex-shrink: 0;
+  font-size: 0.95rem;
 }
 .professional-card.professional-card-horizontal {
   display: grid;

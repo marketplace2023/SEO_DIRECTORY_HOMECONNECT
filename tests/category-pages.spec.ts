@@ -58,7 +58,12 @@ test("categoría y fichas exponen alcances por servicio y conservan la selecció
   const equipment = page.locator(
     '[data-category-subcategory="hvac-installation"]',
   );
-  await expect(equipment).toContainText("prueba de enfriamiento");
+  const serviceBox = equipment.getByRole("link", {
+    name: "Instalación de aire acondicionado",
+    exact: true,
+  });
+  await expect(serviceBox).toHaveText("Instalación de aire acondicionado");
+  await expect(serviceBox.locator("svg")).toHaveCount(1);
   await equipment.getByRole("link", { name: "Explorar subcategoría" }).click();
   await expect(page.locator("[data-category-when]")).toContainText(
     "instalas o sustituyes un equipo",
@@ -180,14 +185,15 @@ test("páginas dedicadas: categorías, búsqueda por subcategoría y alcance exc
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Categorías y subcategorías",
   );
-  await expect(page.locator("[data-category-summary]")).toHaveCount(48);
-  await expect(page.locator("[data-category-summary] li")).toHaveCount(96);
+  await expect(page.locator("[data-category-summary]")).toHaveCount(49);
+  await expect(page.locator("[data-category-summary] svg")).toHaveCount(49);
+  await expect(page.locator("[data-category-summary] img")).toHaveCount(0);
   await page
     .getByRole("searchbox", { name: "Buscar categorías o subcategorías" })
     .fill("Daños y conservación");
   await expect(page.locator("[data-category-summary]")).toHaveCount(1);
   await page
-    .getByRole("link", { name: "Conocer esta categoría", exact: true })
+    .getByRole("link", { name: "Revestimientos exteriores", exact: true })
     .click();
   await expect(page).toHaveURL(/categories\/siding$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -277,7 +283,7 @@ test("categorías en móvil: imágenes completas, búsqueda vacía y enlaces com
     page.getByRole("heading", { name: "No encontramos esa especialidad" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
-  await expect(page.locator("[data-category-summary]")).toHaveCount(48);
+  await expect(page.locator("[data-category-summary]")).toHaveCount(49);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

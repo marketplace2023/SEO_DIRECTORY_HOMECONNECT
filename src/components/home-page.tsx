@@ -16,6 +16,7 @@ import { GlowingEffect } from "@/components/ui/glowing-effect";
 import { ProfessionalCard } from "@/components/professional-card";
 import type { SearchBarProps } from "@/components/search-bar";
 import { categoryIcon } from "@/components/category-icons";
+import { ServiceBox } from "@/components/service-box";
 import translations from "@/data/translations.json";
 import { homeCategories, categoryName } from "@/data/catalog";
 import { normalize, type Professional } from "@/domain/types";
@@ -142,28 +143,14 @@ export function HomePage({
           </TabsList>
         </Tabs>
         <div className="home-category-grid">
-          {catalog.map((category) => {
-            const Icon = categoryIcon(category.id);
-            return (
-              <button
-                key={category.id}
-                className="category-tile"
-                onClick={() => onCategory(category.id)}
-              >
-                <img
-                  className="home-category-photo"
-                  src={category.image}
-                  alt=""
-                  loading="lazy"
-                  width={160}
-                  height={107}
-                />
-                <Icon className="category-icon" />
-                <span>{category.name[search.language]}</span>
-                <PiArrowUpRight className="category-arrow" />
-              </button>
-            );
-          })}
+          {catalog.map((category) => (
+            <ServiceBox
+              key={category.id}
+              icon={categoryIcon(category.id)}
+              name={category.name[search.language]}
+              onClick={() => onCategory(category.id)}
+            />
+          ))}
         </div>
         <p className="category-footnote" role="status">
           {catalog.length
@@ -214,7 +201,6 @@ export function HomePage({
                   category={categoryName(person.categoryId, search.language)}
                   experience={t.experience}
                   details={t.details}
-                  verifiedLabel={es ? "Verificado · demo" : "Verified · demo"}
                   onOpen={() => onProfile(person.id)}
                 />
                 <p className="home-contractor-demand">

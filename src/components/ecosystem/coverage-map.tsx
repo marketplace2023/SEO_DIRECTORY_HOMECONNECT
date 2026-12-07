@@ -825,7 +825,6 @@ export function CoverageMap({
                   category={categoryName(p.categoryId, language)}
                   experience={t("años de experiencia", "years of experience")}
                   details={t("Ver ficha", "View profile")}
-                  verifiedLabel={t("Verificado · demo", "Verified · demo")}
                   onOpen={() => navigate(`/professionals/${p.id}`)}
                 >
                   {!scope && (

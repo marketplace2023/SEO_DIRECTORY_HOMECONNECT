@@ -49,7 +49,9 @@ test("Licencias y seguros registra un documento privado, revisa su versión, ale
     page.getByText("Documento guardado y enviado a revisión."),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByText("En revisión", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".lc-detail + dl").getByText("En revisión", { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText("Por vencer", { exact: true }).first(),
   ).toBeVisible();

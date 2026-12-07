@@ -263,7 +263,6 @@ export default function AreaResults({
                   category={categoryName(person.categoryId, language)}
                   experience={t("años de experiencia", "years of experience")}
                   details={t("Ver perfil", "View profile")}
-                  verifiedLabel={t("Verificado · demo", "Verified · demo")}
                   onOpen={() => navigate(`/professionals/${person.id}`)}
                 >
                   <div className="map-result-actions">

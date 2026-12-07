@@ -1000,9 +1000,23 @@ export async function publicCampaigns(
     )
     .slice(0, 8)
     .map(({ id, title, professionalId }) => ({ id, title, professionalId }));
+  const serviceRequests = new Map<string, number>();
+  if (placement === "directory") {
+    for (const request of state.requests) {
+      if (request.status !== "cancelled") {
+        serviceRequests.set(
+          request.serviceId,
+          (serviceRequests.get(request.serviceId) ?? 0) + 1,
+        );
+      }
+    }
+  }
   return {
     ads,
     zips: operations.zips.filter((item) => zipIsActive(item, territory)),
+    popularServiceIds: [...serviceRequests]
+      .sort(([a, first], [b, second]) => second - first || a.localeCompare(b))
+      .map(([id]) => id),
   };
 }
 

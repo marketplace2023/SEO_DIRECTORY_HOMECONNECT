@@ -93,7 +93,7 @@ test("La ficha pública muestra reseñas, sede, resúmenes de credenciales y per
   ).toBeVisible();
 });
 
-test("Los servicios tienen tres columnas y el panel lateral se fija solo al desplazarse", async ({
+test("Los servicios tienen tres columnas y ambos laterales se fijan al desplazar la página", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -119,42 +119,79 @@ test("Los servicios tienen tres columnas y el panel lateral se fija solo al desp
   expect(cards[0].height).toBeLessThan(100);
 
   const sidebar = page.getByRole("complementary", {
-    name: "Información del contratista",
+    name: "Ubicación y publicidad",
   });
-  await expect(sidebar).toHaveCSS("overflow-y", "visible");
-  await expect(sidebar).toHaveCSS("max-height", "none");
+  const directory = page.getByRole("complementary", {
+    name: "Directorio de contratistas",
+  });
+  const panels = [directory, sidebar];
+  for (const panel of panels) {
+    await expect(panel).toHaveCSS("position", "sticky");
+    await expect(panel).toHaveCSS("overflow-y", "visible");
+    await expect(panel).toHaveCSS("max-height", "none");
+  }
   await expect(
-    sidebar.getByRole("heading", { name: "Sede y cobertura" }),
+    sidebar.getByRole("heading", { name: "Mapa de ubicación" }),
   ).toBeVisible();
-  const original = await sidebar.evaluate(
+  const panelBounds = await Promise.all(
+    panels.map((panel) =>
+      panel.evaluate((element) => ({
+        top: element.getBoundingClientRect().top,
+        stickyTop: parseFloat(getComputedStyle(element).top),
+      })),
+    ),
+  );
+  const content = page.locator(".profile-main");
+  const original = await content.evaluate(
     (element) => element.getBoundingClientRect().top,
   );
-  await sidebar.evaluate((element) => {
-    const limit = parseFloat(getComputedStyle(element).top);
-    window.scrollTo({
-      top: element.getBoundingClientRect().top + window.scrollY - limit + 32,
-      behavior: "instant",
-    });
-  });
-  await expect
-    .poll(() =>
-      sidebar.evaluate((element) =>
-        Math.abs(
-          element.getBoundingClientRect().top -
-            parseFloat(getComputedStyle(element).top),
+  await page.evaluate(
+    (distance) => {
+      window.scrollBy({ top: distance, behavior: "instant" });
+    },
+    Math.max(...panelBounds.map(({ top, stickyTop }) => top - stickyTop)) + 48,
+  );
+  for (const panel of panels) {
+    await expect
+      .poll(() =>
+        panel.evaluate((element) =>
+          Math.abs(
+            element.getBoundingClientRect().top -
+              parseFloat(getComputedStyle(element).top),
+          ),
         ),
-      ),
-    )
-    .toBeLessThan(2);
+      )
+      .toBeLessThan(2);
+  }
+  expect(
+    await content.evaluate((element) => element.getBoundingClientRect().top),
+  ).toBeLessThan(original);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await expect
-    .poll(() =>
-      sidebar.evaluate((element) => element.getBoundingClientRect().top),
-    )
-    .toBeGreaterThanOrEqual(original - 2);
+  for (const [index, panel] of panels.entries()) {
+    await expect
+      .poll(() =>
+        panel.evaluate(
+          (element, initialTop) =>
+            Math.abs(element.getBoundingClientRect().top - initialTop),
+          panelBounds[index].top,
+        ),
+      )
+      .toBeLessThan(2);
+  }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(sidebar).toHaveCSS("position", "static");
+  await expect(directory).toHaveCSS("position", "static");
+  await expect(
+    page.getByRole("combobox", { name: "Categoría", exact: true }),
+  ).toBeHidden();
+  await page.getByRole("button", { name: "Mostrar filtros" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Categoría", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
   expect(
     await services.evaluateAll(
       (items) =>
@@ -165,4 +202,75 @@ test("Los servicios tienen tres columnas y el panel lateral se fija solo al desp
         ).length,
     ),
   ).toBe(3);
+});
+
+test("La ficha mantiene el contratista al filtrar y presenta el mapa antes de los anuncios VIP", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(origins.web + "/#/professionals/habita");
+  const filters = page.getByRole("complementary", {
+    name: "Directorio de contratistas",
+  });
+  const title = page.getByRole("heading", { level: 1, name: "Estudio Habita" });
+  const map = page.getByRole("region", { name: "Mapa de ubicación" });
+  const ads = page.getByRole("region", { name: "Publicidad VIP" });
+  await expect(map.locator(".leaflet-interactive")).toBeVisible();
+  await expect(map).toContainText("Miami, Florida");
+  await expect(map).toContainText("Ubicación aproximada");
+  await expect(
+    ads.getByRole("link", { name: /Construcciones Ruiz/ }),
+  ).toHaveAttribute("href", "#/professionals/ruiz");
+  await expect(ads.getByText("Estudio Habita", { exact: true })).toHaveCount(0);
+  const [left, center, right, paid] = await Promise.all([
+    filters.boundingBox(),
+    title.boundingBox(),
+    map.boundingBox(),
+    ads.boundingBox(),
+  ]);
+  expect(left!.x).toBeLessThan(center!.x);
+  expect(center!.x).toBeLessThan(right!.x);
+  expect(paid!.y).toBeGreaterThanOrEqual(right!.y + right!.height);
+
+  await filters
+    .getByRole("combobox", { name: "Categoría", exact: true })
+    .selectOption("remodeling");
+  await filters
+    .getByRole("combobox", { name: "Subcategoría", exact: true })
+    .selectOption("remodeling-installation");
+  const service = filters.getByRole("combobox", {
+    name: "Servicio",
+    exact: true,
+  });
+  const firstService = await service
+    .locator("option")
+    .nth(1)
+    .getAttribute("value");
+  await service.selectOption(firstService!);
+  await filters.getByLabel("Nombre u oficio").fill("sin coincidencias");
+  await expect(filters.getByRole("status")).toHaveText(
+    "Perfiles encontrados · 0",
+  );
+  await expect(title).toBeVisible();
+  await expect(
+    filters.getByRole("link", { name: "Ver directorio" }),
+  ).toHaveAttribute(
+    "href",
+    /category=remodeling&subcategory=remodeling-installation&service=remodeling-/,
+  );
+  await filters
+    .getByRole("combobox", { name: "Categoría", exact: true })
+    .selectOption("painting");
+  await expect(
+    filters.getByRole("combobox", { name: "Subcategoría", exact: true }),
+  ).toHaveValue("");
+  await expect(service).toHaveValue("");
+  await filters.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(filters.getByRole("status")).not.toHaveText(
+    "Perfiles encontrados · 0",
+  );
+  await ads.getByRole("link", { name: /Construcciones Ruiz/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Construcciones Ruiz" }),
+  ).toBeVisible();
 });

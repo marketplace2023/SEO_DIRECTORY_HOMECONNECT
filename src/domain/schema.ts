@@ -8,7 +8,7 @@ import { guestContactSchema } from "./quote-input";
 import { projectPlan, projectUpdate } from "./project-tracking";
 import type { DemoState } from "./types";
 import { territorySchema } from "./coverage-network";
-import { credentialAlertWindow, credentialDetails, credentialReview } from "./credentials";
+import { credentialAlertWindow, credentialDetails, credentialReview, verificationBadgeKinds } from "./credentials";
 import { categories, services } from "@/data/catalog";
 const text = z.string();
 const localized = z.object({ es: text, en: text });
@@ -160,6 +160,7 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       vipWindows: z.array(z.object({start: z.iso.date(), end: z.iso.date()})).optional(),
       vipRequested: z.boolean().optional(),
       publication: z.enum(["published", "draft"]),
+      verifiedBadgeKinds: z.array(z.enum(verificationBadgeKinds)).optional(),
       credentials: z.array(credential),
       portfolio: z.array(
         z.object({

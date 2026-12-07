@@ -51,6 +51,86 @@ import {
 
 const revisionKey = "demo:workspace-samples:v1";
 
+async function writeSamplePdf(uploads: string, id: string, name: string) {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  page.drawText("HOME CONNECT - DOCUMENTO DE MUESTRA", {
+    x: 45, y: 760, size: 16, font,
+  });
+  page.drawText(name, { x: 45, y: 728, size: 13, font });
+  page.drawText("Documento ficticio creado para recorrer el panel de demostracion.", {
+    x: 45, y: 695, size: 11, font,
+  });
+  const bytes = await doc.save();
+  await writeFile(resolve(uploads, id + ".bin"), bytes);
+  return bytes.length;
+}
+
+export async function seedVerificationBadgeSamples(
+  db: Database,
+  namespace: string,
+  state: DemoState,
+  uploads: string,
+) {
+  const key = "demo:verification-badges:v1";
+  const { rows } = await db.sql.query(
+    "SELECT 1 FROM ir_config_parameter WHERE namespace=$1 AND id=$2",
+    [namespace, key],
+  );
+  const person = state.professionals.find(({ id }) => id === sampleCompany);
+  if (rows.length || !person) return state;
+  const hasRegistration = person.credentials.some(
+    (document) => document.details?.kind === "business-registration",
+  );
+  if (hasRegistration) {
+    await db.sql.query(
+      "INSERT INTO ir_config_parameter(namespace,id,data) VALUES($1,$2,'true'::jsonb) ON CONFLICT DO NOTHING",
+      [namespace, key],
+    );
+    return state;
+  }
+  const fileId = sampleId(97);
+  const filename = "Registro empresarial de muestra.pdf";
+  const revision = sampleAt(-1);
+  const document: Credential = {
+    id: "sample-business-registration",
+    name: { es: "Registro empresarial · muestra", en: "Sample business registration" },
+    reference: "REG-MUE-01",
+    status: "pending",
+    note: "",
+    details: {
+      kind: "business-registration",
+      issuer: "Entidad ficticia",
+      issuedOn: sampleDay(-60),
+      fileId,
+      revision,
+    },
+  };
+  await mkdir(uploads, { recursive: true });
+  const size = await writeSamplePdf(uploads, fileId, filename);
+  const next = {
+    ...state,
+    professionals: state.professionals.map((entry) =>
+      entry.id === person.id ? { ...entry, credentials: [...entry.credentials, document] } : entry,
+    ),
+  };
+  await db.saveState(namespace, next, async (tx) => {
+    await tx.query(
+      "INSERT INTO ir_attachment(namespace,id,data) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+      [namespace, fileId, JSON.stringify({
+        id: fileId, ownerId: sampleContractor, targetId: person.id, purpose: "credential",
+        name: filename, mime: "application/pdf", size, createdAt: revision,
+      })],
+    );
+    await tx.query(
+      "INSERT INTO ir_config_parameter(namespace,id,data) VALUES($1,$2,'true'::jsonb)",
+      [namespace, key],
+    );
+  });
+  return next;
+}
+
 async function setting<T>(
   tx: Transaction,
   namespace: string,
@@ -721,23 +801,7 @@ export async function seedWorkspaceSamples(
   await mkdir(uploads, { recursive: true });
   const sizes = new Map<string, number>();
   for (const file of files) {
-    const doc = await PDFDocument.create();
-    const page = doc.addPage();
-    const font = await doc.embedFont(StandardFonts.Helvetica);
-    page.drawText("HOME CONNECT - DOCUMENTO DE MUESTRA", {
-      x: 45,
-      y: 760,
-      size: 16,
-      font,
-    });
-    page.drawText(file.name, { x: 45, y: 728, size: 13, font });
-    page.drawText(
-      "Documento ficticio creado para recorrer el panel de demostracion.",
-      { x: 45, y: 695, size: 11, font },
-    );
-    const bytes = await doc.save();
-    await writeFile(resolve(uploads, file.id + ".bin"), bytes);
-    sizes.set(file.id, bytes.length);
+    sizes.set(file.id, await writeSamplePdf(uploads, file.id, file.name));
   }
   await db.saveState(namespace, next, async (tx) => {
     await seedOperations(tx, namespace);

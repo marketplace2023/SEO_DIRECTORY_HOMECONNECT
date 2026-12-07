@@ -270,6 +270,7 @@ export function AdminRoutes({
   const view = route.params.get("view") ?? "";
   const professionalId =
     role === "admin" ? (route.params.get("professional") ?? "") : "";
+  const verificationDocument = route.params.get("document") ?? "";
   const startInvitation = route.params.get("action") === "invite";
   const delegated = user?.platformAccess;
   if (delegated && tab === "overview")
@@ -335,9 +336,11 @@ export function AdminRoutes({
       ) : tab === "verifications" ? (
         role === "admin" ? (
           <VerificationDashboard
+            key={JSON.stringify([view, professionalId, verificationDocument])}
             language={language}
             expiryView={view === "expiring"}
             professionalId={professionalId}
+            documentId={verificationDocument}
           />
         ) : (
           <Verifications language={language} />

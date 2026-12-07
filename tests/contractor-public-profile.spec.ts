@@ -90,7 +90,9 @@ test("Perfil público edita la ficha, publica contactos y servicios y muestra ac
     publicPage.getByText("Horario · Lunes a viernes, 8 a 17"),
   ).toBeVisible();
   await expect(
-    publicPage.getByText(serviceName, { exact: true }).first(),
+    publicPage
+      .locator(".profile-services-grid")
+      .getByText(serviceName, { exact: true }),
   ).toBeVisible();
   await expect(publicPage.locator(".fur-hero > img")).toHaveAttribute(
     "src",

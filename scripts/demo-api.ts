@@ -20,7 +20,7 @@ import {
 } from "../src/domain/project-tracking";
 import type { DemoState } from "../src/domain/types";
 import { Database } from "../server/database/database";
-import { seedWorkspaceSamples } from "../server/database/sample-workspace";
+import { seedVerificationBadgeSamples, seedWorkspaceSamples } from "../server/database/sample-workspace";
 import { seedSaasSamples } from "../server/database/sample-saas";
 import { seedAdvertisingSamples } from "../server/database/sample-advertising";
 import { seedSeoOverviewSamples } from "../server/database/sample-seo-overview";
@@ -149,6 +149,7 @@ if (process.env.NODE_ENV !== "production" && accounts.ownerName("default", "demo
   await seedConfigurationSamples(database, "default");
   await seedAdminCrmSamples(database, "default");
   states.set("default", await seedPublicProfileSamples(database, "default", stateFor("default")));
+  states.set("default", await seedVerificationBadgeSamples(database, "default", stateFor("default"), uploads));
   stateFor("default").territory = operationTerritory(await readAdminOperations(database, "default"));
 }
 const integrationTimer = setInterval(() => {

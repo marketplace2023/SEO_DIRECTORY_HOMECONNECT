@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   PiBuildings,
   PiCertificate,
@@ -6,9 +6,13 @@ import {
   PiShieldCheck,
 } from "react-icons/pi";
 import type { PublicCredentialPreview } from "@/domain/credentials";
+import { cityLocation, displayedLocation } from "@/domain/geography";
 import { normalize, type Language, type Professional } from "@/domain/types";
 import { apiRequest } from "@/lib/http";
 import { copy, EvidenceBadge, Panel } from "./primitives";
+import { LoadBoundary } from "@/components/load-boundary";
+
+const ProfileLocationMap = lazy(() => import("./profile-location-map"));
 
 export function ProfileTrust({
   professionalId,
@@ -37,6 +41,7 @@ export function ProfileTrust({
     };
   }, [professionalId]);
   const labels = {
+    "business-registration": t("Registro empresarial", "Business registration"),
     license: t("Licencia", "License"),
     insurance: t("Seguro", "Insurance"),
     permit: t("Permiso", "Permit"),
@@ -116,6 +121,70 @@ export function ProfileTrust({
   );
 }
 
+export function ProfileMap({
+  person,
+  language,
+}: {
+  person: Professional;
+  language: Language;
+}) {
+  const t = copy(language);
+  const location = displayedLocation(person);
+  const exact =
+    person.serviceAreaBusiness === false && location?.precision === "public";
+  const point =
+    location?.precision === "public" && !exact
+      ? cityLocation(person.city, person.region, person.country)
+      : location;
+  return (
+    <section aria-label={t("Mapa de ubicación", "Location map")}>
+      <Panel title={t("Mapa de ubicación", "Location map")}>
+        {point ? (
+          <LoadBoundary language={language} scope="map">
+            <Suspense
+              fallback={
+                <p className="profile-map-placeholder" role="status">
+                  {t("Cargando mapa…", "Loading map…")}
+                </p>
+              }
+            >
+              <ProfileLocationMap
+                key={`${point.latitude},${point.longitude}`}
+                latitude={point.latitude}
+                longitude={point.longitude}
+                exact={exact}
+                label={exact ? person.name : person.city}
+              />
+            </Suspense>
+          </LoadBoundary>
+        ) : (
+          <p className="eco-note">
+            {t(
+              "La sede aún no tiene una ubicación disponible en el mapa.",
+              "The office does not yet have a map location.",
+            )}
+          </p>
+        )}
+        <p className="profile-map-caption">
+          <PiMapPin aria-hidden="true" />
+          <span>
+            <strong>
+              {[person.city, person.region].filter(Boolean).join(", ")}
+            </strong>
+            {point && !exact && (
+              <small>
+                {t(
+                  "Ubicación aproximada de la ciudad",
+                  "Approximate city location",
+                )}
+              </small>
+            )}
+          </span>
+        </p>
+      </Panel>
+    </section>
+  );
+}
 export function ProfileCoverage({
   person,
   language,

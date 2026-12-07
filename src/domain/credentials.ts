@@ -1,7 +1,22 @@
 import { z } from "zod";
 import type { EvidenceState, Localized, Professional } from "./types";
 
-export const credentialKinds = ["license", "insurance", "permit"] as const;
+export const verificationBadgeKinds = [
+  "business-registration",
+  "insurance",
+  "license",
+] as const;
+export const credentialKinds = [...verificationBadgeKinds, "permit"] as const;
+export type VerificationBadgeKind = (typeof verificationBadgeKinds)[number];
+export const verificationBadgeNames: Record<VerificationBadgeKind, Localized> =
+  {
+    "business-registration": {
+      es: "Registro empresarial",
+      en: "Business registration",
+    },
+    insurance: { es: "Seguro vigente", en: "Current insurance" },
+    license: { es: "Licencia profesional", en: "Professional license" },
+  };
 export const credentialDecisionKinds = [
   "approve",
   "reject",
@@ -31,7 +46,7 @@ export const credentialFields = z.object({
   kind: z.enum(credentialKinds),
   issuer: z.string().trim().min(2).max(120),
   issuedOn: z.iso.date(),
-  expiresOn: z.iso.date(),
+  expiresOn: z.iso.date().optional(),
 });
 export const credentialDetails = credentialFields.extend({
   fileId: z.uuid(),
@@ -60,12 +75,21 @@ export function credentialValidity(
   horizon = defaultCredentialAlertDays,
 ) {
   if (!document.details) return { status: "unknown" as const, days: undefined };
-  const days =
-    (Date.parse(document.details.expiresOn) - Date.parse(today)) / 86_400_000;
+  const { issuedOn, expiresOn, kind } = document.details;
+  if (!expiresOn) {
+    const status =
+      issuedOn > today
+        ? "upcoming"
+        : kind === "business-registration"
+          ? "current"
+          : "unknown";
+    return { status, days: undefined } as const;
+  }
+  const days = (Date.parse(expiresOn) - Date.parse(today)) / 86_400_000;
   const status: "expired" | "upcoming" | "expiring" | "current" =
     days < 0
       ? "expired"
-      : document.details.issuedOn > today
+      : issuedOn > today
         ? "upcoming"
         : days <= horizon
           ? "expiring"
@@ -83,7 +107,9 @@ export function credentialAlerts(
       const { status } = credentialValidity(document, today, horizon);
       return status === "expiring" || status === "expired";
     })
-    .sort((a, b) => a.details!.expiresOn.localeCompare(b.details!.expiresOn));
+    .sort((a, b) =>
+      (a.details?.expiresOn ?? "").localeCompare(b.details?.expiresOn ?? ""),
+    );
 }
 
 export function credentialDecisionLabel(
@@ -101,6 +127,20 @@ export function credentialIsVerified(document: Credential, today: string) {
   if (document.status !== "verified") return false;
   const { status } = credentialValidity(document, today);
   return status !== "expired" && status !== "upcoming";
+}
+
+export function verifiedBadgeKinds(
+  documents: Credential[],
+  today = credentialDate(),
+) {
+  return verificationBadgeKinds.filter((kind) =>
+    documents.some((document) => {
+      if (document.details?.kind !== kind || document.status !== "verified")
+        return false;
+      const { status } = credentialValidity(document, today);
+      return status === "current" || status === "expiring";
+    }),
+  );
 }
 
 export function contractorVerification(documents: Credential[], today: string) {

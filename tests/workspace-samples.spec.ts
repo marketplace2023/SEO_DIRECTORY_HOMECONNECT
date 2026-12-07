@@ -38,6 +38,14 @@ test("La sesión de demostración tiene expedientes relacionados en los tres pan
   ).toBeVisible();
   await page.goto(origins.contractor + "/#/workspace/contractor/billing");
   await expect(page.getByRole("row", { name: /FAC-MUE-002/ })).toBeVisible();
+  await page.goto(origins.contractor + "/#/workspace/contractor/credentials");
+  await expect(page.getByRole("row", { name: /REG-MUE-01/ })).toBeVisible();
+  await page.goto(
+    origins.admin + "/#/workspace/admin/verifications?professional=ruiz",
+  );
+  await expect(
+    page.getByRole("row", { name: /REG-MUE-01/ }),
+  ).toContainText("Registro empresarial · muestra");
   await page.goto(origins.admin + "/#/workspace/admin/saas");
   await expect(
     page.getByRole("row", { name: /SAA-MUE-001.*Pagada/ }),

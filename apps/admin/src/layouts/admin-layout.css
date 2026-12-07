@@ -18,6 +18,8 @@
 .adm-notice-menu summary::-webkit-details-marker { display: none; }
 .adm-notice-menu > div { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: min(270px, 80vw); background: white; color: #15212e; border-radius: 9px; padding: 5px; box-shadow: 0 5px 18px #13223130; }
 .adm-notice-menu a { display: flex; justify-content: space-between; gap: 8px; padding: 7px; color: #153759; font-size: .8rem; }
+.adm-notice-credentials { border-top: 1px solid #e6ecf1; }
+.adm-notice-credentials small { display: block; color: #536274; overflow-wrap: anywhere; }
 .portal-admin:has(.adm-identity) .adm-notice-menu a:hover { color: #0d5397; background: #eff6fd; }
 @media (max-width: 920px) { .adm-platform-name { display: none; } }
 .portal-admin:has(.adm-identity) .portal-header-inner.site-container {

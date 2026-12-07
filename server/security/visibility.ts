@@ -3,7 +3,7 @@ import type { AuthUser } from "../../src/auth/types";
 import { allowedRequests } from "../../src/domain/store";
 import { isUsProfessional } from "../../src/domain/us-area";
 import { hasVipAccess, suspendedNow } from "../../src/domain/admin-operations";
-import { credentialDate, credentialIsVerified } from "../../src/domain/credentials";
+import { credentialDate, credentialIsVerified, verifiedBadgeKinds } from "../../src/domain/credentials";
 import { allows } from "../../src/domain/contractor-team";
 import { may } from "./contractor-access";
 import { platformAllows } from "../../src/domain/platform-roles";
@@ -102,6 +102,7 @@ export function visibleState(
       p.id === professionalId
         ? {
             ...structuredClone(p),
+            verifiedBadgeKinds: verifiedBadgeKinds(p.credentials, today),
             company: undefined,
             suspension: undefined,
             credentials: allows(user, "credentials") ? structuredClone(p.credentials) :
@@ -115,6 +116,7 @@ export function visibleState(
             company: undefined,
             suspension: undefined,
             vipRequested: undefined,
+            verifiedBadgeKinds: verifiedBadgeKinds(p.credentials, today),
             address: p.serviceAreaBusiness ? undefined : p.address,
             phone: undefined,
             postalCode: p.serviceAreaBusiness ? undefined : p.postalCode,
