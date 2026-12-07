@@ -1,7 +1,7 @@
 .owner-billing {
   background: white;
   border: 1px solid #dedfe3;
-  border-top: 4px solid #b91822;
+  border-top: 4px solid var(--dashboard-orange);
   border-radius: 14px;
   padding: clamp(12px, 2vw, 22px);
   min-width: 0;
@@ -41,7 +41,7 @@
 }
 .ob-head h2 svg,
 .ob-metrics svg {
-  color: #b81923;
+  color: var(--dashboard-blue);
   font-size: 1.65rem;
 }
 .owner-billing p {
@@ -81,7 +81,7 @@
 }
 .ob-tools button[aria-pressed="true"],
 .ob-pay {
-  background: #b91822;
+  background: var(--dashboard-blue);
   color: white;
 }
 .owner-billing button:disabled {
@@ -107,7 +107,7 @@
   background: #f3f4f5;
 }
 .ob-scroll tr[data-current="true"] {
-  background: #fff8f8;
+  background: var(--dashboard-tint);
 }
 .ob-status {
   padding: 2px 6px;
@@ -135,7 +135,7 @@
 }
 .owner-billing h3 {
   border-radius: 6px;
-  background: #b91822;
+  background: var(--dashboard-blue);
   color: white;
   padding: 6px 9px;
   font-size: 0.92rem;

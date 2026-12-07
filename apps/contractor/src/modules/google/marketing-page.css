@@ -6,7 +6,7 @@
 }
 .mk-page .cp-title .cp-button {
   font-size: 0.8rem;
-  color: var(--cp-red);
+  color: var(--cp-accent);
 }
 .mk-metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));

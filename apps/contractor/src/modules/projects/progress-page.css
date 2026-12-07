@@ -78,7 +78,7 @@
   background: #f8fafb;
 }
 .pv-drop svg {
-  color: var(--cp-red);
+  color: var(--cp-accent);
 }
 .pv-preview {
   margin: auto;

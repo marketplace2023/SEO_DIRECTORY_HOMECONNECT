@@ -1,5 +1,5 @@
 .owner-overview {
-  --owner-red: #be1820;
+  --owner-accent: var(--dashboard-blue);
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -9,7 +9,7 @@
   grid-template-columns: auto minmax(0, 1fr) minmax(80px, 25%) auto;
   align-items: center;
   gap: 8px;
-  background: var(--owner-red);
+  background: var(--owner-accent);
   color: white;
   border-radius: 12px;
   padding: 8px 12px;
@@ -56,7 +56,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--owner-red);
+  background: var(--owner-accent);
   border: 1px solid white;
   padding: 8px 15px;
   border-radius: 24px;
@@ -91,12 +91,12 @@
   gap: 12px;
   padding: 12px;
   border-radius: 10px;
-  background: #fbf3f2;
+  background: var(--dashboard-tint);
 }
 .owner-metrics svg {
   width: 28px;
   height: 28px;
-  color: var(--owner-red);
+  color: var(--owner-accent);
   flex: none;
 }
 .owner-metrics span {
@@ -124,12 +124,12 @@
   align-items: center;
   gap: 7px;
   padding: 12px;
-  background: #fcf8f7;
+  background: var(--dashboard-canvas);
   border-bottom: 1px solid #eee7e6;
 }
 .owner-activity-card header svg,
 .owner-summary-row > svg {
-  color: var(--owner-red);
+  color: var(--owner-accent);
   width: 20px;
   height: 20px;
   flex: none;

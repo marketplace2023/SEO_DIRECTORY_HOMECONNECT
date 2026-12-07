@@ -32,7 +32,7 @@
 }
 .oa-head h2 svg,
 .oa-metrics svg {
-  color: #b91822;
+  color: var(--dashboard-blue);
   font-size: 1.65rem;
 }
 .oa-head p,
@@ -48,7 +48,7 @@
   border: 1px solid #e5dfe0;
   border-radius: 9px;
   padding: 8px 12px;
-  background: linear-gradient(145deg, #fff, #fff7f7);
+  background: var(--dashboard-metric);
   font-size: 0.73rem;
 }
 .oa-metrics b {
@@ -115,7 +115,7 @@
 }
 .oa-grid button[aria-pressed="true"] {
   color: white;
-  background: #ba1823;
+  background: var(--dashboard-blue);
 }
 .oa-grid button span {
   display: flex;
@@ -200,7 +200,7 @@
   margin-top: 12px;
 }
 .oa-next h3 {
-  background: #af1720;
+  background: var(--dashboard-blue-deep);
   color: white;
 }
 .oa-next button {
@@ -245,7 +245,7 @@
 }
 .oa-primary {
   color: white;
-  background: #ae1922;
+  background: var(--dashboard-blue);
 }
 .oa-primary:disabled {
   opacity: 0.55;

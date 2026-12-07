@@ -22,7 +22,7 @@
   font-size: clamp(1.45rem, 2.6vw, 2.2rem);
 }
 .cfg-heading h1 svg {
-  color: #c81020;
+  color: var(--dashboard-orange-ink);
 }
 .cfg-heading p {
   margin: 4px 0 0;
@@ -89,8 +89,8 @@
   font-weight: 650;
 }
 .cfg-tabs button[aria-pressed="true"] {
-  background: #c61020;
-  border-color: #c61020;
+  background: var(--dashboard-blue);
+  border-color: var(--dashboard-blue);
   color: white;
 }
 .cfg-grid {
@@ -100,9 +100,6 @@
 }
 .cfg-grid > * {
   min-width: 0;
-}
-.cfg-grid .adm-panel > h2 {
-  background: linear-gradient(145deg, #dc222c, #a90815);
 }
 .cfg-grid .adm-table-scroll td {
   white-space: normal;

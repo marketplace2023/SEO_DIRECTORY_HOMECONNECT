@@ -1,5 +1,5 @@
 .contractor-leads {
-  --cl-red: #be1620;
+  --cl-accent: var(--dashboard-blue);
   --cl-border: #e0e3e7;
   min-width: 0;
   container-type: inline-size;
@@ -27,7 +27,7 @@
   gap: 10px;
   border-radius: 9px;
   padding: 9px 13px;
-  background: linear-gradient(155deg, #d11f27, #a90e17);
+  background: var(--dashboard-band);
   color: #fff;
 }
 .cl-title h1 {
@@ -63,14 +63,14 @@
   padding: 9px;
   border: 1px solid var(--cl-border);
   border-radius: 9px;
-  background: linear-gradient(135deg, #fff, #fff5f3);
+  background: var(--dashboard-metric);
   font-size: 0.73rem;
 }
 .cl-metrics button[aria-pressed="true"] {
   border-color: #d39da1;
 }
 .cl-metrics svg {
-  color: var(--cl-red);
+  color: var(--cl-accent);
   width: 22px;
   height: 22px;
   flex: none;
@@ -104,8 +104,8 @@
 }
 .cl-tabs button[aria-pressed="true"],
 .cl-primary {
-  background: var(--cl-red);
-  border-color: var(--cl-red);
+  background: var(--cl-accent);
+  border-color: var(--cl-accent);
   color: #fff;
 }
 .cl-primary:hover,
@@ -248,7 +248,7 @@
   flex: none;
 }
 .cl-location svg {
-  color: var(--cl-red);
+  color: var(--cl-accent);
 }
 .cl-badge {
   display: inline-block;
@@ -278,7 +278,7 @@
   color: #484e58;
 }
 .cl-detail h2 {
-  background: linear-gradient(155deg, #cb1924, #a90e17);
+  background: var(--dashboard-band);
   color: white;
   padding: 8px 12px;
   font-size: 1rem;

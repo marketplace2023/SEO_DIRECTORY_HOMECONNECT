@@ -3,9 +3,9 @@
   width: 220px;
   padding: 8px;
   gap: 0;
-  border: 1px solid #e3e5e7;
+  border: 1px solid var(--dashboard-line);
   border-radius: 14px;
-  background: #f5f6f7;
+  background: var(--dashboard-canvas);
   box-shadow: 0 1px 2px #1a243014;
 }
 
@@ -69,7 +69,8 @@
 .contractor-menu-items button.selected:hover {
   border-color: transparent;
   border-radius: 8px;
-  background: linear-gradient(#d51f26, #af111a);
+  background: var(--dashboard-band);
+  box-shadow: inset 3px 0 var(--dashboard-orange);
   color: #fff;
 }
 
@@ -138,7 +139,12 @@
   --brand-deep: #a8d7fa;
   --brand-tint: #26394d;
   --settings-surface: #202d3b;
+  --dashboard-line: #46586b;
+  --dashboard-canvas: #202d3b;
+  --dashboard-orange-ink: #ffab65;
 }
+.portal-contractor[data-theme="dark"] .contractor-menu-items button:not(.selected) { color: var(--foreground); border-color: var(--dashboard-line); }
+.portal-contractor[data-theme="dark"] .contractor-menu-items button:not(.selected):hover { background: var(--brand-tint); }
 .portal-contractor[data-theme="dark"] :is(.portal-header, .dashboard-sidebar, .eco-panel, .cp-panel, .workspace-role-bar, .cp-facts, .cp-form) {
   background: var(--settings-surface);
   color: var(--foreground);

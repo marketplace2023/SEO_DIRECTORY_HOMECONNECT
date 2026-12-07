@@ -23,7 +23,7 @@
 }
 
 .moderation-heading h1 svg {
-  color: #bf121e;
+  color: var(--dashboard-orange-ink);
 }
 .moderation-heading p {
   color: #475569;

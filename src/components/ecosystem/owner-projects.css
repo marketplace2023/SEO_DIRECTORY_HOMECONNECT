@@ -35,7 +35,7 @@
 }
 .op-head h2 svg {
   font-size: 2rem;
-  color: #bc1d25;
+  color: var(--dashboard-blue);
 }
 .op-head p {
   font-size: 0.85rem;
@@ -46,8 +46,8 @@
   flex-wrap: wrap;
 }
 .op-counts button {
-  background: #faf4f4;
-  border: 1px solid #ebdfe0;
+  background: var(--dashboard-tint);
+  border: 1px solid var(--dashboard-line);
   padding: 8px 12px;
   border-radius: 9px;
   text-align: left;
@@ -58,7 +58,7 @@
   font-size: 1.15rem;
 }
 .op-counts svg {
-  color: #b91b24;
+  color: var(--dashboard-blue);
   font-size: 1.45rem;
 }
 .op-counts button:last-child svg {
@@ -81,9 +81,9 @@
   border-radius: 7px;
 }
 .op-tools button[aria-pressed="true"] {
-  background: #b91822;
+  background: var(--dashboard-blue);
   color: white;
-  border-color: #b91822;
+  border-color: var(--dashboard-blue);
 }
 .op-grid {
   display: grid;

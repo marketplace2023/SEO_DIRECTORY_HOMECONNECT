@@ -18,7 +18,7 @@
   font-size: clamp(1.45rem, 2.6vw, 2.2rem);
 }
 .int-heading h1 svg {
-  color: #c40f20;
+  color: var(--dashboard-orange-ink);
 }
 .int-heading p {
   margin: 4px 0 0;
@@ -91,8 +91,8 @@
   font-weight: 650;
 }
 .int-tabs button[aria-pressed="true"] {
-  border-color: #c8101c;
-  background: #c8101c;
+  border-color: var(--dashboard-blue);
+  background: var(--dashboard-blue);
   color: white;
 }
 .int-summary,
@@ -104,9 +104,6 @@
 .int-summary {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-}
-.int-summary .adm-panel > h2 {
-  background: linear-gradient(#e52d36, #bd0717);
 }
 .int-grid > *,
 .int-quick {

@@ -21,7 +21,7 @@
   font-size: clamp(1.5rem, 2.6vw, 2.2rem);
 }
 .sec-heading h1 svg {
-  color: #c91021;
+  color: var(--dashboard-orange-ink);
 }
 .sec-heading p {
   margin: 4px 0 0;
@@ -152,8 +152,8 @@
 }
 .sec-tabs button[aria-pressed="true"] {
   color: #fff;
-  background: #c61020;
-  border-color: #c61020;
+  background: var(--dashboard-blue);
+  border-color: var(--dashboard-blue);
 }
 .sec-source,
 .sec-filters label,

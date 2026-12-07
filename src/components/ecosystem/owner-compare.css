@@ -32,7 +32,7 @@
   width: 23%;
 }
 .oc-intro > svg {
-  color: #bd1821;
+  color: var(--dashboard-blue);
   width: 34px;
   height: 34px;
 }
@@ -144,7 +144,7 @@
   align-items: center;
 }
 .owner-compare tbody th svg {
-  color: #b81822;
+  color: var(--dashboard-blue);
   width: 17px;
   height: 17px;
   flex: none;
@@ -164,8 +164,8 @@
   font-size: 0.76rem;
 }
 .owner-compare tfoot a + a {
-  background: #be1821;
-  border-color: #be1821;
+  background: var(--dashboard-blue);
+  border-color: var(--dashboard-blue);
   color: white;
   margin-top: 5px;
 }
@@ -202,7 +202,7 @@
   margin: auto;
   width: 40px;
   height: 40px;
-  color: #bd1821;
+  color: var(--dashboard-blue);
 }
 .oc-empty h2 {
   font-size: 1.45rem;

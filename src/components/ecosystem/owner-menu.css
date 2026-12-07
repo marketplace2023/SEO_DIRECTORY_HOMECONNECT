@@ -3,8 +3,8 @@
   flex-direction: column;
   gap: 0;
   padding: 6px;
-  background: white;
-  border: 1px solid #dedede;
+  background: var(--dashboard-canvas);
+  border: 1px solid var(--dashboard-line);
   border-radius: 12px;
   max-height: calc(100dvh - 130px);
   overflow-y: auto;
@@ -56,10 +56,11 @@
   flex: none;
 }
 .owner-sections button:hover {
-  background: #f4f6f8;
+  background: var(--dashboard-tint);
 }
 .owner-sections button.selected {
-  background: #c61920;
+  background: var(--dashboard-band);
+  box-shadow: inset 3px 0 var(--dashboard-orange);
   color: white;
   border-radius: 8px;
 }

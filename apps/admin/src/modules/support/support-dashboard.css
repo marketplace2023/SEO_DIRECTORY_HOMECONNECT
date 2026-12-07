@@ -23,7 +23,7 @@
   font-size: clamp(1.4rem, 2.6vw, 2.2rem);
 }
 .support-heading h1 svg {
-  color: #ce0919;
+  color: var(--dashboard-orange-ink);
 }
 .support-heading p {
   margin: 4px 0 0;
@@ -108,8 +108,8 @@
   color: #202836;
 }
 .support-tabs button[aria-pressed="true"] {
-  background: #c8101c;
-  border-color: #c8101c;
+  background: var(--dashboard-blue);
+  border-color: var(--dashboard-blue);
   color: #fff;
 }
 .support-filters,

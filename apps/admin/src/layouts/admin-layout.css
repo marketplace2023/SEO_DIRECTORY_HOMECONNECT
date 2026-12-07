@@ -1,16 +1,15 @@
 .portal-admin:has(.adm-identity) {
-  --adm-red: #b60e18;
   --adm-ink: #15212e;
-  --adm-line: #dce2e8;
-  background: #f6f8fb;
+  --adm-line: var(--dashboard-line);
+  background: var(--dashboard-canvas);
 }
 .portal-admin:has(.adm-identity) .portal-header {
-  background: linear-gradient(140deg, var(--adm-accent-light, #d81920), var(--adm-accent-dark, #9a0712));
+  background: var(--dashboard-band);
   color: white;
   border: 0;
 }
-.adm-platform-appearance[data-accent="navy"] { --adm-accent-light: #1c4a79; --adm-accent-dark: #112746; }
-.adm-platform-appearance[data-accent="slate"] { --adm-accent-light: #4f5263; --adm-accent-dark: #262834; }
+.adm-platform-appearance[data-accent="navy"] { --dashboard-preset-blue: #1c4a79; --dashboard-preset-deep: #112746; }
+.adm-platform-appearance[data-accent="slate"] { --dashboard-preset-blue: #4f5263; --dashboard-preset-deep: #262834; }
 .adm-platform-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
 .adm-maintenance { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; padding: 8px 12px; color: #654100; border: 1px solid #efd995; border-radius: 8px; background: #fff3cf; overflow-wrap: anywhere; }
 .adm-notice-menu { position: relative; }
@@ -20,7 +19,7 @@
 .adm-notice-menu a { display: flex; justify-content: space-between; gap: 8px; padding: 7px; color: #153759; font-size: .8rem; }
 .adm-notice-credentials { border-top: 1px solid #e6ecf1; }
 .adm-notice-credentials small { display: block; color: #536274; overflow-wrap: anywhere; }
-.portal-admin:has(.adm-identity) .adm-notice-menu a:hover { color: #0d5397; background: #eff6fd; }
+.portal-admin:has(.adm-identity) .adm-notice-menu a:hover { color: var(--dashboard-blue-deep); background: var(--dashboard-tint); }
 @media (max-width: 920px) { .adm-platform-name { display: none; } }
 .portal-admin:has(.adm-identity) .portal-header-inner.site-container {
   gap: 15px;
@@ -49,7 +48,7 @@
   color: var(--adm-ink);
 }
 .portal-admin:has(.adm-identity) .portal-header-actions a:hover {
-  color: #ffe1df;
+  color: #ffe4cd;
 }
 .portal-admin:has(.adm-identity) .portal-return-label {
   display: none;
@@ -92,7 +91,7 @@
   height: 35px;
 }
 .adm-global-search svg {
-  color: var(--adm-red);
+  color: var(--dashboard-blue);
   flex: none;
 }
 .adm-global-search input {
@@ -123,7 +122,7 @@
   font-size: 0.8rem;
 }
 .adm-search-results a:hover {
-  background: #faedf0;
+  background: var(--dashboard-tint);
 }
 .adm-search-results span {
   color: #556674;
@@ -135,7 +134,7 @@
 .portal-admin:has(.adm-identity) .dashboard-sidebar {
   width: 214px;
   padding: 10px 9px;
-  background: #f1f3f7;
+  background: var(--dashboard-canvas);
   gap: 5px;
 }
 .portal-admin .adm-identity {
@@ -159,7 +158,8 @@
 }
 .portal-admin:has(.adm-identity) .contractor-menu-items button.selected {
   color: #fff;
-  background: linear-gradient(143deg, #db1a25, #a70814);
+  background: var(--dashboard-band);
+  box-shadow: inset 3px 0 var(--dashboard-orange);
 }
 .portal-admin:has(.adm-identity) .contractor-menu-items button.selected svg {
   color: white;
@@ -237,12 +237,12 @@
 }
 .adm-metric:hover,
 .adm-quick a:hover {
-  border-color: var(--adm-red);
+  border-color: var(--dashboard-blue);
 }
 .adm-metric svg,
 .adm-quick svg {
   font-size: 1.6rem;
-  color: var(--metric, #b60e18);
+  color: var(--metric, var(--dashboard-orange-ink));
 }
 .adm-metric strong {
   font-size: clamp(0.95rem, 1.55vw, 1.4rem);
@@ -340,7 +340,7 @@
   overflow: hidden;
 }
 .adm-panel > h2 {
-  background: linear-gradient(145deg, #cd1521, #a50812);
+  background: var(--dashboard-band);
   color: white;
   font-size: 0.88rem;
   font-weight: 750;
@@ -440,7 +440,7 @@
 }
 .adm-coverage svg {
   font-size: 25px;
-  color: #b60e18;
+  color: var(--dashboard-orange-ink);
 }
 .adm-coverage b,
 .adm-coverage strong {
@@ -479,11 +479,11 @@
   font-weight: 650;
 }
 .adm-button:hover {
-  border-color: #d76a72;
+  border-color: var(--dashboard-blue);
 }
 .adm-button.primary {
-  border-color: #b60e18;
-  background: #b60e18;
+  border-color: var(--dashboard-blue);
+  background: var(--dashboard-blue);
   color: white;
 }
 .adm-button:disabled {

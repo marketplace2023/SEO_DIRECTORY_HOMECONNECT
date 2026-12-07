@@ -32,7 +32,7 @@
 .od-head h2 svg,
 .od-metrics svg {
   font-size: 1.6rem;
-  color: #b71922;
+  color: var(--dashboard-blue);
 }
 .od-head p,
 .owner-docs > p,
@@ -46,7 +46,7 @@
   flex-wrap: wrap;
 }
 .od-metrics > div {
-  background: #fff8f8;
+  background: var(--dashboard-tint);
   border: 1px solid #e5dcde;
   border-radius: 9px;
   padding: 6px 9px;
@@ -83,7 +83,7 @@
 }
 .od-toolbar button[aria-pressed="true"],
 .od-primary {
-  background: #b71922;
+  background: var(--dashboard-blue);
   color: white;
 }
 .od-form {
@@ -91,7 +91,7 @@
   flex-wrap: wrap;
   align-items: end;
   gap: 8px;
-  background: #fff8f8;
+  background: var(--dashboard-tint);
   border-radius: 9px;
   padding: 12px;
 }
@@ -127,7 +127,7 @@
   overflow-wrap: anywhere;
 }
 .od-row[data-active="true"] {
-  background: #fff5f5;
+  background: var(--dashboard-tint);
 }
 .od-row.od-labels {
   background: #f3f4f5;
@@ -183,7 +183,7 @@
   align-self: start;
 }
 .od-bottom h3 {
-  background: #b71922;
+  background: var(--dashboard-blue);
   color: white;
   padding: 6px 9px;
   font-size: 0.9rem;

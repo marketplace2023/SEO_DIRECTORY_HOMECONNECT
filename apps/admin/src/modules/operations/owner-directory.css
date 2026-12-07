@@ -14,7 +14,7 @@
 }
 .owner-admin-title svg,
 .owner-activity svg {
-  color: #b41020;
+  color: var(--dashboard-orange-ink);
   flex: none;
 }
 .owner-intro {
@@ -40,8 +40,8 @@
   justify-content: space-between;
 }
 .owner-tabs [aria-pressed="true"] {
-  background: #af1020;
-  border-color: #af1020;
+  background: var(--dashboard-blue);
+  border-color: var(--dashboard-blue);
   color: #fff;
 }
 .owner-controls input {

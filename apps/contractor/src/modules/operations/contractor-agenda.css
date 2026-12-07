@@ -1,5 +1,5 @@
 .contractor-agenda {
-  --cag-red: #b71822;
+  --cag-accent: var(--dashboard-blue);
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -25,7 +25,7 @@
 }
 .cag-title,
 .cag-panel header {
-  background: linear-gradient(155deg, #cd1a25, #a81117);
+  background: var(--dashboard-band);
   color: white;
   padding: 8px 11px;
   justify-content: space-between;
@@ -71,7 +71,7 @@
 }
 .cag-metrics > div {
   min-width: 0;
-  background: linear-gradient(145deg, #fff, #fbf2f0);
+  background: var(--dashboard-metric);
   border: 1px solid #e8e1e0;
   border-radius: 9px;
   padding: 8px;
@@ -85,7 +85,7 @@
 .cag-metrics svg {
   flex: none;
   font-size: 1.32rem;
-  color: var(--cag-red);
+  color: var(--cag-accent);
 }
 .cag-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
@@ -130,7 +130,7 @@
 .cag-views button[aria-pressed="true"],
 .cag-days button[aria-pressed="true"],
 .cag-actions .cag-primary {
-  background: var(--cag-red);
+  background: var(--cag-accent);
   color: #fff;
 }
 .cag-nav {
@@ -159,7 +159,7 @@
   color: #6e7580;
 }
 .cag-days button[aria-current="date"] {
-  box-shadow: inset 0 0 0 1px var(--cag-red);
+  box-shadow: inset 0 0 0 1px var(--cag-accent);
 }
 .cag-days button[aria-pressed="true"] {
   color: white;

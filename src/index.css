@@ -3,6 +3,7 @@
 @import "@fontsource/poppins/latin-700.css";
 @import "tailwindcss";
 @import "swiper/css";
+@import "./styles/dashboard-brand.css";
 @source "./";
 
 @theme inline {

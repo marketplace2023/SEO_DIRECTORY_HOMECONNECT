@@ -20,7 +20,7 @@
   flex-wrap: wrap;
   gap: 7px 12px;
   padding: 7px 10px;
-  background: linear-gradient(138deg, #dc1822, #aa0713);
+  background: var(--dashboard-band);
   color: #fff;
   border-radius: 10px;
 }
