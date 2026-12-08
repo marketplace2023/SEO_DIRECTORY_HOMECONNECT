@@ -3,7 +3,7 @@
   z-index: 12;
   gap: 0;
   padding: 6px;
-  border: 1px solid #dedede;
+  border: 1px solid var(--brand-control-border);
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 4px 16px #2222220a;
@@ -33,7 +33,7 @@
   color: #292929;
 }
 .search-bar.search-autocomplete input::placeholder {
-  color: #777;
+  color: var(--brand-text-secondary);
 }
 .search-autocomplete .search-submit {
   flex-shrink: 0;

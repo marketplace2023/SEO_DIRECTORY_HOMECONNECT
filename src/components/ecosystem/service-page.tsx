@@ -1,14 +1,13 @@
 import { MapSurface } from "./map-surface";
+import type { CatalogMapScope } from "./coverage-map";
 import { CatalogProjectCta } from "./catalog-project-cta";
 import { CategoryScope } from "./category-scope";
 import { Panel } from "./primitives";
 import { PiCheck } from "react-icons/pi";
-import { isUsProfessional } from "@/domain/us-area";
 import { publicCategories as categories, publicServices as services, publicSubcategories as subcategories } from "@/data/catalog";
-import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
-import { Empty, copy } from "./primitives";
-import { Missing, PersonCard } from "./public-pages";
+import { copy } from "./primitives";
+import { Missing } from "./public-pages";
 import { ServiceGuide } from "./service-guide";
 
 export function ServicePage({
@@ -18,19 +17,46 @@ export function ServicePage({
   id: string;
   language: Language;
 }) {
-  const { state } = useStore();
-  const t = copy(language);
   const service = services.find((s) => s.id === id);
   if (!service) return <Missing language={language} />;
+  return (
+    <div className="space-y-8">
+      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+        {service.name[language]}
+      </h1>
+      <ServicesDiscovery
+        language={language}
+        serviceId={id}
+        scope={{ categoryId: service.categoryId, serviceId: id }}
+      />
+    </div>
+  );
+}
+
+export function ServicesDiscovery({
+  language,
+  serviceId,
+  scope,
+}: {
+  language: Language;
+  serviceId?: string | null;
+  scope?: CatalogMapScope;
+}) {
+  return (
+    <div className="space-y-8" data-services-discovery>
+      <MapSurface language={language} scope={scope} servicesPage />
+      {serviceId && <ServiceDetails id={serviceId} language={language} />}
+    </div>
+  );
+}
+
+function ServiceDetails({ id, language }: { id: string; language: Language }) {
+  const t = copy(language);
+  const service = services.find((s) => s.id === id);
+  if (!service) return null;
   const category = categories.find((item) => item.id === service.categoryId);
   const area = subcategories.find((item) => item.id === service.subcategoryId);
-  if (!category || !area) return <Missing language={language} />;
-  const people = state.professionals.filter(
-    (p) =>
-      isUsProfessional(p) &&
-      p.publication === "published" &&
-      p.serviceIds.includes(id),
-  );
+  if (!category || !area) return null;
   const siblings = services.filter(
     (item) => item.categoryId === category.id && item.id !== id,
   );
@@ -46,10 +72,6 @@ export function ServicePage({
       language={language}
       related={related}
     >
-      <MapSurface
-        language={language}
-        scope={{ categoryId: service.categoryId, serviceId: id }}
-      />
       <CatalogProjectCta
         language={language}
         categoryId={service.categoryId}
@@ -87,31 +109,6 @@ export function ServicePage({
         </Panel>
       </div>
       <CategoryScope category={category} language={language} />
-      <section aria-labelledby="service-professionals">
-        <h2
-          id="service-professionals"
-          className="mb-5 text-2xl font-bold tracking-tight"
-        >
-          {t(
-            "Profesionales para este servicio",
-            "Professionals for this service",
-          )}
-        </h2>
-        {people.length ? (
-          <div className="eco-people-grid">
-            {people.map((p) => (
-              <PersonCard key={p.id} person={p} language={language} />
-            ))}
-          </div>
-        ) : (
-          <Empty
-            title={t(
-              "Aún no hay perfiles publicados para este servicio",
-              "No published profiles for this service yet",
-            )}
-          />
-        )}
-      </section>
     </ServiceGuide>
   );
 }

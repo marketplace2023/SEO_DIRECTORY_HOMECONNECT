@@ -1,10 +1,40 @@
 import { expect, origins, test } from "./fixtures";
 
-test("Los tres paneles aplican el azul y el naranja del logotipo", async ({
+test("El marketplace y los tres paneles aplican el azul marino y naranja del logotipo", async ({
   page,
 }) => {
-  const blue = /rgb\(38,\s*106,\s*156\)/;
-  const orange = /rgb\(248,\s*112,\s*3\)/;
+  const blue = /rgb\(11,\s*46,\s*91\)/;
+  const orange = /rgb\(245,\s*130,\s*32\)/;
+
+  await page.goto(origins.web + "/#/professionals");
+  await expect(page.locator(".directory-search .search-submit")).toHaveCSS(
+    "background-color",
+    orange,
+  );
+  await expect(page.locator(".directory-search .search-submit")).toHaveCSS(
+    "color",
+    blue,
+  );
+  await expect(page.locator(".directory-search .search-bar")).toHaveCSS(
+    "border-top-color",
+    "rgb(116, 131, 152)",
+  );
+  await expect(page.locator(".site-header .brand-wordmark")).toHaveCSS(
+    "color",
+    blue,
+  );
+  await expect(page.locator(".site-header .brand-symbol")).toHaveCSS(
+    "background-image",
+    /home-connect-symbol\.png/,
+  );
+  await expect(page.locator("footer .brand-full")).toHaveAttribute(
+    "src",
+    "/images/brand/home-connect.png",
+  );
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    "content",
+    "#0b2e5b",
+  );
 
   await page.goto(origins.web + "/#/workspace/owner/overview");
   const ownerMenu = page.locator('.owner-menu [aria-current="page"]');

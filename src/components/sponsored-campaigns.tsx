@@ -1,18 +1,21 @@
 import { useMarketplaceOperations } from "@/lib/marketplace-operations";
 import { useStore } from "@/domain/store";
-import { profilePhoto } from "@/domain/public-profile";
+import { categoryName } from "@/data/catalog";
+import translations from "@/data/translations.json";
+import { ProfessionalCard } from "./professional-card";
 
 export function SponsoredCampaigns({
   language,
   location,
-  placement,
+  onProfile,
 }: {
   language: "es" | "en";
   location: string;
-  placement: "marketplace" | "directory";
+  onProfile: (id: string) => void;
 }) {
-  const { ads } = useMarketplaceOperations(location, placement);
+  const { ads } = useMarketplaceOperations(location, "marketplace");
   const { state } = useStore();
+  const t = translations[language];
   const items = ads.flatMap((ad) => {
     const person = state.professionals.find(
       (entry) =>
@@ -21,32 +24,31 @@ export function SponsoredCampaigns({
     return person ? [{ ad, person }] : [];
   });
   if (!items.length) return null;
-  const label = language === "es" ? "Publicidad" : "Advertising";
+  const label = language === "es" ? "Contratistas patrocinados" : "Sponsored contractors";
+  const sponsored = language === "es" ? "Patrocinado" : "Sponsored";
   return (
-    <section
-      className="site-container my-6 rounded-xl border bg-white p-4"
-      aria-label={label}
-    >
-      <h2 className="mb-3 text-lg font-bold">{label}</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map(({ ad, person }) => (
-          <a
-            key={ad.id}
-            href={"#/professionals/" + encodeURIComponent(person.id)}
-            className="flex min-w-0 items-center gap-3 rounded-lg border p-3 hover:border-brand"
-          >
-            <img
-              src={profilePhoto(person)}
-              alt=""
-              className="size-12 rounded-md object-cover"
-              loading="lazy"
-            />
-            <span className="min-w-0 break-words">
-              <strong className="block">{ad.title}</strong>
-              <small>{person.name}</small>
-            </span>
-          </a>
-        ))}
+    <section className="professionals-section" aria-labelledby="home-sponsored-title">
+      <div className="site-container">
+        <div className="section-heading">
+          <h2 id="home-sponsored-title">{label}</h2>
+        </div>
+        <div className="home-professional-grid professional-grid">
+          {items.map(({ ad, person }) => (
+            <div className="home-featured-contractor" key={ad.id}>
+              <ProfessionalCard
+                person={person}
+                language={language}
+                category={categoryName(person.categoryId, language)}
+                experience={t.experience}
+                details={t.details}
+                onOpen={() => onProfile(person.id)}
+              />
+              <p className="home-contractor-demand">
+                <strong>{sponsored}</strong> · {ad.title}
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

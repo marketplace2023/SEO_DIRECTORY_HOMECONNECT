@@ -106,7 +106,7 @@ export function HomePage({
         showSearch={false}
       />
       <section
-        className="categories-section site-container"
+        className="categories-section site-container rounded-2xl bg-white px-4 sm:px-6"
         aria-labelledby="category-title"
       >
         <div className="section-heading">
@@ -162,8 +162,12 @@ export function HomePage({
               : "No categories match these filters."}
         </p>
       </section>
+      <SponsoredCampaigns
+        language={search.language}
+        location={search.city}
+        onProfile={onProfile}
+      />
       <HomeSubcategories language={search.language} />
-      <SponsoredCampaigns language={search.language} location={search.city} placement="marketplace" />
       <section
         className="professionals-section"
         aria-labelledby="professionals-title"

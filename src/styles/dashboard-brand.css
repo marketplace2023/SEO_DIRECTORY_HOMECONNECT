@@ -1,12 +1,12 @@
 .portal-application,
 .inner-page:has(.workspace-owner) {
-  --dashboard-blue: var(--dashboard-preset-blue, #266a9c);
-  --dashboard-blue-deep: var(--dashboard-preset-deep, #194f78);
-  --dashboard-orange: #f87003;
-  --dashboard-orange-ink: #913700;
-  --dashboard-tint: #edf5fb;
-  --dashboard-line: #d7e5ef;
-  --dashboard-canvas: #f5f8fb;
+  --dashboard-blue: var(--dashboard-preset-blue, var(--brand-navy));
+  --dashboard-blue-deep: var(--dashboard-preset-deep, var(--brand-navy-deep));
+  --dashboard-orange: var(--brand-orange);
+  --dashboard-orange-ink: var(--brand-orange-ink);
+  --dashboard-tint: var(--brand-paper-tint);
+  --dashboard-line: var(--brand-line);
+  --dashboard-canvas: var(--brand-canvas);
   --dashboard-band: linear-gradient(
     145deg,
     var(--dashboard-blue),
@@ -20,6 +20,10 @@
 
 .portal-application .portal-header {
   box-shadow: inset 0 -3px var(--dashboard-orange);
+}
+.portal-header :is(button, a, input, select):focus-visible {
+  outline: 2px solid var(--dashboard-orange);
+  outline-offset: 3px;
 }
 
 .inner-page:has(.workspace-owner) > .eco-page-title {

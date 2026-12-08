@@ -61,9 +61,13 @@
 .eco-field > select {
   width: 100%;
   background: #ffffff;
-  border-color: #e1e1e1;
+  border-color: var(--brand-control-border);
   font-size: 0.8rem;
   border-radius: 9px;
+}
+.eco-field > :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .eco-field > input,
 .eco-field > select {
@@ -561,6 +565,7 @@
 .public-trust-preview summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px; list-style: none; cursor: pointer; }
 .public-trust-preview summary::-webkit-details-marker { display: none; }
 .public-trust-preview summary > svg { color: #245981; font-size: 1.1rem; }
+.public-trust-preview summary > .credential-badge-icon { color: var(--brand-navy); }
 .public-trust-preview summary strong, .public-trust-preview summary small { display: block; font-size: .78rem; }
 .public-trust-preview summary small { color: #516173; }
 .public-trust-preview-body { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid #e1e7ee; padding: 9px; background: #f5f8fb; }

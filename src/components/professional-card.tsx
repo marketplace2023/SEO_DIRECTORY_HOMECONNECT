@@ -3,22 +3,66 @@ import {
   PiHeart,
   PiHeartFill,
   PiMapPin,
-  PiSealCheckFill,
-  PiXCircleFill,
   PiStarFill,
 } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
 import { useStore } from "@/domain/store";
 import { Badge } from "@/components/ui/badge";
+import { CredentialBadgeIcon } from "@/components/credential-badge-icon";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { Language, Professional } from "@/domain/types";
 import { profilePhoto } from "@/domain/public-profile";
 import {
   verificationBadgeKinds,
   verificationBadgeNames,
   verifiedBadgeKinds,
+  type VerificationBadgeKind,
 } from "@/domain/credentials";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import "@/styles/professional-cards.css";
+
+function ContractorBadge({
+  kind,
+  approved,
+  language,
+}: {
+  kind: VerificationBadgeKind;
+  approved: boolean;
+  language: Language;
+}) {
+  const [open, setOpen] = useState(false);
+  const name = verificationBadgeNames[kind][language];
+  const status = approved
+    ? { es: "Verificado", en: "Verified" }
+    : { es: "Sin verificar", en: "Unverified" };
+  const label = `${name} · ${status[language]}`;
+  return (
+    <li data-verified={approved}>
+      <Tooltip open={open} onOpenChange={setOpen}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={label}
+            onClick={(event) => {
+              event.preventDefault();
+              setOpen(true);
+            }}
+          >
+            <CredentialBadgeIcon kind={kind} />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" sideOffset={7}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    </li>
+  );
+}
 
 export function ProfessionalCard({
   person,
@@ -29,6 +73,8 @@ export function ProfessionalCard({
   onOpen,
   horizontal = false,
   children,
+  actions,
+  image,
   selected,
 }: {
   person: Professional;
@@ -39,6 +85,8 @@ export function ProfessionalCard({
   onOpen: () => void;
   horizontal?: boolean;
   children?: ReactNode;
+  actions?: ReactNode;
+  image?: string;
   selected?: boolean;
 }) {
   const { user, checking } = useAuth();
@@ -61,7 +109,7 @@ export function ProfessionalCard({
           aria-label={`${details}: ${person.name}`}
         >
           <img
-            src={profilePhoto(person)}
+            src={image || profilePhoto(person)}
             alt=""
             loading="lazy"
             decoding="async"
@@ -122,32 +170,20 @@ export function ProfessionalCard({
               : "Verification badges"
           }
         >
-          {verificationBadgeKinds.map((kind) => {
-            const approved = verified.includes(kind);
-            const Icon = approved ? PiSealCheckFill : PiXCircleFill;
-            const name = verificationBadgeNames[kind][language];
-            const status = approved
-              ? language === "es"
-                ? "Verificado"
-                : "Verified"
-              : language === "es"
-                ? "Sin verificar"
-                : "Unverified";
-            return (
-              <li
+          <TooltipProvider delayDuration={150}>
+            {verificationBadgeKinds.map((kind) => (
+              <ContractorBadge
                 key={kind}
-                data-verified={approved}
-                title={`${name} · ${status}`}
-              >
-                <Icon aria-hidden="true" />
-                <span>{name}</span>
-                <span className="sr-only"> · {status}</span>
-              </li>
-            );
-          })}
+                kind={kind}
+                approved={verified.includes(kind)}
+                language={language}
+              />
+            ))}
+          </TooltipProvider>
         </ul>
         {children}
       </div>
+      {actions && <div className="professional-card-actions">{actions}</div>}
     </article>
   );
 }

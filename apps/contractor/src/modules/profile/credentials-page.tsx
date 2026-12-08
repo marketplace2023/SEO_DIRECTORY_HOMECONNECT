@@ -17,6 +17,7 @@ import {
   PiWarningCircle,
 } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
+import { CredentialBadgeIcon } from "@/components/credential-badge-icon";
 import { readFileData } from "@/components/ecosystem/attachments-panel";
 import { CredentialFile } from "@/components/ecosystem/credential-file";
 import { copy, EvidenceBadge } from "@/components/ecosystem/primitives";
@@ -464,7 +465,9 @@ export function CredentialsPage({
                   : t("Sin documento", "No document");
             return (
               <li key={key} data-verified={approved}>
-                <strong>{name}</strong>
+                <strong>
+                  <CredentialBadgeIcon kind={key} /> {name}
+                </strong>
                 <span>{status}</span>
                 {document ? (
                   <button

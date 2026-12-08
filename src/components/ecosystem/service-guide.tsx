@@ -16,13 +16,20 @@ import { copy } from "./primitives";
 export function ServiceGuideCard({
   service,
   language,
+  search,
 }: {
   service: Service;
   language: Language;
+  search?: URLSearchParams;
 }) {
+  const location = new URLSearchParams();
+  for (const key of ["city", "region", "bounds"]) {
+    const value = search?.get(key);
+    if (value) location.set(key, value);
+  }
   return (
     <ServiceBox
-      href={`#/services/${service.id}`}
+      href={`#/services/${service.id}${location.size ? `?${location}` : ""}`}
       icon={serviceIcon(service)}
       name={service.name[language]}
     />
@@ -105,14 +112,14 @@ export function ServiceGuide({
         />
         <div className="grid items-start gap-6 px-5 py-7 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-12 lg:px-10 lg:py-9">
           <div>
-            <h1 className="text-[clamp(2rem,4vw,3.5rem)] leading-[1.12] font-bold tracking-[-0.04em] text-balance">
-              {service.name[language]}
-            </h1>
+            <h2 className="text-[clamp(1.6rem,3vw,2.6rem)] leading-[1.12] font-bold tracking-[-0.04em] text-balance">
+              {t("Guía de", "Guide to")} {service.name[language]}
+            </h2>
             {details.scope && (
               <div className="mt-5 max-w-xl">
-                <h2 className="text-base font-bold">
+                <h3 className="text-base font-bold">
                   {t("Qué incluye el servicio", "What this service covers")}
-                </h2>
+                </h3>
                 <p
                   className="mt-2 text-base leading-8 text-neutral-700"
                   data-service-scope

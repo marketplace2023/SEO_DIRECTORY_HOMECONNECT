@@ -12,12 +12,25 @@ export function Brand({
       aria-label="HOME CONNECT — Inicio"
       className="brand"
     >
-      <img
-        src={full ? "/images/brand/full.png" : "/images/brand/header.png"}
-        alt=""
-        className={full ? "brand-full" : "brand-horizontal"}
-      />
-      <span className="sr-only">HOME CONNECT</span>
+      {full ? (
+        <>
+          <img
+            src="/images/brand/home-connect.png"
+            alt=""
+            className="brand-full"
+            width={1199}
+            height={1312}
+          />
+          <span className="sr-only">HOME CONNECT</span>
+        </>
+      ) : (
+        <span className="brand-horizontal" aria-hidden="true">
+          <span className="brand-symbol" />
+          <span className="brand-wordmark">
+            <span>HOME</span> <span>CONNECT</span>
+          </span>
+        </span>
+      )}
     </button>
   );
 }

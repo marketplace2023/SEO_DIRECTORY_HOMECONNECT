@@ -263,7 +263,7 @@
   border-color: var(--primary);
   box-shadow:
     0 0 0 3px #ffffff,
-    0 3px 12px #194f784d;
+    0 3px 12px color-mix(in srgb, var(--brand-navy) 30%, transparent);
 }
 .discovery-map .contractor-marker:focus-visible {
   outline: 3px solid var(--primary);

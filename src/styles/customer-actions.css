@@ -251,8 +251,8 @@
   place-items: center;
   border: 2px solid white;
   border-radius: 50%;
-  background: #a71e36;
-  color: white;
+  background: var(--brand-orange);
+  color: var(--brand-navy-deep);
   font-size: 13px;
 }
 .notification-panel-copy {

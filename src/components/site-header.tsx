@@ -35,6 +35,9 @@ export function SiteHeader({
   const { user, logout } = useAuth();
   const { state } = useStore();
   const { items } = useCart();
+  const showCart = user && (
+    items.length > 0 || path.startsWith("/workspace/owner") || path === "/cart"
+  );
   const [servicesOpen, setServicesOpen] = useState(false);
   const links = [
     ["/", es ? "Descubre" : "Discover"],
@@ -165,7 +168,7 @@ export function SiteHeader({
                 Icon: PiShoppingCart,
                 count: items.length,
               },
-            ].map(({ href, label, Icon, count }) => (
+            ].filter(({ href }) => href !== "/cart" || showCart).map(({ href, label, Icon, count }) => (
               <button
                 type="button"
                 className="header-icon-action"

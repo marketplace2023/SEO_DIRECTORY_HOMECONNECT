@@ -71,7 +71,7 @@
 .account-login-intro {
   position: relative;
   isolation: isolate;
-  background: #102c41;
+  background: var(--brand-navy-deep);
   color: white;
 }
 .account-intro-photo,
@@ -91,9 +91,9 @@
   z-index: -1;
   background: linear-gradient(
     100deg,
-    rgb(8 27 42 / 86%),
-    rgb(8 27 42 / 65%) 70%,
-    rgb(8 27 42 / 45%)
+    color-mix(in srgb, var(--brand-navy-deep) 86%, transparent),
+    color-mix(in srgb, var(--brand-navy-deep) 65%, transparent) 70%,
+    color-mix(in srgb, var(--brand-navy-deep) 45%, transparent)
   );
 }
 .account-login-intro .brand {

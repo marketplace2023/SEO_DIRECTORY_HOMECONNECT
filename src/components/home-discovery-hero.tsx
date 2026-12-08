@@ -67,18 +67,16 @@ export function DiscoveryHero({
               id="hero-title"
               className="text-[clamp(2.8rem,5.4vw,5.2rem)] leading-[1.03] font-bold tracking-[-.065em] text-balance"
             >
-              {es ? "Grandes ideas." : "Big ideas."}
-              <br />
               <span className="text-primary">
-                {es ? "Las manos correctas." : "The right hands."}
+                {es ? "Encuentra contratistas locales" : "Find local contractors"}
               </span>
             </h1>
           </BlurFade>
           <BlurFade delay={0.2}>
-            <p className="mt-6 max-w-md text-[15px] leading-7 text-neutral-600">
+            <p className="mt-6 max-w-md text-[15px] leading-7 text-[var(--brand-text-secondary)]">
               {es
-                ? "Tu casa tiene un próximo capítulo. Encuentra a los profesionales de tu zona para empezar a escribirlo."
-                : "Your home has a next chapter. Find the local professionals to help you write it."}
+                ? "Busca por oficio y ubicación, consulta las credenciales de cada empresa y solicita una cotización para tu proyecto."
+                : "Search by trade and location, explore each business’s credentials and request a quote for your project."}
             </p>
           </BlurFade>
           <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -132,7 +130,7 @@ export function DiscoveryHero({
                   imageClassName="scale-100!"
                 >
                   <div
-                    className="pointer-events-none absolute -inset-8 -z-10 bg-black/30 blur-xl"
+                    className="pointer-events-none absolute -inset-4 -z-10 rounded-lg bg-[var(--brand-navy-deep)]/90"
                     aria-hidden="true"
                   />
                   <p className="mb-2 text-[10px] font-semibold tracking-[.15em] uppercase">

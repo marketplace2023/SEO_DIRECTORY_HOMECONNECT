@@ -29,7 +29,7 @@ import { MagicCard } from "@/components/ui/magic-card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Empty, copy } from "./primitives";
-import { MapSurface } from "./map-surface";
+import { ServicesDiscovery } from "./service-page";
 import { CatalogProjectCta } from "./catalog-project-cta";
 
 export function CatalogPage({
@@ -87,9 +87,23 @@ export function CatalogPage({
     if (current && viewport) viewport.scrollTop = current.offsetTop - 80;
   }, [selected?.id]);
   const Icon = selected ? categoryIcon(selected.id) : PiSquaresFour;
+  const filterArea = route.params.get("subcategory");
+  const serviceId = services.find(
+    (service) => service.id === route.params.get("service") &&
+      (!selected || serviceInCategory(service, selected.id)) &&
+      (!filterArea || serviceInSubcategory(service, filterArea)),
+  )?.id;
 
   return (
     <div className="space-y-10 pb-8 md:space-y-12" data-catalog-view>
+      <h1 className="text-4xl leading-tight font-bold tracking-[-0.04em] text-balance md:text-5xl">
+        {selected?.name[language] ?? t("Catálogo de servicios", "Service catalog")}
+      </h1>
+      <ServicesDiscovery
+        language={language}
+        serviceId={serviceId}
+        scope={selected && { categoryId: selected.id }}
+      />
       {selected ? (
         <BlurFade key={selected.id} blur="3px" duration={0.3}>
           <section aria-label={t("Significado y alcance", "Meaning and scope")}>
@@ -105,9 +119,6 @@ export function CatalogPage({
                     <PiMapPin aria-hidden="true" /> Georgia
                   </span>
                 </div>
-                <h1 className="max-w-xl text-[clamp(2rem,3.5vw,3.4rem)] leading-[1.12] font-bold tracking-[-0.045em] text-balance">
-                  {selected.name[language]}
-                </h1>
                 <p className="mt-5 max-w-lg text-[15px] leading-7 text-neutral-600 sm:text-base">
                   {selected.description[language]}
                 </p>
@@ -211,12 +222,12 @@ export function CatalogPage({
           <p className="text-xs font-semibold text-primary">
             {t("EL DIRECTORIO DE TU HOGAR", "YOUR HOME SERVICE DIRECTORY")}
           </p>
-          <h1 className="text-4xl leading-tight font-bold tracking-[-0.04em] text-balance md:text-5xl">
+          <h2 className="text-2xl leading-tight font-bold tracking-[-0.04em] text-balance">
             {t(
               "Cada proyecto empieza por el oficio correcto.",
               "Every project starts with the right trade.",
             )}
-          </h1>
+          </h2>
           <p className="text-base leading-7 text-neutral-500">
             {t(
               `${categories.length} categorías y ${services.length} servicios. Explora las áreas de trabajo y descubre qué incluye cada especialidad.`,
@@ -226,12 +237,7 @@ export function CatalogPage({
         </header>
       )}
 
-      {selected && (
-        <>
-          <MapSurface language={language} scope={{ categoryId: selected.id }} />
-          <CatalogProjectCta language={language} categoryId={selected.id} />
-        </>
-      )}
+      {selected && <CatalogProjectCta language={language} categoryId={selected.id} />}
       <div className="grid items-start gap-8 lg:grid-cols-[240px_minmax(0,1fr)] xl:gap-12">
         <aside
           className="min-w-0 lg:sticky lg:top-28"
@@ -372,7 +378,7 @@ export function CatalogPage({
                       key={group.id}
                       className="rounded-2xl"
                       gradientFrom="var(--primary)"
-                      gradientTo="#ff8010"
+                      gradientTo="var(--brand-orange)"
                       gradientColor="var(--brand-tint)"
                       gradientOpacity={0.22}
                     >
@@ -390,6 +396,7 @@ export function CatalogPage({
                                 key={service.id}
                                 service={service}
                                 language={language}
+                                search={route.params}
                               />
                             ))}
                           </div>

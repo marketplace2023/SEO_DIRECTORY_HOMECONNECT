@@ -1,5 +1,64 @@
 import { expect, test } from "./fixtures";
 
+test("El directorio distingue anuncios y filtra por insignia", async ({
+  page,
+}) => {
+  await page.route("**/api/public/marketplace?**", async (route) => {
+    if (
+      new URL(route.request().url()).searchParams.get("placement") !==
+      "directory"
+    )
+      return route.continue();
+    await route.fulfill({
+      json: {
+        ads: [
+          {
+            id: "ad-example",
+            professionalId: "ruiz",
+            title: "Anuncio ficticio",
+          },
+        ],
+        zips: [],
+        popularServiceIds: ["remodeling-1"],
+      },
+    });
+  });
+  await page.goto(
+    "/#/professionals?category=remodeling&city=Miami&region=Florida",
+  );
+  const sponsored = page.getByRole("region", {
+    name: "Contratistas patrocinados",
+  });
+  await expect(sponsored.getByText("Anuncio ficticio")).toBeVisible();
+  await expect(sponsored.getByText("Patrocinado", { exact: true })).toBeVisible();
+  await expect(sponsored.locator(".professional-card-verifications")).toHaveCount(0);
+  await expect(page.getByLabel("Ordenar resultados")).toHaveValue("name");
+  await expect(
+    sponsored.getByRole("link", { name: "Cotizar" }),
+  ).toHaveAttribute("href", /professional=ruiz/);
+  const card = page.locator('.directory-grid [data-professional="ruiz"]');
+  await expect(
+    card.getByRole("link", { name: "Solicitar cotización" }),
+  ).toHaveAttribute("href", /professional=ruiz/);
+  await expect(
+    card.getByRole("button", { name: "Ver perfil", exact: true }),
+  ).toBeVisible();
+  const filters = page.getByRole("complementary", {
+    name: "Filtros de contratistas",
+  });
+  const registration = filters.getByRole("checkbox", {
+    name: /Registro empresarial/,
+  });
+  await registration.click();
+  await expect(registration).toBeChecked();
+  await expect(page).toHaveURL(/badge=business-registration/);
+  await expect(page.getByText("0 perfiles publicados")).toBeVisible();
+  await expect(sponsored).toHaveCount(0);
+  await registration.click();
+  await expect(registration).not.toBeChecked();
+  await expect(card).toBeVisible();
+});
+
 test("El directorio muestra servicios cotizados, contratistas filtrados, mapa y cotización", async ({
   page,
 }) => {
