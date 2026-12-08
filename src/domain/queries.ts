@@ -16,6 +16,11 @@ import { isUsProfessional, parseAreaQuery, type UsArea } from "./us-area";
 import { displayedLocation, parseBounds, type MapBounds } from "./geography";
 import { matchesSearch } from "./search";
 import {
+  verificationBadgeKinds,
+  verifiedBadgeKinds,
+  type VerificationBadgeKind,
+} from "./credentials";
+import {
   matchesTerritory,
   resolveTerritory,
   territoryAllowsCategory,
@@ -28,6 +33,7 @@ export type ProfessionalFilters = {
   country?: string;
   city?: string;
   verifiedOnly?: boolean;
+  badges?: VerificationBadgeKind[];
   minimumRating?: number;
   usArea?: UsArea;
   region?: string;
@@ -50,7 +56,6 @@ export function orderProfessionals(
   sort: string | null,
   language: Language,
 ) {
-  if (sort !== "name" && sort !== "best") return people;
   return [...people].sort(
     (a, b) =>
       (sort === "best" ? b.rating - a.rating : 0) ||
@@ -97,6 +102,9 @@ export function filtersFromParams(
         ? ""
         : params.get("region") || defaultRegion,
     verifiedOnly: params.get("verified") === "1",
+    badges: verificationBadgeKinds.filter((kind) =>
+      params.getAll("badge").includes(kind),
+    ),
     minimumRating: Number(params.get("rating")) || 0,
     bounds: parseBounds(params.get("bounds")),
   };
@@ -152,6 +160,10 @@ export function findProfessionals(
       (!filters.verifiedOnly ||
         person.credentials.some(
           (credential) => credential.status === "verified",
+        )) &&
+      (!filters.badges?.length ||
+        filters.badges.every((kind) =>
+          (person.verifiedBadgeKinds ?? verifiedBadgeKinds(person.credentials)).includes(kind),
         )) &&
       person.rating >= (filters.minimumRating || 0) &&
       matchesSearch(person, filters.query || "")

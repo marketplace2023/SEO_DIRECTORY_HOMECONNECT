@@ -5,7 +5,7 @@
   flex: 1;
 }
 .pp-page .cp-title a {
-  color: var(--cp-red);
+  color: var(--cp-accent);
   font-size: 0.82rem;
 }
 .pp-top,
@@ -33,7 +33,7 @@
 .pp-editor > .eco-panel > .eco-panel-title {
   padding: 8px 10px;
   color: white;
-  background: linear-gradient(145deg, #d7202b, #a20c15);
+  background: var(--dashboard-band);
 }
 .pp-editor > .eco-panel > .eco-panel-title h2 {
   font-size: 0.9rem;
@@ -53,7 +53,7 @@
 }
 .pp-editor form details > summary {
   cursor: pointer;
-  color: var(--cp-red);
+  color: var(--cp-accent);
 }
 .pp-editor form :is(input, textarea, select) {
   font-size: 0.78rem;
@@ -177,7 +177,7 @@
 }
 .pp-services input {
   margin-top: 2px;
-  accent-color: var(--cp-red);
+  accent-color: var(--cp-accent);
 }
 .pp-actions select,
 .pp-actions input[readonly] {

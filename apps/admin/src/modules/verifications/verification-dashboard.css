@@ -85,3 +85,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.verification-decision .adm-button[value="reject"] {
+  border-color: #b60e18;
+  background: #b60e18;
+  color: white;
+}

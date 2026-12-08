@@ -60,10 +60,10 @@
 .professional-card-favorite:hover,
 .professional-card-favorite[aria-pressed="true"] {
   background: white;
-  color: #bd1733;
+  color: var(--brand-orange-ink);
 }
 .professional-card button:focus-visible {
-  outline: 2px solid #bd1733;
+  outline: 2px solid var(--brand-navy);
   outline-offset: 2px;
 }
 .professional-card-info {
@@ -107,9 +107,11 @@
   font-weight: 650;
   flex-shrink: 0;
 }
-.professional-card-rating svg,
+.professional-card-rating svg {
+  color: var(--brand-orange-ink);
+}
 .professional-card-detail {
-  color: #a51f39;
+  color: var(--brand-navy);
 }
 .professional-card-location svg {
   flex-shrink: 0;
@@ -125,26 +127,20 @@
   flex-wrap: wrap;
   gap: 4px 6px;
 }
-.professional-card-verifications li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
+.professional-card-verifications button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
   border: 1px solid #f1d4d7;
-  border-radius: 6px;
-  color: #a92332;
+  border-radius: 8px;
+  color: var(--brand-error);
   background: #fff7f7;
-  font-size: 0.68rem;
-  font-weight: 600;
 }
-.professional-card-verifications li[data-verified="true"] {
-  color: #176a38;
+.professional-card-verifications li[data-verified="true"] button {
+  color: var(--brand-success);
   background: #f0faf3;
   border-color: #cce8d5;
-}
-.professional-card-verifications svg {
-  flex-shrink: 0;
-  font-size: 0.95rem;
 }
 .professional-card.professional-card-horizontal {
   display: grid;

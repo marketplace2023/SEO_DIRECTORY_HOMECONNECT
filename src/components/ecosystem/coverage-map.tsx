@@ -170,15 +170,18 @@ export function CoverageMap({
   language,
   compact = false,
   scope,
+  servicesPage = false,
 }: {
   language: Language;
   compact?: boolean;
   scope?: CatalogMapScope;
+  servicesPage?: boolean;
 }) {
   const { state } = useStore();
   const route = useRoute(),
     t = copy(language);
-  const local = compact || Boolean(scope);
+  const embedded = servicesPage || Boolean(scope);
+  const local = !servicesPage && (compact || Boolean(scope));
   const [localParams, setLocalParams] = useState(
     () => new URLSearchParams({ region: scope ? "all" : "Georgia" }),
   );
@@ -187,6 +190,21 @@ export function CoverageMap({
     params.set("category", scope.categoryId);
     if (scope.subcategoryId) params.set("subcategory", scope.subcategoryId);
     if (scope.serviceId) params.set("service", scope.serviceId);
+  }
+  const category = params.get("category");
+  const subcategory = params.get("subcategory");
+  const serviceId = params.get("service");
+  if (
+    servicesPage &&
+    serviceId &&
+    !services.some(
+      (service) =>
+        service.id === serviceId &&
+        (!category || serviceInCategory(service, category)) &&
+        (!subcategory || serviceInSubcategory(service, subcategory)),
+    )
+  ) {
+    params.delete("service");
   }
   const filters = filtersFromParams(params);
   const [query, setQuery] = useState(params.get("q") || "");
@@ -246,7 +264,9 @@ export function CoverageMap({
     changed.delete("sort");
     if ([...changed].some((key) => params.get(key) !== next.get(key)))
       setSearchedArea(undefined);
-    local ? setLocalParams(next) : navigate("/coverage", next);
+    if (servicesPage) navigate(route.path, next);
+    else if (local) setLocalParams(next);
+    else navigate("/coverage", next);
   };
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -256,6 +276,7 @@ export function CoverageMap({
       next.delete("subcategory");
       next.delete("service");
     }
+    if (key === "subcategory") next.delete("service");
     if (key !== "selected") next.delete("selected");
     commit(next);
   };
@@ -298,6 +319,9 @@ export function CoverageMap({
     ];
   });
   const visible = located.map((row) => row.person);
+  if (servicesPage && !area) {
+    visible.push(...baseResults.filter((person) => !displayedLocation(person)));
+  }
   const positions = baseResults.flatMap((person): [number, number][] => {
     const point = displayedLocation(person);
     return point ? [[point.latitude, point.longitude]] : [];
@@ -365,9 +389,9 @@ export function CoverageMap({
   };
   return (
     <section
-      className={`coverage-map-section discovery-map ${compact ? "compact" : ""} ${scope ? "catalog-coverage" : ""}`}
+      className={`coverage-map-section discovery-map ${compact ? "compact" : ""} ${embedded ? "catalog-coverage" : ""}`}
       aria-label={
-        scope
+        embedded
           ? t(
               "Profesionales y mapa de cobertura",
               "Professionals and coverage map",
@@ -375,7 +399,7 @@ export function CoverageMap({
           : undefined
       }
     >
-      {scope && (
+      {embedded && (
         <h2 className="catalog-coverage-title">
           {t(
             "Profesionales y mapa de cobertura",
@@ -383,7 +407,7 @@ export function CoverageMap({
           )}
         </h2>
       )}
-      {!local && (
+      {!local && !servicesPage && (
         <PageTitle
           eyebrow={t("EXPLORA TU VECINDARIO", "EXPLORE YOUR NEIGHBORHOOD")}
           title={t(
@@ -559,7 +583,7 @@ export function CoverageMap({
           }}
         >
           <PiGlobeHemisphereWest />
-          {scope
+          {embedded
             ? t("Limpiar filtros", "Clear filters")
             : t("Ver todos", "Show all")}
         </Button>
@@ -884,7 +908,7 @@ export function CoverageMap({
                 "No matching contractors in the visible area",
               )}
               description={
-                scope
+                embedded
                   ? t(
                       "Puedes cambiar la ubicación o limpiar los filtros.",
                       "Change the location or clear your filters.",

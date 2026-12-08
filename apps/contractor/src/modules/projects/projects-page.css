@@ -1,5 +1,5 @@
 .cp-page {
-  --cp-red: #b51b24;
+  --cp-accent: var(--dashboard-blue);
   --cp-line: #dfe2e5;
   color: #222931;
   display: grid;
@@ -13,12 +13,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: linear-gradient(145deg, #d7202b, #a20c15);
+  background: var(--dashboard-band);
   color: white;
   font-weight: 750;
 }
 .cp-title {
   border-radius: 10px;
+  box-shadow: inset 3px 0 var(--dashboard-orange);
   padding: 10px 14px;
   font-size: clamp(1rem, 2vw, 1.45rem);
 }
@@ -47,16 +48,19 @@
   align-items: center;
   border: 1px solid var(--cp-line);
   border-radius: 9px;
-  background: linear-gradient(150deg, white, #fff3f0);
+  background: var(--dashboard-metric);
   padding: 8px;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.75rem;
 }
 .cp-metrics svg {
-  color: var(--cp-red);
+  color: var(--cp-accent);
   flex: none;
   font-size: 1.4rem;
+}
+.cp-metrics > div:first-child svg {
+  color: var(--dashboard-orange-ink);
 }
 .cp-metrics > div:nth-child(2) svg,
 .cp-metrics > div:nth-child(4) svg {
@@ -130,8 +134,8 @@
 .cp-button[aria-pressed="true"],
 .cp-primary {
   color: white;
-  background: var(--cp-red);
-  border-color: var(--cp-red);
+  background: var(--cp-accent);
+  border-color: var(--cp-accent);
 }
 .cp-link {
   color: #96151d;
@@ -177,7 +181,7 @@
 }
 .cp-photo {
   background: #f3e9e8;
-  color: var(--cp-red);
+  color: var(--cp-accent);
   border-radius: 6px;
   flex: none;
   width: 42px;
@@ -312,7 +316,7 @@
   font-size: 0.74rem;
 }
 .cp-shortcuts svg {
-  color: var(--cp-red);
+  color: var(--cp-accent);
 }
 .cp-shortcuts [aria-pressed="true"] svg {
   color: white;

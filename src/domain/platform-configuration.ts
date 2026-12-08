@@ -7,7 +7,8 @@ export const adminTimeZones = {
 } as const;
 
 export const adminAccents = {
-  red: "Rojo Home Connect",
+  // Keep the stored key for the default appearance used by existing accounts.
+  red: "Azul y naranja Home Connect",
   navy: "Azul marino",
   slate: "Grafito",
 } as const;

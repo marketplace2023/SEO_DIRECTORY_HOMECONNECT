@@ -1,5 +1,5 @@
 .contractor-quote-desk {
-  --cqt-red: #b91923;
+  --cqt-accent: var(--dashboard-blue);
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -26,7 +26,7 @@
 .cqt-title {
   justify-content: space-between;
   flex-wrap: wrap;
-  background: linear-gradient(150deg, #d31b24, #a71018);
+  background: var(--dashboard-band);
   color: white;
   border-radius: 9px;
   padding: 9px 12px;
@@ -37,7 +37,7 @@
 }
 .cqt-title button {
   background: white;
-  color: #a21822;
+  color: var(--dashboard-blue-deep);
   border-radius: 7px;
   padding: 5px 8px;
   font-size: 0.77rem;
@@ -59,7 +59,7 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .cqt-metrics > div {
-  background: linear-gradient(145deg, #fff, #fff5f2);
+  background: var(--dashboard-metric);
   padding: 8px;
   border: 1px solid #e5dedc;
   border-radius: 10px;
@@ -71,7 +71,7 @@
   font-size: 1.15rem;
 }
 .cqt-metrics svg {
-  color: var(--cqt-red);
+  color: var(--cqt-accent);
   flex: none;
   font-size: 1.3rem;
 }
@@ -96,12 +96,12 @@
 .cqt-tabs button[aria-pressed="true"],
 .cqt-actions .cqt-primary,
 .cqt-primary {
-  background: var(--cqt-red);
+  background: var(--cqt-accent);
   color: white;
-  border-color: var(--cqt-red);
+  border-color: var(--cqt-accent);
 }
 .cqt-title button {
-  color: #a21822;
+  color: var(--dashboard-blue-deep);
 }
 .cqt-search {
   background: white;
@@ -138,7 +138,7 @@
 }
 .cqt-panel h2 {
   padding: 7px 9px;
-  background: linear-gradient(145deg, #c71b24, #a61018);
+  background: var(--dashboard-band);
   color: white;
   font-weight: 720;
   font-size: 0.88rem;

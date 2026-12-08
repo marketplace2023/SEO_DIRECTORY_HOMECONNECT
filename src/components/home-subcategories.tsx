@@ -16,7 +16,7 @@ export function HomeSubcategories({ language }: { language: Language }) {
   if (!categoryId) return null;
   return (
     <section
-      className="site-container pb-14 md:pb-20"
+      className="site-container my-6 rounded-2xl bg-white px-4 py-6 sm:px-6 md:py-10"
       aria-labelledby="subcategory-title"
     >
       <div className="mb-6 flex flex-wrap items-end justify-between gap-5">

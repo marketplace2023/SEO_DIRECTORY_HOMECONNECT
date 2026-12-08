@@ -3,7 +3,7 @@
 }
 .bill-page .cp-title .cp-button {
   margin-left: auto;
-  color: #8e1119;
+  color: var(--dashboard-blue-deep);
   font-size: 0.8rem;
 }
 .bill-page .bill-metrics {

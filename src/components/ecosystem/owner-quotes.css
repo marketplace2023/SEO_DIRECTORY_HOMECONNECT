@@ -8,7 +8,7 @@
 .oq-bar svg {
   width: 28px;
   height: 28px;
-  color: #bb1923;
+  color: var(--dashboard-blue);
 }
 .oq-bar h2 {
   font-size: 1.3rem;

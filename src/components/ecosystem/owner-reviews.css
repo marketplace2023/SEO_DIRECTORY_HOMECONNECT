@@ -7,7 +7,7 @@
 }
 .rv-bar,
 .owner-reviews .ap-detail > h3 {
-  background: #b71922;
+  background: var(--dashboard-blue);
   color: white;
   border-radius: 7px;
   padding: 7px 12px;

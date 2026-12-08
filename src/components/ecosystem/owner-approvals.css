@@ -31,7 +31,7 @@
 }
 .ap-head h2 svg,
 .ap-metrics svg {
-  color: #b91822;
+  color: var(--dashboard-blue);
   font-size: 1.6rem;
 }
 .ap-head p,
@@ -59,8 +59,8 @@
   font-size: 1.15rem;
 }
 .ap-metrics button[aria-pressed="true"] {
-  border-color: #d88185;
-  background: #fff5f5;
+  border-color: var(--dashboard-blue);
+  background: var(--dashboard-tint);
 }
 .ap-grid {
   display: grid;
@@ -87,7 +87,7 @@
   font-weight: 650;
 }
 .ap-tabs button[aria-pressed="true"] {
-  background: #b91822;
+  background: var(--dashboard-blue);
   color: #fff;
 }
 .ap-record {

@@ -6,6 +6,7 @@ import {
   PiShieldCheck,
 } from "react-icons/pi";
 import type { PublicCredentialPreview } from "@/domain/credentials";
+import { CredentialBadgeIcon } from "@/components/credential-badge-icon";
 import { cityLocation, displayedLocation } from "@/domain/geography";
 import { normalize, type Language, type Professional } from "@/domain/types";
 import { apiRequest } from "@/lib/http";
@@ -84,7 +85,11 @@ export function ProfileTrust({
           {credentials.map((row) => (
             <details className="public-trust-preview" key={row.id}>
               <summary>
-                <PiShieldCheck aria-hidden="true" />
+                {row.kind && row.kind !== "permit" ? (
+                  <CredentialBadgeIcon kind={row.kind} />
+                ) : (
+                  <PiShieldCheck aria-hidden="true" />
+                )}
                 <span>
                   <strong>{row.name[language]}</strong>
                   <small>{t("Vista previa", "Preview")}</small>

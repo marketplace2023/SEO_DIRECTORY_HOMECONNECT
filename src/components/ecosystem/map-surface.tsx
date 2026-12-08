@@ -11,10 +11,12 @@ export function MapSurface({
   language,
   compact = false,
   scope,
+  servicesPage = false,
 }: {
   language: Language;
   compact?: boolean;
   scope?: CatalogMapScope;
+  servicesPage?: boolean;
 }) {
   return (
     <LoadBoundary language={language} scope="map">
@@ -43,6 +45,7 @@ export function MapSurface({
           language={language}
           compact={compact}
           scope={scope}
+          servicesPage={servicesPage}
         />
       </Suspense>
     </LoadBoundary>

@@ -18,7 +18,7 @@
   gap: 6px;
 }
 .owner-search h2 {
-  background: linear-gradient(105deg, #d51c28, #a51019);
+  background: var(--dashboard-band);
   color: white;
   border-radius: 8px;
   font-size: 1.25rem;

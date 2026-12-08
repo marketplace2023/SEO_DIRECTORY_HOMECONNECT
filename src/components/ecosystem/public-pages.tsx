@@ -9,7 +9,8 @@ import {
   ProfileTrust,
 } from "./profile-public-details";
 import { ProfileDirectory, ProfileVipAds } from "./profile-directory";
-import { DirectoryServices, DirectoryTools } from "./directory-support";
+import { DirectoryServices, DirectorySponsored, DirectoryTools, directoryQuoteHref } from "./directory-support";
+import { verificationBadgeKinds, verificationBadgeNames, verifiedBadgeKinds } from "@/domain/credentials";
 import { useStickyColumns } from "./use-sticky-columns";
 import "@/styles/directory.css";
 import { useEffect, useState, useRef } from "react";
@@ -43,10 +44,8 @@ import {
 import {
   cityLabel,
   countyById,
-  parseAreaQuery,
   readUsArea,
   stateLabel,
-  usAreaParams,
 } from "@/domain/us-area";
 import { normalize, type Language, type Professional } from "@/domain/types";
 import { profileCover, profilePhoto } from "@/domain/public-profile";
@@ -62,7 +61,6 @@ import { ProfessionalCard } from "@/components/professional-card";
 import { serviceIcon } from "@/components/category-icons";
 
 import {
-  PageTitle,
   Field,
   Empty,
   Panel,
@@ -101,12 +99,20 @@ export function PersonCard({
   person,
   language,
   horizontal,
+  directory,
 }: {
   person: Professional;
   language: Language;
   horizontal?: boolean;
+  directory?: { location: string; service: string };
 }) {
   const t = copy(language);
+  const open = () => navigate(`/professionals/${person.id}`);
+  const chips = directory
+    ? services
+        .filter((service) => person.serviceIds.includes(service.id))
+        .slice(0, 4)
+    : [];
   return (
     <ProfessionalCard
       person={person}
@@ -115,8 +121,47 @@ export function PersonCard({
       category={categoryName(person.categoryId, language)}
       experience={t("años de experiencia", "years of experience")}
       details={t("Ver perfil", "View profile")}
-      onOpen={() => navigate(`/professionals/${person.id}`)}
+      onOpen={open}
+      image={directory ? profileCover(person) : undefined}
+      actions={
+        directory && (
+          <>
+            <Button asChild size="sm">
+              <a
+                href={directoryQuoteHref(
+                  person,
+                  directory.location,
+                  directory.service,
+                )}
+              >
+                {t("Solicitar cotización", "Request a quote")}
+              </a>
+            </Button>
+            <Button size="sm" variant="outline" onClick={open}>
+              {t("Ver perfil", "View profile")}
+            </Button>
+            {person.publicProfile?.phone && (
+              <a
+                className="directory-call"
+                href={
+                  "tel:" + person.publicProfile.phone.replace(/[^+\d]/g, "")
+                }
+              >
+                <PiPhone aria-hidden="true" />
+                {person.publicProfile.phone}
+              </a>
+            )}
+          </>
+        )
+      }
     >
+      {chips.length > 0 && (
+        <ul className="directory-service-chips">
+          {chips.map((service) => (
+            <li key={service.id}>{service.name[language]}</li>
+          ))}
+        </ul>
+      )}
       {horizontal && (
         <p className="directory-contractor-bio">{person.bio[language]}</p>
       )}
@@ -157,7 +202,7 @@ export function DirectoryPage({
   const subcategory = route.params.get("subcategory") || "";
   const verified = route.params.get("verified") === "1";
   const min = Number(route.params.get("rating")) || 0;
-  const { zips, popularServiceIds } = useMarketplaceOperations(
+  const { zips, popularServiceIds, ads } = useMarketplaceOperations(
     routeLocation,
     "directory",
   );
@@ -176,19 +221,10 @@ export function DirectoryPage({
     ? (territoryCityName(state.territory, area.city) ??
       cityLabel(area.city, language))
     : area?.county
-      ? countyById.get(area.county) ?? area.county
+      ? (countyById.get(area.county) ?? area.county)
       : area?.state
         ? stateLabel(area.state, language)
         : t("Estados Unidos", "United States");
-  const mapArea = area ?? parseAreaQuery(route.params.get("city") || "").area;
-  const mapParams = mapArea ? usAreaParams(mapArea) : new URLSearchParams();
-  if (category) mapParams.set("category", category);
-  const mapQuery = route.params.get("q");
-  if (mapQuery) mapParams.set("q", mapQuery);
-  for (const key of ["initials", "sort"]) {
-    const value = route.params.get(key);
-    if (value) mapParams.set(key, value);
-  }
   const update = (key: string, value: string) => {
     const params = new URLSearchParams(route.params);
     value ? params.set(key, value) : params.delete(key);
@@ -202,9 +238,28 @@ export function DirectoryPage({
         ...filtersFromParams(route.params),
         ...(zip || area?.city ? { city: "" } : {}),
         usArea: area,
+        badges: [],
       });
+  const selectedBadges = filtersFromParams(route.params).badges ?? [];
+  const badgesFor = (person: Professional) =>
+    person.verifiedBadgeKinds ?? verifiedBadgeKinds(person.credentials);
+  const badgeCounts = verificationBadgeKinds.map(
+    (kind) =>
+      matched.filter((person) => badgesFor(person).includes(kind)).length,
+  );
+  const toggleBadge = (kind: (typeof verificationBadgeKinds)[number]) => {
+    const params = new URLSearchParams(route.params);
+    params.delete("badge");
+    const next = selectedBadges.includes(kind)
+      ? selectedBadges.filter((value) => value !== kind)
+      : [...selectedBadges, kind];
+    for (const value of next) params.append("badge", value);
+    navigate(route.path, params);
+  };
   const results = orderProfessionals(
-    matched,
+    matched.filter((person) =>
+      selectedBadges.every((kind) => badgesFor(person).includes(kind)),
+    ),
     route.params.get("sort"),
     language,
   );
@@ -233,7 +288,9 @@ export function DirectoryPage({
     (category ? categoryName(category, language) : "");
   const region = route.params.get("region");
   const location = area
-    ? areaLabel
+    ? zip
+      ? `${areaLabel} · ${zip.zip}`
+      : areaLabel
     : routeLocation || (region && region !== "all" ? region : "");
   const layout = useRef<HTMLDivElement>(null);
   const toolsKey = `${location}:${category}:${subcategory}:${route.params.get("service") || ""}`;
@@ -250,18 +307,62 @@ export function DirectoryPage({
       : t("Encuentra contratistas", "Find contractors");
   return (
     <div className="directory-page">
-      <PageTitle
-        eyebrow={t("Directorio de profesionales", "Professional directory")}
-        title={title}
-        action={
-          <Button asChild variant="outline">
-            <a href={mapParams.size ? `#/areas?${mapParams}` : "#/areas"}>
-              <PiMapPin />
-              {t("Mapa de zonas", "Area map")}
-            </a>
-          </Button>
-        }
-      />
+      <div className="directory-search">
+        <SearchBar
+          language={language}
+          query={query}
+          city={city}
+          country={country}
+          onQuery={setQuery}
+          onCity={setCity}
+          onCountry={setCountry}
+          onSearch={() => {
+            const params = new URLSearchParams(route.params);
+            if (query !== (route.params.get("q") || "")) {
+              params.delete("category");
+              params.delete("subcategory");
+              params.delete("service");
+            }
+            for (const key of [
+              "q",
+              "city",
+              "country",
+              "us",
+              "state",
+              "county",
+              "areaCity",
+            ])
+              params.delete(key);
+            for (const [key, value] of searchParams(query, city, country))
+              params.set(key, value);
+            navigate(route.path, params);
+          }}
+        />
+
+        <nav
+          aria-label={t("Oficios populares", "Popular trades")}
+          className="directory-trades"
+        >
+          {[
+            "roofing",
+            "plumbing",
+            "hvac",
+            "electrical",
+            "painting",
+            "landscaping",
+            "remodeling",
+          ].map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={category === kind}
+              onClick={() => update("category", kind)}
+            >
+              {categoryName(kind, language)}
+            </button>
+          ))}
+        </nav>
+      </div>
       <div className="directory-layout" ref={layout}>
         <aside
           className="directory-filters"
@@ -299,36 +400,27 @@ export function DirectoryPage({
                   </Button>
                 </div>
               )}
-              <SearchBar
-                language={language}
-                query={query}
-                city={city}
-                country={country}
-                onQuery={setQuery}
-                onCity={setCity}
-                onCountry={setCountry}
-                onSearch={() => {
-                  const params = new URLSearchParams(route.params);
-                  if (query !== (route.params.get("q") || "")) {
-                    params.delete("category");
-                    params.delete("subcategory");
-                    params.delete("service");
-                  }
-                  for (const key of [
-                    "q",
-                    "city",
-                    "country",
-                    "us",
-                    "state",
-                    "county",
-                    "areaCity",
-                  ])
-                    params.delete(key);
-                  for (const [key, value] of searchParams(query, city, country))
-                    params.set(key, value);
-                  navigate(route.path, params);
-                }}
-              />
+              <Button
+                className="directory-reset"
+                variant="ghost"
+                onClick={() => navigate(route.path)}
+              >
+                {t("Limpiar filtros", "Clear filters")}
+              </Button>
+              <fieldset className="directory-badge-filters">
+                <legend>{t("Verificación", "Verification")}</legend>
+                {verificationBadgeKinds.map((kind, index) => (
+                  <label key={kind}>
+                    <input
+                      type="checkbox"
+                      checked={selectedBadges.includes(kind)}
+                      onChange={() => toggleBadge(kind)}
+                    />
+                    <span>{verificationBadgeNames[kind][language]}</span>
+                    <small>{badgeCounts[index]}</small>
+                  </label>
+                ))}
+              </fieldset>
               <div className="directory-filter-fields">
                 <Field label={t("Categoría", "Category")}>
                   <select
@@ -382,6 +474,7 @@ export function DirectoryPage({
                   language={language}
                   params={route.params}
                   update={update}
+                  field="initials"
                 />
                 <label className="verified-filter">
                   <input
@@ -403,9 +496,6 @@ export function DirectoryPage({
                     <option value="4.5">4.5+</option>
                   </select>
                 </Field>
-                <Button variant="ghost" onClick={() => navigate(route.path)}>
-                  {t("Limpiar filtros", "Clear filters")}
-                </Button>
               </div>
             </div>
           </Panel>
@@ -415,23 +505,45 @@ export function DirectoryPage({
           language={language}
           services={scopedServices}
           serviceId={route.params.get("service") || ""}
-          location={location}
+          location={zip ? zip.zip : location}
           results={results}
           params={route.params}
         />
         <div className="directory-main">
+          <div className="directory-title">
+            <nav aria-label={t("Ruta del directorio", "Directory breadcrumb")}>
+              <a href="#/">{t("Inicio", "Home")}</a>
+              <span>›</span>
+              <a href="#/professionals">
+                {t("Profesionales", "Professionals")}
+              </a>
+              {selectedTrade && (
+                <>
+                  <span>›</span>
+                  <span>{selectedTrade}</span>
+                </>
+              )}
+              {location && (
+                <>
+                  <span>›</span>
+                  <span>{location}</span>
+                </>
+              )}
+            </nav>
+            <h1>{title}</h1>
+          </div>
+          <DirectorySponsored
+            ads={ads}
+            results={results}
+            language={language}
+            location={routeLocation || location}
+            selected={route.params.get("service") || ""}
+          />
           <DirectoryServices
             language={language}
             featured={featured}
             popular={popular.length > 0}
           />
-          <div className="directory-advertising">
-            <SponsoredCampaigns
-              language={language}
-              location={routeLocation}
-              placement="directory"
-            />
-          </div>
           <section aria-labelledby="directory-results-title">
             <div className="directory-results-heading">
               <h2 id="directory-results-title">
@@ -441,6 +553,12 @@ export function DirectoryPage({
                 {results.length}{" "}
                 {t("perfiles publicados", "published profiles")}
               </p>
+              <ProfessionalFilters
+                language={language}
+                params={route.params}
+                update={update}
+                field="sort"
+              />
             </div>
             {results.length ? (
               <div className="eco-people-grid professional-grid directory-grid">
@@ -450,6 +568,10 @@ export function DirectoryPage({
                     person={p}
                     language={language}
                     horizontal
+                    directory={{
+                      location: routeLocation || location,
+                      service: route.params.get("service") || "",
+                    }}
                   />
                 ))}
               </div>
@@ -917,4 +1039,3 @@ export function Missing({ language }: { language: Language }) {
   );
 }
 import { useMarketplaceOperations } from "@/lib/marketplace-operations";
-import { SponsoredCampaigns } from "@/components/sponsored-campaigns";

@@ -18,62 +18,51 @@ h3 {
   font-size: 30px;
   letter-spacing: -0.03em;
 }
-:root {
-  --background: #fff;
-  --foreground: #2d2e2f;
-  color: #2d2e2f;
-  background: #fff;
-}
 .site-header {
   background: #fffffff5;
 }
 .announcement {
   background: var(--brand-tint);
-  color: #194f78;
+  color: var(--brand-deep);
 }
 .project-cta h2 em {
-  color: #a94b00;
+  color: var(--brand-orange-ink);
 }
 .project-cta-inner,
 .workspace-welcome {
   background: var(--brand-tint);
 }
-.category-icon,
-.category-tile:hover .category-icon {
-  color: var(--primary);
-}
-.category-tile:hover,
 .catalog-category:hover,
 .service-tile:hover {
   background: var(--brand-tint);
-  border-color: #adcee6;
+  border-color: var(--brand-line);
 }
 .eco-badge.verified,
 .eco-badge.accepted,
 .eco-badge.completed,
 .eco-badge.published {
   background: #e8f5ed;
-  color: #246b42;
+  color: var(--brand-success);
 }
 .eco-badge.pending,
 .eco-badge.submitted,
 .eco-badge.open {
   background: #fff5d8;
-  color: #8a6116;
+  color: var(--brand-warning);
 }
 .eco-badge.rejected,
 .eco-badge.cancelled {
   background: #ffeded;
-  color: #b51616;
+  color: var(--brand-error);
 }
 .eco-badge.active,
 .eco-badge.awarded {
   background: #eaf2ff;
-  color: #285d9c;
+  color: var(--brand-info);
 }
 .eco-success {
   background: #e8f5ed;
-  color: #246b42;
+  color: var(--brand-success);
 }
 .environment-access {
   border-block: 1px solid #eeeeef;
@@ -114,7 +103,7 @@ h3 {
 .environment-access a[aria-current="page"] {
   color: var(--brand-deep);
   background: var(--brand-tint);
-  border-color: #edb0b0;
+  border-color: var(--brand-line);
 }
 .environment-cards-section {
   padding-block: 25px 55px;

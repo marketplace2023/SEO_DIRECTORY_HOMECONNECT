@@ -9,6 +9,7 @@ test("cotizar y escribir como visitante abren un solo diálogo con el registro y
   await page
     .locator('input[name="website"]')
     .fill("https://example.com/contratista");
+  await page.locator("summary").filter({ hasText: "Otras redes sociales" }).click();
   await page
     .locator('input[name="instagram"]')
     .fill("https://www.instagram.com/contratista");
@@ -189,6 +190,7 @@ test("la ficha guarda redes y ubicación, y su perfil permite conservar servicio
     await whatsapp.evaluate((input: HTMLInputElement) => input.checkValidity()),
   ).toBe(false);
   await whatsapp.fill("+1 (404) 555-0123");
+  await page.locator("summary").filter({ hasText: "Otras redes sociales" }).click();
   await page
     .locator('input[name="instagram"]')
     .fill("https://www.instagram.com/contratista");

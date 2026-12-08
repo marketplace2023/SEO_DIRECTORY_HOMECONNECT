@@ -5,7 +5,7 @@
   flex-wrap: wrap;
 }
 .clients-page .cp-title .cp-button {
-  color: var(--cp-red);
+  color: var(--cp-accent);
   background: white;
   font-size: 0.8rem;
 }
@@ -76,7 +76,7 @@
   align-items: baseline;
 }
 .cl-recent li svg {
-  color: var(--cp-red);
+  color: var(--cp-accent);
   flex: none;
   align-self: center;
 }

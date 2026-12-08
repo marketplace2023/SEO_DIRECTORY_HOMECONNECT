@@ -51,7 +51,7 @@ export default function DirectoryMap({ points }: { points: DirectoryPoint[] }) {
           key={point.id}
           center={point.center}
           radius={7}
-          pathOptions={{ color: "white", fillColor: "#bf1632", fillOpacity: 1 }}
+          pathOptions={{ color: "white", fillColor: "var(--brand-navy)", fillOpacity: 1 }}
         >
           <Tooltip>{point.name}</Tooltip>
           <Popup>

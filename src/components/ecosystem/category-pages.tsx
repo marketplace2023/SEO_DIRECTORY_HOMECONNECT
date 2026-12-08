@@ -1,4 +1,4 @@
-import { MapSurface } from "./map-surface";
+import { ServicesDiscovery } from "./service-page";
 import { CatalogProjectCta } from "./catalog-project-cta";
 import { useState } from "react";
 import {
@@ -91,6 +91,14 @@ export function CategoryPages({
       (!area || serviceInSubcategory(service, area.id)),
   );
   const context = area && (area.when ?? subcategoryWhen(area.id));
+  const serviceId = route.params.get("service");
+  const filterCategory = category?.id || route.params.get("category");
+  const filterArea = area?.id || route.params.get("subcategory");
+  const activeService = services.find(
+    (service) => service.id === serviceId &&
+      (!filterCategory || serviceInCategory(service, filterCategory)) &&
+      (!filterArea || serviceInSubcategory(service, filterArea)),
+  );
   return (
     <div
       className="space-y-9 pb-10 md:space-y-12"
@@ -136,6 +144,15 @@ export function CategoryPages({
         )}
       </nav>
 
+      <h1 className="text-[clamp(2rem,4vw,3.5rem)] leading-[1.15] font-bold tracking-[-0.04em] text-balance">
+        {title}
+      </h1>
+      <ServicesDiscovery
+        language={language}
+        serviceId={activeService?.id}
+        scope={category && { categoryId: category.id, subcategoryId: area?.id }}
+      />
+
       <BlurFade key={route.path} duration={0.25} blur="2px">
         <header
           className={
@@ -156,9 +173,6 @@ export function CategoryPages({
                     "THE RIGHT TRADE FOR YOUR PROJECT",
                   )}
             </p>
-            <h1 className="text-[clamp(2rem,4vw,3.5rem)] leading-[1.15] font-bold tracking-[-0.04em] text-balance">
-              {title}
-            </h1>
             {category && (
               <h2 className="mt-6 text-base font-semibold text-neutral-800">
                 {t("¿En qué consiste?", "What does it involve?")}
@@ -304,6 +318,7 @@ export function CategoryPages({
                     key={service.id}
                     service={service}
                     language={language}
+                    search={route.params}
                   />
                 ))}
               </div>
@@ -359,6 +374,7 @@ export function CategoryPages({
                               key={service.id}
                               service={service}
                               language={language}
+                              search={route.params}
                             />
                           ))}
                       </div>
@@ -368,10 +384,6 @@ export function CategoryPages({
               </div>
             </section>
           )}
-          <MapSurface
-            language={language}
-            scope={{ categoryId: category.id, subcategoryId: area?.id }}
-          />
           <CatalogProjectCta language={language} categoryId={category.id} />
           <aside
             className="flex items-start gap-4 rounded-2xl bg-neutral-50 p-6 sm:p-8"

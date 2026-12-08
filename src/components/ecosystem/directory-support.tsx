@@ -1,5 +1,12 @@
-import { lazy, Suspense } from "react";
-import { PiArrowUpRight, PiMapPin } from "react-icons/pi";
+import { lazy, Suspense, useState } from "react";
+import {
+  PiArrowUpRight,
+  PiMapPin,
+  PiStarFill,
+  PiCaretLeft,
+  PiCaretRight,
+  PiTag,
+} from "react-icons/pi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadBoundary } from "@/components/load-boundary";
@@ -7,10 +14,126 @@ import { ServiceBox } from "@/components/service-box";
 import { serviceIcon } from "@/components/category-icons";
 import { cityLocation, displayedLocation } from "@/domain/geography";
 import type { Language, Professional, Service } from "@/domain/types";
+import { profileCover } from "@/domain/public-profile";
+import { publicServices } from "@/data/catalog";
+import type { AdminAd } from "@/domain/admin-operations";
 import { navigate } from "@/lib/navigation";
 import { copy, Field, Panel } from "./primitives";
 
 const DirectoryMap = lazy(() => import("./directory-map"));
+
+export function directoryQuoteHref(
+  person: Professional,
+  location: string,
+  selected: string,
+) {
+  const params = new URLSearchParams({
+    professional: person.id,
+    location: location || person.city,
+  });
+  const service =
+    publicServices.find(
+      (entry) => entry.id === selected && person.serviceIds.includes(entry.id),
+    ) ??
+    publicServices.find(
+      (entry) =>
+        entry.categoryId === person.categoryId &&
+        person.serviceIds.includes(entry.id),
+    ) ??
+    publicServices.find((entry) => person.serviceIds.includes(entry.id));
+  if (service) params.set("service", service.id);
+  return "#/quote?" + params.toString();
+}
+
+export function DirectorySponsored({
+  ads,
+  results,
+  language,
+  location,
+  selected,
+}: {
+  ads: Pick<AdminAd, "id" | "title" | "professionalId">[];
+  results: Professional[];
+  language: Language;
+  location: string;
+  selected: string;
+}) {
+  const t = copy(language);
+  const [page, setPage] = useState(0);
+  const byId = new Map(results.map((person) => [person.id, person]));
+  const matched = [
+    ...new Map(
+      ads
+        .filter((ad) => byId.has(ad.professionalId))
+        .map((ad) => [ad.professionalId, ad]),
+    ).values(),
+  ];
+  if (!matched.length) return null;
+  const last = Math.ceil(matched.length / 4) - 1;
+  const current = Math.min(page, last);
+  return (
+    <section
+      className="directory-sponsored"
+      aria-labelledby="directory-sponsored-title"
+    >
+      <div className="directory-sponsored-heading">
+        <h2 id="directory-sponsored-title">
+          <PiTag aria-hidden="true" />{" "}
+          {t("Contratistas patrocinados", "Sponsored contractors")}
+        </h2>
+        {last > 0 && (
+          <div>
+            <button
+              type="button"
+              aria-label={t("Anuncios anteriores", "Previous ads")}
+              disabled={current === 0}
+              onClick={() => setPage(current - 1)}
+            >
+              <PiCaretLeft />
+            </button>
+            <button
+              type="button"
+              aria-label={t("Anuncios siguientes", "Next ads")}
+              disabled={current === last}
+              onClick={() => setPage(current + 1)}
+            >
+              <PiCaretRight />
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="directory-sponsor-grid">
+        {matched.slice(current * 4, current * 4 + 4).map((ad) => {
+          const person = byId.get(ad.professionalId)!;
+          return (
+            <article key={ad.id} className="directory-sponsor">
+              <a
+                className="directory-sponsor-photo"
+                href={`#/professionals/${encodeURIComponent(person.id)}`}
+                aria-label={person.name}
+              >
+                <img src={profileCover(person)} alt="" loading="lazy" />
+                <span>{t("Patrocinado", "Sponsored")}</span>
+              </a>
+              <div className="directory-sponsor-info">
+                <h3>{person.name}</h3>
+                <p>
+                  <PiStarFill aria-hidden="true" /> {person.rating.toFixed(1)}
+                </p>
+                <p>{ad.title}</p>
+                <Button asChild size="sm" className="directory-orange">
+                  <a href={directoryQuoteHref(person, location, selected)}>
+                    {t("Cotizar", "Get a quote")}
+                  </a>
+                </Button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 export function DirectoryServices({
   language,
@@ -85,7 +208,12 @@ export function DirectoryTools({
       data-sticky-column
       aria-label={t("Cotización y mapa", "Quote and map")}
     >
-      <Panel title={t("Cotiza tu proyecto", "Get a project quote")}>
+      <Panel
+        title={t(
+          "Cotiza con profesionales locales",
+          "Get quotes from local contractors",
+        )}
+      >
         <form
           className="directory-quote"
           onSubmit={(event) => {
@@ -131,7 +259,11 @@ export function DirectoryTools({
           >
             <Input name="date" type="date" />
           </Field>
-          <Button type="submit" className="w-full" disabled={!services.length}>
+          <Button
+            type="submit"
+            className="directory-orange w-full"
+            disabled={!services.length}
+          >
             {t("Comenzar cotización", "Start a quote")}{" "}
             <PiArrowUpRight aria-hidden="true" />
           </Button>

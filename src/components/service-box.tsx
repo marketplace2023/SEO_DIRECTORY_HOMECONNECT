@@ -11,8 +11,10 @@ type Props = {
 export function ServiceBox({ icon: Icon, name, href, onClick }: Props) {
   const content = (
     <>
-      <Icon className="category-icon" aria-hidden="true" />
-      <span>{name}</span>
+      <span className="category-icon-circle" aria-hidden="true">
+        <Icon className="category-icon" />
+      </span>
+      <span className="category-tile-label">{name}</span>
     </>
   );
   return href ? (

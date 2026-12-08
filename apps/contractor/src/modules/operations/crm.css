@@ -1,5 +1,5 @@
 .contractor-crm {
-  --crm-red: #bc1721;
+  --crm-accent: var(--dashboard-blue);
   --crm-border: #e0e2e5;
   display: grid;
   gap: 10px;
@@ -28,7 +28,7 @@
 }
 .crm-title {
   padding: 9px 13px;
-  background: linear-gradient(150deg, #d21b26, #a51018);
+  background: var(--dashboard-band);
   color: white;
   border-radius: 9px;
 }
@@ -57,7 +57,7 @@
 }
 .crm-metrics > div {
   padding: 9px;
-  background: linear-gradient(145deg, #fff, #fff4f3);
+  background: var(--dashboard-metric);
   border: 1px solid var(--crm-border);
   border-radius: 9px;
   font-size: 0.74rem;
@@ -65,7 +65,7 @@
 }
 .crm-metrics svg {
   flex: none;
-  color: var(--crm-red);
+  color: var(--crm-accent);
   font-size: 1.3rem;
 }
 .crm-metrics b {
@@ -106,9 +106,9 @@
 .crm-actions > a:first-child,
 .crm-actions button[type="submit"],
 .crm-form .crm-actions button:first-child {
-  background: var(--crm-red);
+  background: var(--crm-accent);
   color: white;
-  border-color: var(--crm-red);
+  border-color: var(--crm-accent);
 }
 .crm-toolbar select {
   max-width: min(65vw, 255px);
@@ -142,10 +142,10 @@
 }
 .crm-head h2 svg {
   flex: none;
-  color: var(--crm-red);
+  color: var(--crm-accent);
 }
 .crm-side .crm-head {
-  background: var(--crm-red);
+  background: var(--crm-accent);
   color: white;
 }
 .crm-side .crm-head svg {

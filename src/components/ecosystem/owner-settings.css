@@ -19,7 +19,7 @@
 }
 .owner-settings > h2 {
   color: white;
-  background: #b61923;
+  background: var(--dashboard-blue);
   border-radius: 7px;
   padding: 7px 12px;
   font-size: 1.25rem;
@@ -57,7 +57,7 @@
 }
 .opref-grid h3 svg,
 .opref-row svg {
-  color: #b21924;
+  color: var(--dashboard-blue);
 }
 .opref-identity {
   padding: 14px 4px;

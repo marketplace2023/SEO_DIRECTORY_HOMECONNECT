@@ -71,6 +71,28 @@ test("El contratista envía los tres documentos y el administrador aprueba cada 
     name: "Insignias de verificación",
   });
   await expect(badges.locator('[data-verified="false"]')).toHaveCount(3);
+  for (const [kind] of types) {
+    const icon = badges.locator(`[data-credential-kind="${kind}"]`);
+    await expect(icon).toHaveCSS(
+      "mask-image",
+      new RegExp(`/images/credentials/${kind}\\.png`),
+    );
+    await expect(icon).toHaveCSS("color", "rgb(185, 28, 28)");
+  }
+  await expect(badges).toHaveText("");
+  const badgeLabel = publicPage.locator('[data-slot="tooltip-content"]');
+  const registration = badges.getByRole("button", {
+    name: "Registro empresarial · Sin verificar",
+  });
+  await registration.hover();
+  await expect(badgeLabel).toContainText("Registro empresarial · Sin verificar");
+  await publicPage.keyboard.press("Escape");
+  await expect(badgeLabel).toHaveCount(0);
+  await badges
+    .getByRole("button", { name: "Seguro vigente · Sin verificar" })
+    .click();
+  await expect(badgeLabel).toContainText("Seguro vigente · Sin verificar");
+  await publicPage.keyboard.press("Escape");
 
   const admin = await context.newPage();
   await admin.goto(origins.admin + "/#/workspace/admin/overview");
@@ -105,7 +127,9 @@ test("El contratista envía los tres documentos y el administrador aprueba cada 
       }),
     ).toBeVisible();
     await expect(
-      badges.getByRole("listitem").filter({ hasText: label }),
+      badges.getByRole("listitem").filter({
+        has: publicPage.getByRole("button", { name: `${label} · Sin verificar` }),
+      }),
     ).toHaveAttribute("data-verified", "false");
 
     await menu.getByLabel("Notificaciones administrativas").click();
@@ -122,8 +146,14 @@ test("El contratista envía los tres documentos y el administrador aprueba cada 
       .getByRole("button", { name: "Aprobar en demo", exact: true })
       .click();
     await expect(
-      badges.getByRole("listitem").filter({ hasText: label }),
+      badges.getByRole("listitem").filter({
+        has: publicPage.getByRole("button", { name: `${label} · Verificado` }),
+      }),
     ).toHaveAttribute("data-verified", "true");
+    await expect(badges.locator(`[data-credential-kind="${kind}"]`)).toHaveCSS(
+      "color",
+      "rgb(33, 107, 67)",
+    );
   }
   await expect(badges.locator('[data-verified="true"]')).toHaveCount(3);
   await menu.getByLabel("Notificaciones administrativas").click();

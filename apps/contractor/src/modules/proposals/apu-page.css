@@ -1,5 +1,5 @@
 .apu-page {
-  --apu-red: #b71923;
+  --apu-accent: var(--dashboard-blue);
   --apu-border: #dfe1e4;
   display: grid;
   gap: 10px;
@@ -28,7 +28,7 @@
 .apu-title {
   justify-content: space-between;
   flex-wrap: wrap;
-  background: linear-gradient(150deg, #d31b24, #a71018);
+  background: var(--dashboard-band);
   color: white;
   border-radius: 9px;
   padding: 9px 12px;
@@ -59,7 +59,7 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .apu-metrics > div {
-  background: linear-gradient(145deg, #fff, #fff5f2);
+  background: var(--dashboard-metric);
   padding: 8px;
   border: 1px solid #e5dedc;
   border-radius: 9px;
@@ -71,7 +71,7 @@
   font-size: 1.1rem;
 }
 .apu-metrics svg {
-  color: var(--apu-red);
+  color: var(--apu-accent);
   flex: none;
   font-size: 1.32rem;
 }
@@ -115,9 +115,9 @@
 }
 .apu-actions button[aria-pressed="true"],
 .apu-page .apu-primary {
-  background: var(--apu-red);
+  background: var(--apu-accent);
   color: #fff;
-  border-color: var(--apu-red);
+  border-color: var(--apu-accent);
   font-weight: 650;
 }
 .apu-page form button {

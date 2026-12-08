@@ -24,7 +24,7 @@
   font-size: clamp(1.5rem, 2.7vw, 2.25rem);
 }
 .crm-heading h1 svg {
-  color: #c70a20;
+  color: var(--dashboard-orange-ink);
 }
 .crm-heading p {
   margin: 4px 0 0;
@@ -118,8 +118,8 @@
 }
 .crm-tabs button[aria-pressed="true"] {
   color: white;
-  background: #c61020;
-  border-color: #c61020;
+  background: var(--dashboard-blue);
+  border-color: var(--dashboard-blue);
 }
 .crm-grid {
   display: grid;
@@ -129,9 +129,6 @@
 .crm-grid > *,
 .crm-fields > * {
   min-width: 0;
-}
-.crm-grid .adm-panel > h2 {
-  background: linear-gradient(145deg, #dc222c, #a90815);
 }
 .crm-grid .exec-line svg {
   max-height: 205px;

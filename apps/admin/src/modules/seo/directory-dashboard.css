@@ -17,7 +17,7 @@
 }
 
 .seo-directory-heading h1 svg {
-  color: #bf121e;
+  color: var(--dashboard-orange-ink);
 }
 .seo-directory-heading p {
   margin-top: 4px;
@@ -74,8 +74,8 @@
 .seo-directory-actions .adm-button[aria-pressed="true"],
 .seo-directory-primary.adm-button {
   color: #fff;
-  background: #b81220;
-  border-color: #a90d1a;
+  background: var(--dashboard-blue);
+  border-color: var(--dashboard-blue-deep);
 }
 
 .seo-directory-metrics {

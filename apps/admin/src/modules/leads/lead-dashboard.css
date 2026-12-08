@@ -24,7 +24,7 @@
   letter-spacing: -0.035em;
 }
 .lead-heading h1 svg {
-  color: #b81220;
+  color: var(--dashboard-orange-ink);
 }
 .lead-heading p,
 .lead-note {

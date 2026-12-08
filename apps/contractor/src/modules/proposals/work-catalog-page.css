@@ -1,5 +1,5 @@
 .work-catalog .apu-panel > h2 {
-  background: linear-gradient(145deg, #d31b24, #a71018);
+  background: var(--dashboard-band);
   color: white;
 }
 .wc-main,

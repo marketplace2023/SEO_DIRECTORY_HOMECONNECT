@@ -89,9 +89,10 @@ test("categoría y fichas exponen alcances por servicio y conservan la selecció
   await expect(
     page.getByRole("heading", { name: "Proceso de contratación" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Profesionales para este servicio" }),
-  ).toBeVisible();
+  const coverage = page.getByRole("region", { name: "Profesionales y mapa de cobertura" });
+  await expect(coverage).toHaveCount(1);
+  await expect(coverage.locator(".map-results")).toBeVisible();
+  await expect(page.locator("[data-services-discovery] > section + [data-service-page]")).toHaveCount(1);
   await expect(
     page
       .getByRole("navigation", { name: "Ruta del servicio" })
@@ -120,6 +121,23 @@ test("categoría y fichas exponen alcances por servicio y conservan la selecció
   await expect(
     page.getByRole("combobox", { name: "Service", exact: true }),
   ).toHaveValue("hvac-1");
+});
+
+test("el catálogo reúne búsqueda por zona, mapa y guía del servicio seleccionado", async ({ page }) => {
+  await page.goto("/#/categories");
+  const coverage = page.getByRole("region", { name: "Profesionales y mapa de cobertura" });
+  await coverage.getByLabel("Especialidad en el mapa").selectOption("plumbing");
+  await coverage.getByLabel("Servicio específico").selectOption("plumbing-1");
+  await coverage.getByLabel("Ciudad o área atendida").fill("Lawrenceville");
+  await coverage.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(page).toHaveURL(/city=Lawrenceville/);
+  await expect(coverage.locator(".leaflet-container")).toBeVisible();
+  await expect(page.locator('[data-services-discovery] > section + [data-service-page="plumbing-1"] [data-service-scope]')).toBeVisible();
+  await page.reload();
+  await expect(coverage.getByLabel("Ciudad o área atendida")).toHaveValue("Lawrenceville");
+  await expect(coverage.getByLabel("Servicio específico")).toHaveValue("plumbing-1");
+  await page.goto("/#/catalog");
+  await expect(coverage).toHaveCount(1);
 });
 
 test("HVAC explica el concepto, cuándo se necesita y sus dos áreas sin concatenar servicios", async ({
