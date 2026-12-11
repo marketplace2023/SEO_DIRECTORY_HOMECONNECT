@@ -9,6 +9,7 @@ import type { PublicCredentialPreview } from "@/domain/credentials";
 import { CredentialBadgeIcon } from "@/components/credential-badge-icon";
 import { cityLocation, displayedLocation } from "@/domain/geography";
 import { normalize, type Language, type Professional } from "@/domain/types";
+import { legacyCoverageNames, serviceCity } from "@/domain/service-cities";
 import { apiRequest } from "@/lib/http";
 import { copy, EvidenceBadge, Panel } from "./primitives";
 import { LoadBoundary } from "@/components/load-boundary";
@@ -68,8 +69,8 @@ export function ProfileTrust({
       ) : credentials.length === 0 ? (
         <p className="eco-note">
           {t(
-            "Aún no hay credenciales revisadas para mostrar.",
-            "Reviewed credentials will appear here.",
+              "Aún no hay credenciales verificadas para mostrar.",
+              "Verified credentials will appear here.",
           )}
         </p>
       ) : (
@@ -199,14 +200,18 @@ export function ProfileCoverage({
 }) {
   const t = copy(language);
   const demo = !person.id.startsWith("pro-");
+  const cities = person.coverageCityIds?.flatMap((id) => serviceCity(id) ?? []);
   const areas = [
-    ...new Map(person.coverage.map((area) => [normalize(area), area])).values(),
-  ].filter(Boolean);
+    ...(cities ?? []).map((city) => ({ key: city.id, label: city.name })),
+    ...[...new Map(legacyCoverageNames(person).map((area) => [normalize(area), area])).values()]
+      .filter(Boolean).map((area) => ({ key: area, label: area })),
+  ];
   const location = [person.city, person.region].filter(Boolean).join(", ");
+  const firstCity = cities?.[0];
   const mapParams = new URLSearchParams({
-    region: person.region || "all",
+    region: firstCity?.region || person.region || "all",
     category: person.categoryId,
-    city: person.city,
+    city: firstCity?.name || (cities ? "" : person.city),
     selected: person.id,
   });
   return (
@@ -232,17 +237,17 @@ export function ProfileCoverage({
           aria-label={t("Zonas de servicio", "Service areas")}
         >
           {areas.map((area) => (
-            <li key={area}>
+            <li key={area.key}>
               <PiMapPin aria-hidden="true" />
-              {area}
+              {area.label}
             </li>
           ))}
         </ul>
       ) : (
         <p className="eco-note">
           {t(
-            "El contratista aún no ha indicado zonas adicionales.",
-            "The contractor has yet to list additional service areas.",
+            "El contratista aún no ha indicado ciudades de cobertura.",
+            "The contractor has yet to list service cities.",
           )}
         </p>
       )}

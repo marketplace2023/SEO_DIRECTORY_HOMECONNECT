@@ -15,6 +15,7 @@ import { allowedRequests, useStore } from "@/domain/store";
 import type { ContractorLeads } from "@/domain/contractor-leads";
 import type { Language } from "@/domain/types";
 import { useAuth } from "@/auth/auth-provider";
+import { isUnreadMessage } from "@/domain/notifications";
 import { apiRequest } from "@/lib/http";
 
 const base = "#/workspace/contractor/";
@@ -233,8 +234,7 @@ export function ContractorNotices({
           .filter(
             (message) =>
               message.professionalId === professionalId &&
-              message.sender === "owner" &&
-              recent(message.createdAt),
+              isUnreadMessage(message, "contractor", user?.id),
           )
           .slice(-4)
           .reverse()

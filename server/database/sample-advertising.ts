@@ -86,3 +86,54 @@ export async function seedAdvertisingSamples(db: Database, namespace: string) {
     );
   });
 }
+
+export async function seedDirectoryCarouselSamples(db: Database, namespace: string) {
+  if (namespace !== "default" || process.env.NODE_ENV === "production") return;
+  const key = "demo:directory-carousel-samples:v1";
+  const campaigns = [
+    [260, "habita", "Renovación de interiores"],
+    [261, "peachtree", "Mantenimiento de techos"],
+    [262, "gwinnett", "Instalaciones de plomería"],
+    [263, "atlanta-clima", "Revisión de climatización"],
+    [264, "roswell", "Instalaciones eléctricas"],
+    [265, "demo-gwinnett", "Inspección de cubiertas"],
+  ] as const;
+
+  await db.sql.transaction(async (tx) => {
+    const { rows: [row] } = await tx.query<{ data: AdminOperations }>(
+      "SELECT data FROM ir_config_parameter WHERE namespace=$1 AND id='admin:operations' FOR UPDATE",
+      [namespace],
+    );
+    if (!row) return;
+    const loaded = await tx.query(
+      "SELECT 1 FROM ir_config_parameter WHERE namespace=$1 AND id=$2",
+      [namespace, key],
+    );
+    if (loaded.rows.length) return;
+
+    for (const [number, professionalId, title] of campaigns) {
+      const id = sampleId(number);
+      if (row.data.ads.some((ad) => ad.id === id)) continue;
+      row.data.ads.push({
+        id,
+        professionalId,
+        title: title + " · muestra",
+        channel: "directory",
+        objective: "visibility",
+        active: true,
+        start: sampleDay(-1),
+        end: sampleDay(365),
+        updatedAt: sampleAt(-1),
+        audience: "Audiencia ficticia de demostración",
+      });
+    }
+    await tx.query(
+      "UPDATE ir_config_parameter SET data=$2 WHERE namespace=$1 AND id='admin:operations'",
+      [namespace, JSON.stringify(row.data)],
+    );
+    await tx.query(
+      "INSERT INTO ir_config_parameter(namespace,id,data) VALUES($1,$2,'true'::jsonb)",
+      [namespace, key],
+    );
+  });
+}

@@ -15,6 +15,13 @@
   border-right: 1px solid #f5dedb;
   border-top: 6px solid var(--primary);
 }
+.account-page:not(.account-admin) .account-intro:not(.account-login-intro) {
+  background: var(--brand-paper-tint);
+  border-right-color: var(--brand-line);
+}
+.account-page:not(.account-admin) .account-intro:not(.account-login-intro) .account-kicker {
+  color: var(--brand-navy);
+}
 .account-intro > div {
   max-width: 450px;
 }
@@ -67,6 +74,64 @@
 .account-form-container {
   width: 100%;
   max-width: 430px;
+}
+.account-modes,
+.account-role > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.account-modes {
+  margin-bottom: 24px;
+  padding: 4px;
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  background: var(--brand-paper-tint);
+}
+.account-modes a,
+.account-role button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--brand-navy-deep);
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.account-modes a[aria-current="page"] {
+  color: white;
+  background: var(--brand-navy);
+}
+.account-role {
+  margin-top: 20px;
+  min-width: 0;
+}
+.account-role legend {
+  margin-bottom: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.account-role button {
+  gap: 6px;
+  border: 1px solid var(--brand-control-border);
+}
+.account-role button svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.account-role button[aria-pressed="true"],
+.account-role button:hover {
+  border-color: var(--brand-blue);
+  background: var(--brand-paper-tint);
+}
+.account-modes a:focus-visible,
+.account-role button:focus-visible {
+  outline: 2px solid var(--brand-navy);
+  outline-offset: 2px;
 }
 .account-login-intro {
   position: relative;

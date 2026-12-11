@@ -141,6 +141,8 @@ export function teamCanRequest(
     );
     if (path === "/api/demo/commands" && type === "projectUpdate")
         return may(user, ["projects", "valuations"], true);
+    if (path === "/api/demo/commands" && type === "readMessages")
+      return allows(user, "crm");
     if (path === "/api/demo/commands")
     return Object.hasOwn(commands, type) && allows(user, commands[type], true);
   if (path === "/api/files/credentials")

@@ -1,4 +1,8 @@
-import type { DemoState } from "./types";
+import type { DemoState, Message } from "./types";
+
+export function isUnreadMessage(message: Message, role: "owner" | "contractor", accountId?: string) {
+  return !!accountId && message.sender !== role && !message.readBy?.includes(accountId);
+}
 
 export function consumerNotifications(
   state: DemoState,

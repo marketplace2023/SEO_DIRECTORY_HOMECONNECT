@@ -1,11 +1,13 @@
 import type { Professional } from "./types";
 import { normalize } from "./types";
+import { serviceCity } from "./service-cities";
 
 // Approximate locality centers for the pilot and existing international demos.
 // These are display references, never verified street addresses or travel distances.
 const localities: [string, string, string, number, number][] = [
   ["Lawrenceville", "Georgia", "US", 33.956, -83.988],
   ["Duluth", "Georgia", "US", 34.003, -84.145],
+  ["Lilburn", "Georgia", "US", 33.888853, -84.140897],
   ["Suwanee", "Georgia", "US", 34.051, -84.072],
   ["Atlanta", "Georgia", "US", 33.749, -84.388],
   ["Roswell", "Georgia", "US", 34.023, -84.361],
@@ -57,6 +59,34 @@ export const locationOf = (p: Professional) =>
   p.location === undefined
     ? cityLocation(p.city, p.region, p.country)
     : p.location;
+type Location = NonNullable<Professional["location"]>;
+
+export function searchCenter(city: string, region = "", country = ""): Location | null {
+  const name = normalize(city.split(",")[0].trim());
+  const matches = localities.filter(([label, state, code]) =>
+    normalize(label) === name && (!region || normalize(state) === normalize(region)) &&
+    (!country || countryCode(country) === code),
+  );
+  const match = matches.length === 1 ? matches[0] : undefined;
+  return match ? { latitude: match[3], longitude: match[4], precision: "city" } : null;
+}
+
+export function serviceAreaWithin(person: Professional, origin: Location, miles: number) {
+  const locations = person.coverageCityIds
+    ? person.coverageCityIds.flatMap((id) => {
+        const city = serviceCity(id);
+        return city ? (cityLocation(city.name, city.region, city.country) ?? []) : [];
+      })
+    : [person.city, ...person.coverage].flatMap((city) => cityLocation(city, person.region, person.country) ?? []);
+  const radians = Math.PI / 180;
+  return locations.some((point) => {
+    const latitude = (point.latitude - origin.latitude) * radians;
+    const longitude = (point.longitude - origin.longitude) * radians;
+    const haversine = Math.sin(latitude / 2) ** 2 + Math.cos(origin.latitude * radians) *
+      Math.cos(point.latitude * radians) * Math.sin(longitude / 2) ** 2;
+    return 3958.76 * 2 * Math.asin(Math.sqrt(Math.min(1, haversine))) <= miles;
+  });
+}
 export type MapBounds = [number, number, number, number]; // south, west, north, east
 export function parseBounds(value: string | null): MapBounds | undefined {
   if (!value) return;

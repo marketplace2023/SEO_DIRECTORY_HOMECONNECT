@@ -12,7 +12,7 @@ import type {
   AccountRole,
 } from "../../src/auth/types";
 import { demoAccounts } from "../../src/data/demo-accounts";
-import { EmailService } from "./email";
+import { digest, EmailService } from "./email";
 import { createRecoveryCodes, enrollmentSecret, matchingStep, mfaAvailable, openSecret, recoveryHash, sealSecret } from "./totp";
 import type { ContractorPreferences } from "../../src/domain/contractor-settings";
 import { suspendedNow, type ManagedAccount, type Suspension } from "../../src/domain/admin-operations";
@@ -52,6 +52,15 @@ export class Accounts {
   }
   private async persist(accounts = this.accounts) {
     await this.database.saveAccounts(accounts);
+  }
+  async loadSessions() {
+    await this.database.sql.query("DELETE FROM auth_session WHERE expires_at<=now()");
+    const { rows } = await this.database.sql.query<{
+      token_hash: string; namespace: string; user_id: string; expires_at: string | Date;
+    }>("SELECT token_hash,namespace,user_id,expires_at FROM auth_session");
+    for (const row of rows) this.sessions.set(row.token_hash, {
+      namespace: row.namespace, accountId: row.user_id, expires: new Date(row.expires_at).getTime(),
+    });
   }
   private safe(account: Account): AuthUser {
     const { id, name, email, role, professionalId, demo, seoAccess, team } =
@@ -260,10 +269,10 @@ export class Accounts {
     });
     Object.assign(account, updated);
     if (suspendedNow(account.suspension)) {
-      this.revoke(namespace, id);
+      await this.revoke(namespace, id);
       if (account.professionalId && !account.team)
         for (const member of this.accounts)
-          if (member.team && member.namespace === namespace && member.professionalId === account.professionalId) this.revoke(namespace, member.id);
+          if (member.team && member.namespace === namespace && member.professionalId === account.professionalId) await this.revoke(namespace, member.id);
     }
   }
   async inviteAdministrativeAccount(
@@ -389,7 +398,7 @@ export class Accounts {
       ),
       updated,
     ];
-    if (!updated.team!.active) this.revoke(namespace, updated.id);
+    if (!updated.team!.active) await this.revoke(namespace, updated.id);
     const delivery =
       data.action === "invite"
         ? await this.sendTeamInvitation(updated)
@@ -453,17 +462,28 @@ export class Accounts {
     });
     this.teamRules.set(this.teamKey(namespace, professionalId), rules);
   }
-  private revoke(namespace: string, userId: string) {
+  private async revoke(namespace: string, userId: string, except = "") {
+    const keep = except ? digest(except) : "";
+    await this.database.sql.query(
+      "DELETE FROM auth_session WHERE namespace=$1 AND user_id=$2 AND token_hash<>$3",
+      [namespace, userId, keep],
+    );
     for (const [token, session] of this.sessions)
-      if (session.namespace === namespace && session.accountId === userId)
+      if (session.namespace === namespace && session.accountId === userId && token !== keep)
         this.sessions.delete(token);
   }
-  private issue(account: Account): AuthSession {
+  private async issue(account: Account): Promise<AuthSession> {
     const token = randomBytes(32).toString("hex");
-    this.sessions.set(token, {
+    const key = digest(token);
+    const expires = Date.now() + sessionHours * 3_600_000;
+    await this.database.sql.query(
+      "INSERT INTO auth_session(token_hash,namespace,user_id,expires_at) VALUES($1,$2,$3,$4)",
+      [key, account.namespace, account.id, new Date(expires).toISOString()],
+    );
+    this.sessions.set(key, {
       accountId: account.id,
       namespace: account.namespace,
-      expires: Date.now() + sessionHours * 3_600_000,
+      expires,
     });
     return { token, user: this.safe(account) };
   }
@@ -572,6 +592,7 @@ export class Accounts {
     const expected = application === "web" ? "owner" : application;
     if (
       account.role !== expected &&
+      !(application === "public" && (account.role === "owner" || account.role === "contractor")) &&
       !(application === "admin" && account.role === "seo")
     )
       throw Error(
@@ -628,9 +649,10 @@ export class Accounts {
     else await this.persist([updated]);
     Object.assign(account, updated);
   }
-  contractorSecurity(namespace: string, id: string, token: string, revoke = false) {
+  async contractorSecurity(namespace: string, id: string, token: string, revoke = false) {
     const account = this.contractor(namespace, id);
-    return { ...this.security(namespace, id, token, revoke), mfaAvailable: mfaAvailable(),
+    if (revoke) await this.revoke(namespace, id, token);
+    return { ...this.security(namespace, id, token), mfaAvailable: mfaAvailable(),
       mfaEnabled: Boolean(account.factor), recoveryRemaining: account.factor?.recovery.length ?? 0 };
   }
   async changeContractorPassword(namespace: string, id: string, token: string, password: string, next: string, code: string) {
@@ -669,7 +691,7 @@ export class Accounts {
     await this.persist([{ ...account, factor }]);
     account.factor = factor;
     this.enrollments.delete(key);
-    return { recovery, security: this.contractorSecurity(namespace, id, token, true) };
+    return { recovery, security: await this.contractorSecurity(namespace, id, token, true) };
   }
   async disableMfa(namespace: string, id: string, token: string, password: string, code: string) {
     const account = this.contractor(namespace, id);
@@ -702,8 +724,8 @@ export class Accounts {
     namespace: string,
     userId: string,
     current: string,
-    revokeOthers = false,
   ) {
+    const currentHash = digest(current);
     const sessions = [];
     for (const [key, s] of this.sessions) {
       if (
@@ -712,11 +734,7 @@ export class Accounts {
         s.expires <= Date.now()
       )
         continue;
-      if (revokeOthers && key !== current) {
-        this.sessions.delete(key);
-        continue;
-      }
-      sessions.push({ current: key === current, expires: s.expires });
+      sessions.push({ current: key === currentHash, expires: s.expires });
     }
     return {
       sessions,
@@ -725,8 +743,13 @@ export class Accounts {
           ?.recentLogins ?? [],
     };
   }
+  async revokeOtherSessions(namespace: string, userId: string, token: string) {
+    await this.revoke(namespace, userId, token);
+    return this.security(namespace, userId, token);
+  }
   user(namespace: string, token: string): AuthUser | null {
-    const session = this.sessions.get(token);
+    if (!token) return null;
+    const session = this.sessions.get(digest(token));
     if (
       !session ||
       session.namespace !== namespace ||
@@ -751,7 +774,9 @@ export class Accounts {
   }
   async logout(namespace: string, token: string) {
     const user = this.user(namespace, token);
-    this.sessions.delete(token);
+    const key = digest(token);
+    await this.database.sql.query("DELETE FROM auth_session WHERE namespace=$1 AND token_hash=$2", [namespace, key]);
+    if (this.sessions.get(key)?.namespace === namespace) this.sessions.delete(key);
     const account = this.accounts.find(
       (item) => item.id === user?.id && item.namespace === namespace,
     );
@@ -817,26 +842,19 @@ export class Accounts {
       professional_id: account.team ? null : (account.professionalId ?? null),
     });
     this.accounts = this.accounts.filter((a) => a !== account);
-    for (const [key, session] of this.sessions)
-      if (
-        session.namespace === namespace &&
-        (session.accountId === userId ||
-          (!account.team &&
-            this.accounts.some(
-              (member) =>
-                member.team &&
-                member.namespace === namespace &&
-                member.professionalId === account.professionalId &&
-                member.id === session.accountId,
-            )))
-      )
-        this.sessions.delete(key);
+    await this.revoke(namespace, userId);
+    if (!account.team)
+      for (const member of this.accounts)
+        if (member.team && member.namespace === namespace && member.professionalId === account.professionalId)
+          await this.revoke(namespace, member.id);
     return true;
   }
   async resend(user: AuthUser, application: string) {
     const account = this.accounts.find((a) => a.id === user.id);
-    if (account && !account.team && !account.emailVerified && !account.demo)
-      await this.email.issue(account, "verify", application);
+    if (account && !account.team && !account.emailVerified && !account.demo) {
+      const status = await this.email.issue(account, "verify", application);
+      if (status === "failed") throw Error("No se pudo enviar el correo. Inténtalo más tarde.");
+    }
   }
   async forgot(namespace: string, email: string, application: string) {
     await this.seed(namespace);
@@ -845,6 +863,7 @@ export class Accounts {
         a.namespace === namespace &&
         a.email === email.trim().toLowerCase() &&
         (a.role === (application === "web" ? "owner" : application) ||
+          (application === "public" && (a.role === "owner" || a.role === "contractor")) ||
           (application === "admin" && a.role === "seo")),
     );
     if (
@@ -854,18 +873,22 @@ export class Accounts {
       await this.email.issue(
         account,
         "reset",
-        application,
+        application === "public" ? (account.role === "owner" ? "web" : "contractor") : application,
         account.adminInvited ? "portal" : Boolean(account.team && !account.emailVerified),
       );
   }
   async verify(token: string) {
-    const target = await this.email.consume(token, "verify");
-    const account = this.accounts.find(
-      (a) => a.namespace === target.namespace && a.id === target.user_id,
-    );
-    if (!account) throw Error("La cuenta no existe.");
+    const account = await this.database.sql.transaction(async (tx) => {
+      const target = await this.email.consume(token, "verify", tx);
+      const existing = this.accounts.find(
+        (a) => a.namespace === target.namespace && a.id === target.user_id,
+      );
+      if (!existing) throw Error("La cuenta no existe.");
+      await tx.query("UPDATE res_users SET data=$3 WHERE namespace=$1 AND id=$2",
+        [existing.namespace, existing.id, JSON.stringify({ ...existing, emailVerified: true })]);
+      return existing;
+    });
     account.emailVerified = true;
-    await this.persist([account]);
   }
   seoUsers(namespace: string) {
     return this.accounts
@@ -965,27 +988,31 @@ export class Accounts {
     return this.safe(account);
   }
   async reset(token: string, password: string) {
-    const target = await this.email.consume(token, "reset");
-    const account = this.accounts.find(
-      (a) => a.namespace === target.namespace && a.id === target.user_id,
-    );
-    if (!account) throw Error("La cuenta no existe.");
-    if (suspendedNow(account.suspension)) throw Error("La cuenta no está activa.");
-    if (account.team && (!account.team.active || !this.companyActive(account)))
-      throw Error("El acceso al equipo no está activo.");
-    const acceptsInvitation = Boolean(account.team && !account.emailVerified);
-    if (account.role === "seo" || account.team || account.adminInvited) account.emailVerified = true;
-    delete account.adminInvited;
-    account.salt = randomBytes(16).toString("hex");
-    account.hash = scryptSync(password, account.salt, 64).toString("hex");
+    const { account, updated, acceptsInvitation } = await this.database.sql.transaction(async (tx) => {
+      const target = await this.email.consume(token, "reset", tx);
+      const account = this.accounts.find(
+        (a) => a.namespace === target.namespace && a.id === target.user_id,
+      );
+      if (!account) throw Error("La cuenta no existe.");
+      if (suspendedNow(account.suspension)) throw Error("La cuenta no está activa.");
+      if (account.team && (!account.team.active || !this.companyActive(account)))
+        throw Error("El acceso al equipo no está activo.");
+      const salt = randomBytes(16).toString("hex");
+      const updated = {
+        ...account, salt, hash: scryptSync(password, salt, 64).toString("hex"),
+        emailVerified: Boolean(account.role === "seo" || account.team || account.adminInvited || account.emailVerified),
+        adminInvited: undefined,
+      };
+      await tx.query("UPDATE res_users SET data=$3 WHERE namespace=$1 AND id=$2",
+        [account.namespace, account.id, JSON.stringify(updated)]);
+      await tx.query("DELETE FROM auth_session WHERE namespace=$1 AND user_id=$2",
+        [account.namespace, account.id]);
+      return { account, updated, acceptsInvitation: Boolean(account.team && !account.emailVerified) };
+    });
+    Object.assign(account, updated);
     this.enrollments.delete(this.teamKey(account.namespace, account.id));
-    await this.persist([account]);
+    for (const [key, session] of this.sessions)
+      if (session.accountId === account.id && session.namespace === account.namespace) this.sessions.delete(key);
     if (acceptsInvitation) await this.logTeam(account, "accept");
-    for (const [token, session] of this.sessions)
-      if (
-        session.accountId === account.id &&
-        session.namespace === account.namespace
-      )
-        this.sessions.delete(token);
   }
 }

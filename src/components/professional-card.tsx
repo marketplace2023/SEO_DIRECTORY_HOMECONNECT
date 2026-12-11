@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/tooltip";
 import type { Language, Professional } from "@/domain/types";
 import { profilePhoto } from "@/domain/public-profile";
+import { categoryName } from "@/data/catalog";
+import { navigate } from "@/lib/navigation";
 import {
   verificationBadgeKinds,
   verificationBadgeNames,
@@ -28,21 +30,17 @@ import "@/styles/professional-cards.css";
 
 function ContractorBadge({
   kind,
-  approved,
   language,
 }: {
   kind: VerificationBadgeKind;
-  approved: boolean;
   language: Language;
 }) {
   const [open, setOpen] = useState(false);
   const name = verificationBadgeNames[kind][language];
-  const status = approved
-    ? { es: "Verificado", en: "Verified" }
-    : { es: "Sin verificar", en: "Unverified" };
+  const status = { es: "Verificado", en: "Verified" };
   const label = `${name} · ${status[language]}`;
   return (
-    <li data-verified={approved}>
+    <li data-verified="true">
       <Tooltip open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild>
           <button
@@ -64,6 +62,42 @@ function ContractorBadge({
   );
 }
 
+export function ContractorBadges({ person, language }: {
+  person: Professional;
+  language: Language;
+}) {
+  const verified = person.verifiedBadgeKinds ?? verifiedBadgeKinds(person.credentials);
+  const kinds = verificationBadgeKinds.filter((kind) => verified.includes(kind));
+  if (!kinds.length) return null;
+  return (
+    <ul className="professional-card-verifications" aria-label={
+      language === "es" ? "Insignias de verificación" : "Verification badges"
+    }>
+      <TooltipProvider delayDuration={150}>
+        {kinds.map((kind) => (
+          <ContractorBadge key={kind} kind={kind} language={language} />
+        ))}
+      </TooltipProvider>
+    </ul>
+  );
+}
+
+export function ContractorFavorite({ id, name, language }: { id: string; name: string; language: Language }) {
+  const { user, checking } = useAuth();
+  const { state, send } = useStore();
+  const favorite = user?.role === "owner" && state.favorites.includes(id);
+  const label = language === "es" ? "Favorito" : "Favorite";
+  return <button type="button" className="professional-card-favorite"
+    aria-pressed={favorite} aria-label={`${label}: ${name}`}
+    disabled={checking || (!!user && user.role !== "owner")}
+    onClick={() => {
+      if (!user) navigate("/login", new URLSearchParams({ next: window.location.hash.slice(1) || "/" }));
+      else send({ type: "favorite", professionalId: id });
+    }}>
+    {favorite ? <PiHeartFill aria-hidden="true" /> : <PiHeart aria-hidden="true" />}
+  </button>;
+}
+
 export function ProfessionalCard({
   person,
   category,
@@ -76,6 +110,7 @@ export function ProfessionalCard({
   actions,
   image,
   selected,
+  reviewCount,
 }: {
   person: Professional;
   category: string;
@@ -88,14 +123,8 @@ export function ProfessionalCard({
   actions?: ReactNode;
   image?: string;
   selected?: boolean;
+  reviewCount?: number;
 }) {
-  const { user, checking } = useAuth();
-  const { state, send } = useStore();
-  const favorite =
-    user?.role === "owner" && state.favorites.includes(person.id);
-  const favoriteLabel = language === "es" ? "Favorito" : "Favorite";
-  const verified =
-    person.verifiedBadgeKinds ?? verifiedBadgeKinds(person.credentials);
   return (
     <article
       className={`professional-card${horizontal ? " professional-card-horizontal" : ""}${selected ? " selected" : ""}`}
@@ -118,20 +147,7 @@ export function ProfessionalCard({
         <Badge variant="secondary" className="professional-card-badge">
           {person.id.startsWith("pro-") ? "HOME CONNECT" : "DEMO"}
         </Badge>
-        <button
-          type="button"
-          className="professional-card-favorite"
-          aria-pressed={favorite}
-          aria-label={`${favoriteLabel}: ${person.name}`}
-          disabled={checking}
-          onClick={() => send({ type: "favorite", professionalId: person.id })}
-        >
-          {favorite ? (
-            <PiHeartFill aria-hidden="true" />
-          ) : (
-            <PiHeart aria-hidden="true" />
-          )}
-        </button>
+        <ContractorFavorite id={person.id} name={person.name} language={language} />
       </div>
       <div className="professional-card-info">
         <h3>
@@ -140,9 +156,19 @@ export function ProfessionalCard({
           </button>
         </h3>
         <div className="professional-card-summary">
-          <span>{category}</span>
+          <span>
+            {category}
+            {!!person.secondaryCategoryIds?.length && (
+              <small className="professional-card-secondary-trades">
+                {person.secondaryCategoryIds.map((id) => categoryName(id, language)).join(" · ")}
+              </small>
+            )}
+          </span>
           <span className="professional-card-rating">
             <PiStarFill aria-hidden="true" /> {person.rating.toFixed(1)}
+            {reviewCount !== undefined && (
+              <small>({reviewCount} {language === "es" ? (reviewCount === 1 ? "reseña" : "reseñas") : (reviewCount === 1 ? "review" : "reviews")})</small>
+            )}
           </span>
         </div>
         <p className="professional-card-location">
@@ -152,7 +178,7 @@ export function ProfessionalCard({
           <span>
             {person.years} {experience}
           </span>
-          <button
+          {!actions && <button
             type="button"
             className="professional-card-detail"
             title={details}
@@ -160,30 +186,12 @@ export function ProfessionalCard({
             onClick={onOpen}
           >
             <PiArrowUpRight aria-hidden="true" />
-          </button>
+          </button>}
         </div>
-        <ul
-          className="professional-card-verifications"
-          aria-label={
-            language === "es"
-              ? "Insignias de verificación"
-              : "Verification badges"
-          }
-        >
-          <TooltipProvider delayDuration={150}>
-            {verificationBadgeKinds.map((kind) => (
-              <ContractorBadge
-                key={kind}
-                kind={kind}
-                approved={verified.includes(kind)}
-                language={language}
-              />
-            ))}
-          </TooltipProvider>
-        </ul>
+        <ContractorBadges person={person} language={language} />
         {children}
+        {actions && <div className="professional-card-actions">{actions}</div>}
       </div>
-      {actions && <div className="professional-card-actions">{actions}</div>}
     </article>
   );
 }

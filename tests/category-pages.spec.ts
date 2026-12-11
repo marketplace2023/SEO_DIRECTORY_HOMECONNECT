@@ -89,10 +89,10 @@ test("categoría y fichas exponen alcances por servicio y conservan la selecció
   await expect(
     page.getByRole("heading", { name: "Proceso de contratación" }),
   ).toBeVisible();
-  const coverage = page.getByRole("region", { name: "Profesionales y mapa de cobertura" });
-  await expect(coverage).toHaveCount(1);
-  await expect(coverage.locator(".map-results")).toBeVisible();
-  await expect(page.locator("[data-services-discovery] > section + [data-service-page]")).toHaveCount(1);
+  const coverage = page.getByRole("region", { name: "Mapa de cobertura por categoría" });
+  await expect(coverage).toBeVisible();
+  await expect(coverage.locator(".map-results")).toHaveCount(0);
+  await expect(page.locator("[data-service-page] + .services-coverage")).toHaveCount(1);
   await expect(
     page
       .getByRole("navigation", { name: "Ruta del servicio" })
@@ -105,7 +105,7 @@ test("categoría y fichas exponen alcances por servicio y conservan la selecció
     ),
   ).toBe(true);
 
-  await page.locator(".language-switch select").selectOption("en");
+  await page.getByRole("button", { name: "English", exact: true }).click();
   await expect(page.locator("[data-service-scope]")).toContainText(
     "testing cooling",
   );
@@ -114,7 +114,7 @@ test("categoría y fichas exponen alcances por servicio y conservan la selecció
     .getByRole("link", { name: "Request a quote" })
     .click();
   await expect(page).toHaveURL(/#\/quote\?service=hvac-1$/);
-  await page.locator('a[href^="#/login?next="]').click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await page.locator('input[type="email"]').fill("carolina@example.test");
   await page.locator('input[type="password"]').fill("Servinexo2026!");
   await page.locator('form button[type="submit"]').click();
@@ -123,21 +123,30 @@ test("categoría y fichas exponen alcances por servicio y conservan la selecció
   ).toHaveValue("hvac-1");
 });
 
-test("el catálogo reúne búsqueda por zona, mapa y guía del servicio seleccionado", async ({ page }) => {
+test("servicios muestra las categorías y subcategorías antes del mapa de cobertura", async ({ page }) => {
   await page.goto("/#/categories");
-  const coverage = page.getByRole("region", { name: "Profesionales y mapa de cobertura" });
-  await coverage.getByLabel("Especialidad en el mapa").selectOption("plumbing");
-  await coverage.getByLabel("Servicio específico").selectOption("plumbing-1");
-  await coverage.getByLabel("Ciudad o área atendida").fill("Lawrenceville");
-  await coverage.getByRole("button", { name: "Buscar", exact: true }).click();
-  await expect(page).toHaveURL(/city=Lawrenceville/);
-  await expect(coverage.locator(".leaflet-container")).toBeVisible();
-  await expect(page.locator('[data-services-discovery] > section + [data-service-page="plumbing-1"] [data-service-scope]')).toBeVisible();
+  await expect(page.locator(".site-header .home-language")).toBeVisible();
+  const listings = page.getByRole("region", { name: "Directorio de categorías" });
+  const plumbing = listings.locator('[data-category-summary="plumbing"]');
+  await expect(plumbing.locator('a[href="#/categories/plumbing/plumbing-installation"]')).toBeVisible();
+  const coverage = page.getByRole("region", { name: "Mapa de cobertura por categoría" });
+  expect((await coverage.boundingBox())!.y).toBeGreaterThan((await listings.boundingBox())!.y);
+  await coverage.getByLabel("Categoría en el mapa").selectOption("plumbing");
+  await coverage.getByRole("link", { name: "Gwinnett · 1 categoría" }).click();
+  await expect(page).toHaveURL(/coverageCategory=plumbing&coverageCounty=gwinnett/);
+  await expect(coverage.locator(".services-coverage-summary a[href^='#/categories/plumbing/']")).toHaveCount(2);
+  await expect(coverage.locator(".leaflet-container, .us-city, .map-results")).toHaveCount(0);
   await page.reload();
-  await expect(coverage.getByLabel("Ciudad o área atendida")).toHaveValue("Lawrenceville");
-  await expect(coverage.getByLabel("Servicio específico")).toHaveValue("plumbing-1");
+  await expect(coverage.getByLabel("Condado en el mapa")).toHaveValue("gwinnett");
+  await expect(coverage.getByLabel("Categoría en el mapa")).toHaveValue("plumbing");
   await page.goto("/#/catalog");
   await expect(coverage).toHaveCount(1);
+  expect((await coverage.boundingBox())!.y).toBeGreaterThan(
+    (await page.locator("[data-catalog-category-tile]").last().boundingBox())!.y,
+  );
+  await expect(page.locator('[data-catalog-category-tile="plumbing"] .services-subcategories a')).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test("HVAC explica el concepto, cuándo se necesita y sus dos áreas sin concatenar servicios", async ({
@@ -177,7 +186,7 @@ test("HVAC explica el concepto, cuándo se necesita y sus dos áreas sin concate
     path: ".artifacts/hvac-concept-mobile.png",
     fullPage: true,
   });
-  await page.locator(".language-switch select").selectOption("en");
+  await page.getByRole("button", { name: "English", exact: true }).click();
   await expect(concept).toContainText(
     "indoor temperature, humidity and air renewal",
   );
@@ -229,7 +238,7 @@ test("páginas dedicadas: categorías, búsqueda por subcategoría y alcance exc
     path: ".artifacts/category-page-desktop.png",
     fullPage: true,
   });
-  await page.locator(".language-switch select").selectOption("en");
+  await page.getByRole("button", { name: "English", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Siding");
   await expect(page).toHaveTitle("Siding · HOME CONNECT");
   await expect(

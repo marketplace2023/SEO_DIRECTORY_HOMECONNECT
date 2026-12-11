@@ -55,18 +55,13 @@ test("La ficha pública muestra reseñas, sede, resúmenes de credenciales y per
     page.getByRole("link", { name: "Ver cobertura en el mapa" }),
   ).toHaveAttribute("href", /category=remodeling.*selected=ruiz/);
 
-  const preview = page
-    .locator("details")
-    .filter({ hasText: "Permiso municipal de obra" });
-  await preview.locator("summary").click();
-  await expect(
-    preview.getByText("Documento ficticio · demostración"),
-  ).toBeVisible();
+  await expect(page.getByText("Permiso municipal de obra", { exact: true })).toHaveCount(0);
   const trust = await request.get(
     "http://127.0.0.1:5197/api/public/profile-trust?professional=ruiz&session=default",
   );
   await expect(trust).toBeOK();
   const { credentials } = await trust.json();
+  expect(credentials.every((row: { status: string }) => row.status === "verified")).toBe(true);
   expect(JSON.stringify(credentials)).not.toMatch(
     /LIC-MUE|fileId|referen|issuer|LICENCIA DE MUESTRA\.PDF/i,
   );

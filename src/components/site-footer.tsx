@@ -60,11 +60,11 @@ export function SiteFooter({
       title: es ? "Para contratistas" : "For contractors",
       links: [
         [
-          portalHref("contractor", "/login"),
+          "#/login?next=%2Fworkspace%2Fcontractor",
           es ? "Acceder al portal" : "Portal sign in",
         ],
         [
-          portalHref("contractor", "/register"),
+          "#/register?role=contractor",
           es ? "Registrar mi empresa" : "Register my business",
         ],
         [

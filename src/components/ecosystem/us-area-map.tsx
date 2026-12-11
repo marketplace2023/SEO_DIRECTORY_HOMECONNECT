@@ -51,11 +51,15 @@ export function UsAreaMap({
   area,
   getHref,
   counts,
+  countyCounts,
+  showCityMarkers = true,
 }: {
   language: Language;
   area?: UsArea;
   getHref?: (area: UsArea) => string;
   counts?: Map<string, number>;
+  countyCounts?: ReadonlyMap<string, number>;
+  showCityMarkers?: boolean;
 }) {
   const { state } = useStore();
   const t = copy(language);
@@ -94,13 +98,13 @@ export function UsAreaMap({
   const regional = area?.state === "GA";
   const { width, height } = regional ? map.regional : map.national;
   const nationalCounts =
-    counts ??
+    counts ?? (regional ? new Map<string, number>() :
     state.professionals.reduce((byState, person) => {
       const code = professionalState(person);
       if (code && person.publication === "published")
         byState.set(code, 1 + (byState.get(code) ?? 0));
       return byState;
-    }, new Map<string, number>());
+    }, new Map<string, number>()));
   const center = (area?.city
     ? map.markers.find(([id]) => area.city === id)?.[regional ? 2 : 1]
     : undefined) ??
@@ -167,15 +171,16 @@ export function UsAreaMap({
               .map(({ id, d, center }) => {
                 if (!id) return null;
                 const name = countyById.get(id) ?? id;
+                const total = countyCounts?.get(id);
                 return link(
                   id,
                   { state: "GA", county: id, city: "" },
-                  name,
+                  total === undefined ? name : `${name} · ${total} ${total === 1 ? t("categoría", "category") : t("categorías", "categories")}`,
                   area?.county === id,
-                  `us-county zone-${id}`,
+                  `us-county zone-${id}${total === undefined ? "" : total ? " has-catalog-coverage" : " lacks-catalog-coverage"}`,
                   <>
                     <path d={d} />
-                    {center && (
+                    {center && total === undefined && (
                       <text x={center[0]} y={center[1] - 20}>
                         {name}
                       </text>
@@ -183,6 +188,14 @@ export function UsAreaMap({
                   </>,
                 );
               })}
+            {countyCounts && <g className="us-catalog-county-labels" aria-hidden="true">
+              {map.regional.counties.map(({ id, center }) =>
+                id && center && <text key={id} x={center[0]} y={center[1] - 20}>
+                  {countyById.get(id) ?? id}
+                  <tspan x={center[0]} dy="20">{countyCounts.get(id) ?? 0}</tspan>
+                </text>
+              )}
+            </g>}
           </>
         ) : (
           map.national.states.map(({ id, d, center: [cx, cy] }) =>
@@ -204,7 +217,7 @@ export function UsAreaMap({
             ),
           )
         )}
-        {area &&
+        {showCityMarkers && area &&
           getHref &&
           map.markers.map(([id, national, local]) => {
             const city = cityById.get(id);

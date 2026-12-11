@@ -7,6 +7,7 @@ import {
 } from "../../src/domain/contractor-settings";
 import { allows } from "../../src/domain/contractor-team";
 import { emptyProfileDetails } from "../../src/domain/public-profile";
+import { serviceCity } from "../../src/domain/service-cities";
 import { isPublicWebUrl } from "../../src/domain/social-links";
 import type { DemoState } from "../../src/domain/types";
 import { checkoutEnabled } from "../contractor-checkout";
@@ -108,7 +109,7 @@ export async function contractorSettingsRoute({
           : await google.hasActiveProfile(namespace, user.id),
         whatsapp: Boolean(person.socialLinks?.whatsapp),
       },
-      security: security(),
+      security: await security(),
     });
     return;
   }
@@ -168,6 +169,8 @@ export async function contractorSettingsRoute({
                   ...item,
                   name,
                   coverage: [...new Set(coverage)],
+                  coverageCityIds: item.coverageCityIds?.filter((id) =>
+                    coverage.includes(serviceCity(id)?.name ?? "")),
                   company: { legalName, fiscalAddress, billingEmail },
                   publicProfile: {
                     ...(item.publicProfile ?? emptyProfileDetails),
@@ -189,7 +192,7 @@ export async function contractorSettingsRoute({
       }
       send(200, { ok: true });
     } else if (input.action === "revoke") {
-      send(200, accounts.contractorSecurity(namespace, user.id, token, true));
+      send(200, await accounts.contractorSecurity(namespace, user.id, token, true));
       publish(state);
     } else if (input.action === "password") {
       const result = await accounts.changeContractorPassword(

@@ -1,8 +1,12 @@
 import { randomBytes, createHash, randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
 import type { Database, StoredAccount } from "../database/database";
+import type { Transaction } from "@electric-sql/pglite";
 export const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
+const html = (value: string) => value.replace(/[&<>"']/g, (character) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!,
+);
 export class EmailService {
   constructor(private db: Database) {}
   get local() {
@@ -14,14 +18,8 @@ export class EmailService {
     application: string,
     invitation: boolean | "portal" = false,
   ) {
-    if (!process.env.SMTP_HOST && !this.local)
-      throw Error("El envío de correo no está configurado.");
     const token = randomBytes(32).toString("hex"),
       id = randomUUID();
-    await this.db.sql.query(
-      "DELETE FROM auth_token WHERE namespace=$1 AND user_id=$2 AND purpose=$3",
-      [account.namespace, account.id, purpose],
-    );
     await this.db.sql.query(
       "INSERT INTO auth_token(id,namespace,user_id,purpose,expires_at) VALUES($1,$2,$3,$4,$5)",
       [
@@ -47,15 +45,23 @@ export class EmailService {
       invitation === "portal" ? "Invitación a HOME CONNECT" : invitation ? "Invitación al equipo de HOME CONNECT" : purpose === "verify"
         ? "Confirma tu correo en HOME CONNECT"
         : "Restablece tu contraseña de HOME CONNECT";
+    const action = invitation ? "Aceptar invitación" : purpose === "verify" ? "Confirmar correo" : "Restablecer contraseña";
+    const instructions = invitation
+      ? "Usa el enlace para activar tu acceso a Home Connect."
+      : purpose === "verify"
+        ? "Confirma tu dirección de correo para habilitar las acciones de tu cuenta."
+        : "Usa el enlace para elegir una contraseña nueva. Al hacerlo se cerrarán tus sesiones anteriores.";
+    const expiry = purpose === "reset" && !invitation ? "30 minutos" : "24 horas";
     const record = {
       to: account.email,
       subject,
-      text: `${subject}\n\n${link}\n\nSi no solicitaste esta acción, ignora este mensaje.`,
+      text: `${subject}\n\n${instructions}\n\n${action}: ${link}\n\nEl enlace vence en ${expiry} y se puede usar una vez. Si no solicitaste esta acción, ignora este mensaje.`,
       createdAt: new Date().toISOString(),
       status: this.local ? "local" : "pending",
       userId: account.id,
     };
-    if (!this.local) {
+    if (!this.local && (!process.env.SMTP_HOST || !process.env.SMTP_FROM)) record.status = "failed";
+    if (record.status === "pending") {
       const transport = nodemailer.createTransport({
         host: process.env.SMTP_HOST,
         port: Number(process.env.SMTP_PORT || 587),
@@ -71,25 +77,35 @@ export class EmailService {
           to: record.to,
           subject: record.subject,
           text: record.text,
+          html: `<!doctype html><html lang="es"><body style="margin:0;background:#eaf2fa;color:#173451;font-family:Arial,sans-serif"><main style="max-width:560px;margin:24px auto;padding:28px;background:#fff;border-top:6px solid #5c8cbd"><p style="font-weight:bold;color:#2e5378">HOME CONNECT</p><h1 style="font-size:23px">${html(subject)}</h1><p>${html(instructions)}</p><p><a href="${html(link)}" style="display:inline-block;padding:12px 20px;background:#5c8cbd;color:#101d2f;font-weight:bold;text-decoration:none;border-radius:6px">${html(action)}</a></p><p>El enlace vence en ${expiry} y se puede usar una vez.</p><p style="font-size:13px">Si no solicitaste esta acción, ignora este mensaje.</p></main></body></html>`,
         });
         record.status = "sent";
       } catch {
         record.status = "failed";
       }
     }
-    // Production records deliberately exclude the bearer link and message body.
-    await this.db.sql.query(
+    await this.db.sql.transaction(async (tx) => {
+      if (record.status === "failed")
+        await tx.query("DELETE FROM auth_token WHERE id=$1", [digest(token)]);
+      else
+        await tx.query(
+          "DELETE FROM auth_token WHERE namespace=$1 AND user_id=$2 AND purpose=$3 AND id<>$4",
+          [account.namespace, account.id, purpose, digest(token)],
+        );
+      // Production records deliberately exclude the bearer link and message body.
+      await tx.query(
       "INSERT INTO mail_mail(id,namespace,data) VALUES($1,$2,$3)",
       [
         id,
         account.namespace,
         JSON.stringify(this.local ? record : { ...record, text: undefined }),
       ],
-    );
+      );
+    });
     return record.status;
   }
-  async consume(token: string, purpose: "verify" | "reset") {
-    const result = await this.db.sql.query<{
+  async consume(token: string, purpose: "verify" | "reset", tx: Transaction | Database["sql"] = this.db.sql) {
+    const result = await tx.query<{
       namespace: string;
       user_id: string;
     }>(

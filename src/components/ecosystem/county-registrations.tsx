@@ -109,13 +109,13 @@ export function CountyRegistrations({
         <div className="eco-actions">
           <a
             className="underline"
-            href={portalHref("web", "/register?county=" + county)}
+            href={portalHref("web", "/register?role=owner&county=" + county)}
           >
             {t("Registrarme como cliente", "Register as a customer")}
           </a>
           <a
             className="underline"
-            href={portalHref("contractor", "/register?county=" + county)}
+            href={portalHref("web", "/register?role=contractor&county=" + county)}
           >
             {t("Registrarme como contratista", "Register as a contractor")}
           </a>

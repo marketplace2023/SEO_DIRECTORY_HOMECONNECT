@@ -32,7 +32,7 @@ import {
   type ReviewReport,
 } from "../../src/domain/admin-operations";
 import { cityLocation } from "../../src/domain/geography";
-import { isUsProfessional, cityById } from "../../src/domain/us-area";
+import { isMarketplaceProfessional, isUsProfessional, cityById } from "../../src/domain/us-area";
 import {
   normalize,
   type DemoState,
@@ -320,7 +320,7 @@ export async function adminOperationsRoute(
         ...row,
         reporterId: reporter,
       })),
-      security: accounts.contractorSecurity(namespace, user.id, token),
+      security: await accounts.contractorSecurity(namespace, user.id, token),
     };
     if (platformAllows(user.platformAccess, "saas"))
       snapshot.billingSubscriptions = operations.subscriptions.map(({ planId, agreedCents: _price, history: _history, discount: _discount, ...row }) => ({
@@ -480,7 +480,7 @@ export async function adminOperationsRoute(
       return;
     }
     if (action.action === "revoke") {
-      const result = accounts.contractorSecurity(
+      const result = await accounts.contractorSecurity(
         namespace,
         user.id,
         token,
@@ -984,11 +984,12 @@ export async function publicCampaigns(
   const area = resolveTerritory(location.slice(0, 160), territory);
   const zip = location.match(/\b\d{5}\b/)?.[0];
   const zone = territory.cities.find(({ id }) => id === area.area?.city)?.zoneId ?? area.area?.county;
-  const ads = operations.ads
+  const channels = placement === "home" ? ["marketplace", "directory"] : [placement];
+  const eligibleAds = operations.ads
     .filter(
       (ad) =>
         adStatus(ad, today) === "active" &&
-        (ad.channel ?? "marketplace") === placement &&
+        channels.includes(ad.channel ?? "marketplace") &&
         (!ad.zone || (!area.blocked && ad.zone === zone)) &&
         (!ad.zip || (!area.blocked && ad.zip === zip)) &&
         state.professionals.some(
@@ -997,10 +998,33 @@ export async function publicCampaigns(
             person.publication === "published" &&
             isUsProfessional(person),
         ),
-    )
+    );
+  const homeCompanies = new Set<string>();
+  const ads = (placement === "home"
+    ? eligibleAds.sort((a, b) => channels.indexOf(a.channel ?? "marketplace") - channels.indexOf(b.channel ?? "marketplace"))
+      .filter(({ professionalId }) => {
+        if (homeCompanies.has(professionalId)) return false;
+        homeCompanies.add(professionalId);
+        return true;
+      })
+    : eligibleAds)
     .slice(0, 8)
-    .map(({ id, title, professionalId }) => ({ id, title, professionalId }));
+    .map(({ id, title, professionalId, offer }) => ({ id, title, professionalId, offer }));
   const serviceRequests = new Map<string, number>();
+  let reviewCounts: Record<string, number> = {};
+  if (placement === "directory" || placement === "home") {
+    const showSamples = process.env.NODE_ENV !== "production" && namespace === "default";
+    const reviews = await db.sql.query<{ professional_id: string; total: number }>(
+      `SELECT data->>'professionalId' AS professional_id, COUNT(*)::int AS total
+       FROM rating_rating WHERE namespace=$1 AND data->>'status'='published'
+       AND ($2::boolean OR (COALESCE(data->>'sample', 'false') <> 'true' AND data->>'id' <> $3))
+       GROUP BY data->>'professionalId'`, [namespace, showSamples, sampleId(93)],
+    );
+    const published = new Set(state.professionals.filter((person) =>
+      person.publication === "published" && isMarketplaceProfessional(person)).map(({ id }) => id));
+    reviewCounts = Object.fromEntries(reviews.rows.filter(({ professional_id }) =>
+      published.has(professional_id)).map(({ professional_id, total }) => [professional_id, total]));
+  }
   if (placement === "directory") {
     for (const request of state.requests) {
       if (request.status !== "cancelled") {
@@ -1013,6 +1037,7 @@ export async function publicCampaigns(
   }
   return {
     ads,
+    reviewCounts,
     zips: operations.zips.filter((item) => zipIsActive(item, territory)),
     popularServiceIds: [...serviceRequests]
       .sort(([a, first], [b, second]) => second - first || a.localeCompare(b))

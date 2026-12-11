@@ -21,7 +21,7 @@ import {
 } from "react-icons/pi";
 import { categoryName, services } from "@/data/catalog";
 import { useStore } from "@/domain/store";
-import { isUsProfessional } from "@/domain/us-area";
+import { isMarketplaceProfessional } from "@/domain/us-area";
 import {
   evidenceNames,
   type Professional,
@@ -69,7 +69,7 @@ export function CompareProfessionals({
   const available = state.professionals.filter(
     (p) =>
       p.publication === "published" &&
-      isUsProfessional(p) &&
+      isMarketplaceProfessional(p) &&
       (!favoritesOnly || state.favorites.includes(p.id)),
   );
   const hasSelection = keys.some((k) => route.params.has(k));

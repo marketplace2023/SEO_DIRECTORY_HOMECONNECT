@@ -1,23 +1,27 @@
 import { expect, origins, test } from "./fixtures";
 
-test("El marketplace y los tres paneles aplican el azul marino y naranja del logotipo", async ({
+test("El marketplace y los tres paneles aplican el azul corporativo", async ({
   page,
 }) => {
-  const blue = /rgb\(11,\s*46,\s*91\)/;
+  const blue = /rgb\(46,\s*83,\s*120\)/;
+  const corporate = /rgb\(92,\s*140,\s*189\)/;
   const orange = /rgb\(245,\s*130,\s*32\)/;
+  const actionOrange = "rgb(194, 83, 0)";
+  const onOrange = "rgb(255, 255, 255)";
 
   await page.goto(origins.web + "/#/professionals");
-  await expect(page.locator(".directory-search .search-submit")).toHaveCSS(
+  await expect(page.locator(".header-search .search-submit")).toHaveCSS(
     "background-color",
-    orange,
+    actionOrange,
   );
-  await expect(page.locator(".directory-search .search-submit")).toHaveCSS(
+  await expect(page.locator(".header-search .search-submit")).toHaveCSS(
     "color",
-    blue,
+    onOrange,
   );
-  await expect(page.locator(".directory-search .search-bar")).toHaveCSS(
+  await expect(page.locator(".directory-quote .directory-orange")).toHaveCSS("color", onOrange);
+  await expect(page.locator(".header-search .search-bar")).toHaveCSS(
     "border-top-color",
-    "rgb(116, 131, 152)",
+    corporate,
   );
   await expect(page.locator(".site-header .brand-wordmark")).toHaveCSS(
     "color",
@@ -33,8 +37,19 @@ test("El marketplace y los tres paneles aplican el azul marino y naranja del log
   );
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     "content",
-    "#0b2e5b",
+    "#5c8cbd",
   );
+
+  await page.goto(origins.web + "/#/");
+  const registration = page.getByRole("link", { name: "Registra tu negocio gratis" });
+  await expect(registration).toHaveCSS("background-color", actionOrange);
+  await expect(registration).toHaveCSS("color", onOrange);
+  await expect(registration.locator("svg").first()).toHaveCSS("color", onOrange);
+  await expect(page.locator(".home-audiences a:first-child .home-audience-arrow")).toHaveCSS("color", onOrange);
+  await expect(page.locator(".home-quote-action")).toHaveCSS("color", onOrange);
+  await registration.hover();
+  await expect(registration).toHaveCSS("background-color", "rgb(163, 63, 0)");
+  await expect(registration).toHaveCSS("color", onOrange);
 
   await page.goto(origins.web + "/#/workspace/owner/overview");
   const ownerMenu = page.locator('.owner-menu [aria-current="page"]');
@@ -49,13 +64,13 @@ test("El marketplace y los tres paneles aplican el azul marino y naranja del log
   await expect(
     page.locator(".contractor-overview-title .eco-page-title"),
   ).toHaveCSS("background-image", blue);
-  await expect(page.locator(".portal-header")).toHaveCSS("box-shadow", orange);
+  await expect(page.locator(".portal-header")).toHaveCSS("box-shadow", corporate);
 
   await page.goto(origins.admin + "/#/workspace/admin/overview");
   const adminHeader = page.locator(".portal-header");
   const adminMenu = page.locator('.dashboard-sidebar [aria-current="page"]');
   await expect(adminHeader).toHaveCSS("background-image", blue);
-  await expect(adminHeader).toHaveCSS("box-shadow", orange);
+  await expect(adminHeader).toHaveCSS("box-shadow", corporate);
   await expect(adminMenu).toHaveCSS("background-image", blue);
   await expect(page.locator(".exec-heading")).toHaveCSS(
     "background-image",

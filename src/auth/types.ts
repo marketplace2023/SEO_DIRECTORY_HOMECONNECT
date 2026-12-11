@@ -21,6 +21,7 @@ export type AuthUser = {
   mfaEnabled?: boolean;
 };
 export type AuthSession = { token: string; user: AuthUser };
+export type AuthResult = AuthSession | { handoff: string };
 export type RegisterInput = {
   name: string;
   email: string;
@@ -29,6 +30,11 @@ export type RegisterInput = {
   registrationCounty?: string;
   categoryId?: string;
   city?: string;
+  residenceCityId?: string;
+  residenceCountry?: "United States" | "España";
+  coverageCityIds?: string[];
+  secondaryCategoryIds?: string[];
+  subcategoryIds?: string[];
 };
 import type { TeamMembership, TeamPermissions } from "../domain/contractor-team";
 import type { ContractorPreferences } from "../domain/contractor-settings";

@@ -12,6 +12,7 @@ import { categoryName } from "@/data/catalog";
 import { profilePhoto } from "@/domain/public-profile";
 import { defaultContractorPreferences } from "@/domain/contractor-settings";
 import { ContractorNotices } from "./contractor-notices";
+import { isUnreadMessage } from "@/domain/notifications";
 import { allows, teamRoleNames, type TeamModule } from "@/domain/contractor-team";
 import { credentialAlerts, credentialDate, credentialIsVerified } from "@/domain/credentials";
 import {
@@ -37,6 +38,9 @@ export function ContractorLayout({
   const tab = route.path.split("/")[3] || "overview";
   const module = contractorMenuKey(tab) as TeamModule;
   const permitted = allows(user, module) && !(tab === "google" && user?.team);
+  const unread = allows(user, "crm")
+    ? state.messages.filter((message) => message.professionalId === professionalId && isUnreadMessage(message, "contractor", user?.id)).length
+    : 0;
   const readOnly = permitted && user?.team && !allows(user, module, true) && module !== "overview";
   const [today, setToday] = useState(credentialDate);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -58,6 +62,7 @@ export function ContractorLayout({
       "overview",
       "leads",
       "crm",
+      "messages",
       "agenda",
       "proposals",
       "apu",
@@ -85,8 +90,10 @@ export function ContractorLayout({
       icon={PiHardHat}
       language={language}
       onLanguage={onLanguage}
-      items={contractorModules.filter((m) => allows(user, m.key as TeamModule)).map((m) => ({ ...m, label: m[language] }))}
-      active={module}
+      items={contractorModules
+        .filter((m) => allows(user, contractorMenuKey(m.key) as TeamModule))
+        .map((m) => ({ ...m, label: m[language], badge: m.key === "messages" ? unread : undefined }))}
+      active={tab === "messages" ? tab : module}
       path="/workspace/contractor"
       sidebarIdentity={
         <div className="sidebar-account contractor-identity">

@@ -18,7 +18,7 @@ import { safeUrl } from "../local-seo/management";
 import { supportAdmin, supportPolicy, topicArea } from "./support-admin";
 import { supportAreas } from "../../src/domain/support";
 import { credentialDate, credentialIsVerified, credentialValidity, type PublicCredentialPreview } from "../../src/domain/credentials";
-import { isUsProfessional } from "../../src/domain/us-area";
+import { isMarketplaceProfessional } from "../../src/domain/us-area";
 import { sampleId } from "../database/sample-scenario";
 const score = z.number().int().min(1).max(5);
 const reviewInput = z.object({
@@ -74,7 +74,7 @@ export async function pilotRoutes(
   )
     return false;
   if (method === "GET" && path === "/api/public/profile-trust") {
-    const person = state.professionals.find((row) => row.id === query.get("professional") && row.publication === "published" && isUsProfessional(row));
+    const person = state.professionals.find((row) => row.id === query.get("professional") && row.publication === "published" && isMarketplaceProfessional(row));
     if (!person) {
       send(404, { error: "Ficha pública no disponible." });
       return true;
@@ -84,7 +84,7 @@ export async function pilotRoutes(
       row.id.startsWith("sample-") || (!row.details && !person.id.startsWith("pro-"));
     const today = credentialDate();
     const credentials: PublicCredentialPreview[] = person.credentials
-      .filter((row) => sample(row) ? demo : credentialIsVerified(row, today))
+      .filter((row) => (!sample(row) || demo) && credentialIsVerified(row, today))
       .map((row) => ({
         id: row.id, name: row.name, status: row.status, kind: row.details?.kind,
         validity: row.details && credentialValidity(row, today).status, sample: sample(row),

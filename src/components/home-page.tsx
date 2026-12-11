@@ -9,6 +9,9 @@ import {
   PiChatCircleDots,
   PiCompass,
   PiHandshake,
+  PiArrowRight,
+  PiHardHat,
+  PiHouseLine,
 } from "react-icons/pi";
 import { Button } from "@/components/ui/button";
 import { BlurFade } from "@/components/ui/blur-fade";
@@ -18,9 +21,13 @@ import type { SearchBarProps } from "@/components/search-bar";
 import { categoryIcon } from "@/components/category-icons";
 import { ServiceBox } from "@/components/service-box";
 import translations from "@/data/translations.json";
-import { homeCategories, categoryName } from "@/data/catalog";
+import { homeCategories, publicCategories, categoryName } from "@/data/catalog";
 import { normalize, type Professional } from "@/domain/types";
 import { SponsoredCampaigns } from "./sponsored-campaigns";
+import { ContractorCarousel } from "./contractor-carousel";
+import { CredentialOverview } from "./credential-overview";
+
+const featuredTrades = ["roofing", "plumbing", "hvac", "flooring", "electrical"];
 
 export function HomePage({
   search,
@@ -100,11 +107,26 @@ export function HomePage({
   return (
     <>
       <DiscoveryHero
-        search={search}
-        onCategory={onCategory}
+        language={search.language}
+        onExplore={onExplore}
         onQuote={onQuote}
-        showSearch={false}
       />
+      <CredentialOverview language={search.language} className="site-container" />
+      <section className="site-container home-featured-trades" aria-labelledby="home-featured-title">
+        <h2 id="home-featured-title">
+          {es ? "Encuentra al profesional ideal para tu proyecto" : "Find the right professional for your project"}
+        </h2>
+        <ul>
+          {featuredTrades.flatMap((id) => publicCategories.filter((category) => category.id === id)).map((category) => (
+            <li key={category.id}>
+              <a href={`#/categories/${category.id}`}>
+                <img src={category.image} alt="" width={480} height={260} loading="lazy" />
+                <span>{category.name[search.language]}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section
         className="categories-section site-container rounded-2xl bg-white px-4 sm:px-6"
         aria-labelledby="category-title"
@@ -165,63 +187,60 @@ export function HomePage({
       <SponsoredCampaigns
         language={search.language}
         location={search.city}
-        onProfile={onProfile}
       />
+      <div className="site-container home-audiences">
+        <a href="#/quote">
+          <PiHouseLine className="home-audience-icon" aria-hidden="true" />
+          <span>
+            <strong>{es ? "Para propietarios" : "For homeowners"}</strong>
+            <span>{es ? "Inicia un proyecto, compara contratistas y solicita cotizaciones." : "Start a project, compare contractors, and get quotes."}</span>
+          </span>
+          <PiArrowRight className="home-audience-arrow" aria-hidden="true" />
+        </a>
+        <a href="#/register?role=contractor">
+          <PiHardHat className="home-audience-icon" aria-hidden="true" />
+          <span>
+            <strong>{es ? "Para contratistas" : "For contractors"}</strong>
+            <span>{es ? "Registra tu empresa y conecta con propietarios de tu zona." : "Grow your business and connect with local homeowners."}</span>
+          </span>
+          <PiArrowRight className="home-audience-arrow" aria-hidden="true" />
+        </a>
+      </div>
+      {professionals.length > 0 && (
+        <ContractorCarousel
+          title={es ? "Contratistas más cotizados" : "Most requested contractors"}
+          subtitle={es ? "Ordenados por solicitudes de presupuesto recibidas." : "Ranked by quote requests received."}
+          previousLabel={es ? "Contratistas anteriores" : "Previous contractors"}
+          nextLabel={es ? "Contratistas siguientes" : "Next contractors"}
+          sequence={professionals.map(({ person }) => person.id).join(",")}
+          className="site-container home-requested-carousel"
+          trackClassName="home-professional-grid"
+        >
+          {professionals.map(({ person, requests }) => (
+            <div className="home-featured-contractor" key={person.id}>
+              <ProfessionalCard
+                person={person}
+                language={search.language}
+                category={categoryName(person.categoryId, search.language)}
+                experience={t.experience}
+                details={t.details}
+                onOpen={() => onProfile(person.id)}
+              />
+              <p className="home-contractor-demand">
+                {requests}{" "}
+                {requests === 1
+                  ? es
+                    ? "solicitud de presupuesto"
+                    : "quote request"
+                  : es
+                    ? "solicitudes de presupuesto"
+                    : "quote requests"}
+              </p>
+            </div>
+          ))}
+        </ContractorCarousel>
+      )}
       <HomeSubcategories language={search.language} />
-      <section
-        className="professionals-section"
-        aria-labelledby="professionals-title"
-      >
-        <div className="site-container">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">
-                {es ? "LOS MÁS SOLICITADOS" : "MOST REQUESTED"}
-              </p>
-              <h2 id="professionals-title">
-                {es
-                  ? "Contratistas más cotizados"
-                  : "Most requested contractors"}
-              </h2>
-            </div>
-            <div className="section-heading-side">
-              <p>
-                {es
-                  ? "Ordenados por solicitudes de presupuesto recibidas."
-                  : "Ranked by quote requests received."}
-              </p>
-              <button className="text-link" onClick={onExplore}>
-                {es ? "Explorar profesionales" : "Explore professionals"}
-                <PiArrowUpRight />
-              </button>
-            </div>
-          </div>
-          <div className="home-professional-grid professional-grid">
-            {professionals.map(({ person, requests }) => (
-              <div className="home-featured-contractor" key={person.id}>
-                <ProfessionalCard
-                  person={person}
-                  language={search.language}
-                  category={categoryName(person.categoryId, search.language)}
-                  experience={t.experience}
-                  details={t.details}
-                  onOpen={() => onProfile(person.id)}
-                />
-                <p className="home-contractor-demand">
-                  {requests}{" "}
-                  {requests === 1
-                    ? es
-                      ? "solicitud de presupuesto"
-                      : "quote request"
-                    : es
-                      ? "solicitudes de presupuesto"
-                      : "quote requests"}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
       <section
         className="home-map-preview site-container us-home-map"
         aria-labelledby="home-area-title"
@@ -310,7 +329,7 @@ export function HomePage({
             ))}
           </div>
           <button className="text-link" onClick={onQuote}>
-            {es ? "Cuéntanos tu proyecto" : "Tell us about your project"}
+            {es ? "Solicitar una cotización" : "Request a quote"}
             <PiArrowUpRight />
           </button>
         </div>

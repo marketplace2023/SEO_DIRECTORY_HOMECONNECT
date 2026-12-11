@@ -70,6 +70,7 @@ export type AdminAd = {
   id: string;
   professionalId: string;
   title: string;
+  offer?: string;
   start: string;
   end: string;
   active: boolean;

@@ -316,3 +316,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.chat-contacts .chat-unread {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand-navy);
+  font-weight: 700;
+}
+.chat-compose > [role="alert"] {
+  grid-column: 1 / -1;
+}

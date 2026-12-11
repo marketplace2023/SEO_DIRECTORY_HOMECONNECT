@@ -251,8 +251,8 @@
   place-items: center;
   border: 2px solid white;
   border-radius: 50%;
-  background: var(--brand-orange);
-  color: var(--brand-navy-deep);
+  background: var(--brand-orange-action);
+  color: var(--brand-on-orange);
   font-size: 13px;
 }
 .notification-panel-copy {

@@ -16,6 +16,7 @@ import {
   serviceInSubcategory,
 } from "@/data/catalog";
 import { normalize, type Language } from "@/domain/types";
+import { professionalCategories } from "@/domain/professional-specialties";
 import { useStore } from "@/domain/store";
 import { navigate, type Route } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -29,8 +30,9 @@ import { MagicCard } from "@/components/ui/magic-card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Empty, copy } from "./primitives";
-import { ServicesDiscovery } from "./service-page";
+import { CatalogCoverage, CategorySubcategoryLinks } from "./catalog-coverage";
 import { CatalogProjectCta } from "./catalog-project-cta";
+import { CredentialOverview } from "@/components/credential-overview";
 
 export function CatalogPage({
   route,
@@ -64,7 +66,7 @@ export function CatalogPage({
       (person) =>
         person.publication === "published" &&
         person.region === "Georgia" &&
-        person.categoryId === id,
+        professionalCategories(person).includes(id),
     ).length;
   const selectCategory = (id: string) => {
     navigate("/catalog", new URLSearchParams(id ? { category: id } : {}));
@@ -87,23 +89,11 @@ export function CatalogPage({
     if (current && viewport) viewport.scrollTop = current.offsetTop - 80;
   }, [selected?.id]);
   const Icon = selected ? categoryIcon(selected.id) : PiSquaresFour;
-  const filterArea = route.params.get("subcategory");
-  const serviceId = services.find(
-    (service) => service.id === route.params.get("service") &&
-      (!selected || serviceInCategory(service, selected.id)) &&
-      (!filterArea || serviceInSubcategory(service, filterArea)),
-  )?.id;
-
   return (
-    <div className="space-y-10 pb-8 md:space-y-12" data-catalog-view>
-      <h1 className="text-4xl leading-tight font-bold tracking-[-0.04em] text-balance md:text-5xl">
+    <div className="services-catalog space-y-10 pb-8 md:space-y-12" data-catalog-view>
+      <h1 className="services-heading text-4xl leading-tight font-bold tracking-[-0.04em] text-balance md:text-5xl">
         {selected?.name[language] ?? t("Catálogo de servicios", "Service catalog")}
       </h1>
-      <ServicesDiscovery
-        language={language}
-        serviceId={serviceId}
-        scope={selected && { categoryId: selected.id }}
-      />
       {selected ? (
         <BlurFade key={selected.id} blur="3px" duration={0.3}>
           <section aria-label={t("Significado y alcance", "Meaning and scope")}>
@@ -130,15 +120,6 @@ export function CatalogPage({
                   >
                     {t("Ver profesionales", "See professionals")}
                     <PiArrowUpRight aria-hidden="true" />
-                  </Button>
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="h-12 rounded-lg bg-white px-5"
-                    onClick={() => explore("/coverage")}
-                  >
-                    <PiMapPin aria-hidden="true" />
-                    {t("Explorar en el mapa", "Explore on the map")}
                   </Button>
                   <Button asChild variant="link" className="h-12 px-0">
                     <a href={`#/areas?state=GA&category=${selected.id}`}>
@@ -478,12 +459,13 @@ export function CatalogPage({
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                 {visible.map((category) => (
-                  <div key={category.id} data-catalog-category-tile={category.id}>
+                  <div key={category.id} className="services-category-card" data-catalog-category-tile={category.id}>
                     <ServiceBox
                       icon={categoryIcon(category.id)}
                       name={category.name[language]}
                       onClick={() => selectCategory(category.id)}
                     />
+                    <CategorySubcategoryLinks category={category.id} language={language} />
                   </div>
                 ))}
               </div>
@@ -507,6 +489,8 @@ export function CatalogPage({
           )}
         </div>
       </div>
+      {!selected && <CredentialOverview language={language} />}
+      <CatalogCoverage route={route} language={language} category={selected?.id} />
     </div>
   );
 }

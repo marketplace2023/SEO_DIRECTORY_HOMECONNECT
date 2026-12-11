@@ -68,7 +68,7 @@ test("cotizar y escribir como visitante abren un solo diálogo con el registro y
       );
       await expect(
         dialog.getByRole("link", { name: "Crear cuenta" }),
-      ).toHaveAttribute("href", "#/register?" + new URLSearchParams({ next }));
+      ).toHaveAttribute("href", "#/register?" + new URLSearchParams({ next, role: "owner" }));
       await guest.keyboard.press("Escape");
       await expect(guest).toHaveURL(profile);
     }

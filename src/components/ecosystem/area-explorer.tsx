@@ -1,4 +1,5 @@
 import { ProfessionalFilters } from "./professional-filters";
+import { ContractorBadges } from "@/components/professional-card";
 import {
   lazy,
   Suspense,
@@ -467,6 +468,7 @@ export function AreaExplorer({
                     className="us-area-panel us-area-result"
                   >
                     <h3>{person.name}</h3>
+                    <ContractorBadges person={person} language={language} />
                     <p>{categoryName(person.categoryId, language)}</p>
                     <p>
                       <PiMapPin />

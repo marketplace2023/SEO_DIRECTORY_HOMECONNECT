@@ -1,4 +1,4 @@
-import { isUsProfessional } from "@/domain/us-area";
+import { isMarketplaceProfessional } from "@/domain/us-area";
 import {
   createContext,
   useContext,
@@ -10,7 +10,10 @@ import {
 } from "react";
 import { createSeed } from "@/data/seed";
 import { upgradeSeed } from "@/data/seed-migration";
-import { categories, services } from "@/data/catalog";
+import { services } from "@/data/catalog";
+import { validSpecialties } from "./professional-specialties";
+import { namesOfServiceCities, validServiceCities } from "./service-cities";
+import { normalize } from "./types";
 import { stateSchema, hasValidRelations } from "./schema";
 import { demoPost, demoEndpoint } from "./demo-client";
 import { socialLinksSchema, type SocialLinks } from "./social-links";
@@ -91,6 +94,7 @@ type Command =
     }
   | { type: "favorite"; professionalId: string }
   | { type: "message"; professionalId: string; text: string; ownerId?: string }
+  | { type: "readMessages"; ids: string[] }
   | { type: "reviewInvite"; projectId: string; language: "es" | "en" }
   | { type: "invoiceNotice"; projectId: string; invoiceId: string; number: string; language: "es" | "en" }
   | { type: "credential"; credentialId: string; reference: string }
@@ -112,10 +116,13 @@ type Command =
       publicProfile?: PublicProfileDetails;
       years?: number;
       categoryId?: string;
+      secondaryCategoryIds?: string[];
+      subcategoryIds?: string[];
       serviceIds?: string[];
       name: string;
       city: string;
       coverage: string[];
+      coverageCityIds?: string[];
       bio: string;
       language: "es" | "en";
       location?: Professional["location"];
@@ -291,7 +298,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         (action.value.professionalId &&
           (!recipient ||
             recipient.publication !== "published" ||
-            !isUsProfessional(recipient) ||
+            !isMarketplaceProfessional(recipient) ||
             !recipient.serviceIds.includes(service.id)))
       )
         return state;
@@ -613,7 +620,7 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
           action.professionalId !== action.actingProfessional)
       )
         return state;
-      if (isGuestOwner(ownerId)) return state;
+      if (isGuestOwner(ownerId) || state.messages.some((message) => message.id === action.id)) return state;
       return {
         ...state,
         messages: [
@@ -628,6 +635,21 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
           },
         ],
       };
+    }
+    case "readMessages": {
+      const account = action.actorId;
+      if (!account || (action.actor !== "contractor" && action.actor !== "owner")) return state;
+      const ids = new Set(action.ids);
+      let changed = false;
+      const messages = state.messages.map((message) => {
+        if (!ids.has(message.id) || message.sender === action.actor || message.readBy?.includes(account) ||
+          (action.actor === "contractor"
+            ? message.professionalId !== action.actingProfessional
+            : (message.ownerId || "demo-owner") !== account)) return message;
+        changed = true;
+        return { ...message, readBy: [...(message.readBy ?? []), account] };
+      });
+      return changed ? { ...state, messages } : state;
     }
     case "credential": {
       if (action.actor !== "contractor" || !action.reference.trim())
@@ -751,8 +773,18 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
     }
     case "profile": {
       const person = state.professionals.find((p) => p.id === action.actingProfessional);
-      const categoryId = action.categoryId ?? person?.categoryId;
+      if (!person) return state;
+      const categoryId = action.categoryId ?? person.categoryId;
       const selected = action.serviceIds ?? person?.serviceIds ?? [];
+      const specialties = {
+        categoryId,
+        secondaryCategoryIds: action.secondaryCategoryIds ?? person.secondaryCategoryIds,
+        subcategoryIds: action.subcategoryIds ?? person.subcategoryIds,
+        serviceIds: selected,
+      };
+      const coverageCityIds = action.coverageCityIds ?? person.coverageCityIds;
+      const coverage = [...new Map([...action.coverage, ...namesOfServiceCities(coverageCityIds ?? [])]
+        .map((city) => [normalize(city.trim()), city.trim()])).values()].filter(Boolean);
       const details = action.publicProfile === undefined ? undefined : profileDetails.safeParse(action.publicProfile);
       if (
         action.actor !== "contractor" ||
@@ -762,12 +794,12 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
         !action.bio.trim() ||
         (action.socialLinks !== undefined &&
           !socialLinksSchema.safeParse(action.socialLinks).success) ||
-        !action.coverage.length ||
+        (coverageCityIds ? !validServiceCities(coverageCityIds) : !coverage.length) ||
         (action.years !== undefined && (!Number.isInteger(action.years) || action.years < 0 || action.years > 100)) ||
         (details !== undefined && (!details.success || [details.data.photoId, details.data.coverId].some((id) => id && !person.portfolio.some((image) => image.id === id)))) ||
-        ((action.categoryId !== undefined || action.serviceIds !== undefined) &&
-          (!categories.some((category) => category.id === categoryId) || !selected.length || new Set(selected).size !== selected.length ||
-           selected.some((id) => !services.some((service) => service.id === id && service.categoryId === categoryId))))
+        ((action.categoryId !== undefined || action.serviceIds !== undefined ||
+          action.secondaryCategoryIds !== undefined || action.subcategoryIds !== undefined) &&
+          (!selected.length || new Set(selected).size !== selected.length || !validSpecialties(specialties)))
       )
         return state;
       return audit(
@@ -785,9 +817,10 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
                       : p.city !== action.city.trim()
                         ? cityLocation(action.city.trim(), p.region, p.country)
                         : p.location,
-                  coverage: action.coverage,
+                  coverage,
+                  coverageCityIds,
                   years: action.years ?? p.years,
-                  ...(categoryId ? { categoryId, serviceIds: selected } : {}),
+                  ...specialties,
                   publicProfile: details?.success ? details.data : p.publicProfile,
                   bio: { ...p.bio, [action.language]: action.bio.trim() },
                   socialLinks:
@@ -847,12 +880,12 @@ function load(): DemoState {
     if (raw) {
       const parsed = stateSchema.safeParse(JSON.parse(raw));
       if (parsed.success && hasValidRelations(parsed.data))
-        return upgradeSeed(parsed.data);
+        return { ...upgradeSeed(parsed.data), messages: [] };
     }
   } catch {
     /* Browsers may disallow storage. */
   }
-  return createSeed();
+  return { ...createSeed(), messages: [] };
 }
 type Store = {
   state: DemoState;
@@ -898,8 +931,7 @@ export function StoreProvider({
     if (checking) return;
     let active = true;
     sessionStorage.setItem("homeconnect.professional", professionalId);
-    const initial = initialRole === "admin" || user?.team ? undefined : load();
-    const boot = demoPost("/api/demo/bootstrap", initial).then((remote) => {
+    const boot = demoPost("/api/demo/bootstrap", {}).then((remote) => {
       if (active && transport.current.pending === 0)
         dispatch({ type: "hydrate", value: remote });
       if (active) setSyncError(false);
@@ -959,24 +991,24 @@ export function StoreProvider({
   }, [user?.id, professionalId, checking]);
   useEffect(() => {
     const receive = (event: StorageEvent) => {
-      if (initialRole === "contractor" || initialRole === "admin") return;
+      if (user || initialRole === "contractor" || initialRole === "admin") return;
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       try {
         const parsed = stateSchema.safeParse(JSON.parse(event.newValue));
         if (parsed.success && hasValidRelations(parsed.data))
-          dispatch({ type: "hydrate", value: upgradeSeed(parsed.data) });
+          dispatch({ type: "hydrate", value: { ...upgradeSeed(parsed.data), messages: [] } });
       } catch {
         /* Ignore incomplete external updates. */
       }
     };
     window.addEventListener("storage", receive);
     return () => window.removeEventListener("storage", receive);
-  }, [initialRole]);
+  }, [initialRole, user]);
   useEffect(() => {
     try {
       if (user?.team || initialRole === "admin") return;
       const { estimating, ...cacheable } = state;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(cacheable));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cacheable, messages: [] }));
       setStorageError(false);
     } catch {
       setStorageError(true);
@@ -1037,7 +1069,9 @@ export function StoreProvider({
           };
           // A review tied to a file revision becomes visible only after the server
           // accepts that exact revision.
-          const optimistic = !user.team && (action.type !== "review" || !action.revision);
+          const optimistic = !user.team &&
+            !["profile", "message", "readMessages"].includes(action.type) &&
+            (action.type !== "review" || !action.revision);
           if (optimistic) dispatch(action);
           if (user.team) setOperationError("");
           transport.current.pending++;

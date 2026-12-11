@@ -20,6 +20,7 @@ import {
   PiFolderOpen,
   PiIdentificationCard,
   PiGear,
+  PiChatCircleDots,
 } from "react-icons/pi";
 import type { Language } from "@/domain/types";
 import type { Route } from "@/lib/navigation";
@@ -105,6 +106,7 @@ export const contractorModules = [
   { key: "overview", es: "Inicio", en: "Home", icon: PiHouse },
   { key: "leads", es: "Leads", en: "Leads", icon: PiFunnel },
   { key: "crm", es: "CRM", en: "CRM", icon: PiAddressBook },
+  { key: "messages", es: "Mensajes", en: "Messages", icon: PiChatCircleDots },
   { key: "agenda", es: "Agenda", en: "Schedule", icon: PiCalendarBlank },
   {
     key: "requests",

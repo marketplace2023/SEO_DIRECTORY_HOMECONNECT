@@ -2,6 +2,78 @@ import { test, expect, origins } from "./fixtures";
 
 test.use({ autoLogin: false });
 
+test("las campañas de muestra hacen visible la navegación del carrusel en escritorio", async ({
+  page, request, demoSession,
+}) => {
+  const endpoint = "http://127.0.0.1:5197/api/public/marketplace?placement=directory&session=";
+  const isolated = await request.get(endpoint + demoSession);
+  expect((await isolated.json()).ads).toHaveLength(0);
+
+  await page.addInitScript(() => localStorage.setItem("servinexo.demo-session", "default"));
+  await page.goto(origins.web + "/#/professionals");
+  const sponsored = page.getByRole("region", { name: "Contratistas patrocinados" });
+  const track = sponsored.locator(".directory-sponsor-grid");
+  await expect(sponsored.getByRole("article").filter({ hasText: "· muestra" })).not.toHaveCount(0);
+  expect(await sponsored.getByRole("article").count()).toBeGreaterThanOrEqual(6);
+  const previous = sponsored.getByRole("button", { name: "Anuncios anteriores" });
+  await expect(previous).toBeDisabled();
+  await sponsored.getByRole("button", { name: "Anuncios siguientes" }).click();
+  await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await previous.click();
+  await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBe(0);
+});
+
+test("Inicio intercala los accesos entre patrocinados y las dos filas de más cotizados sin cabecera azul", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("servinexo.demo-session", "default"));
+  await page.goto(origins.web + "/#/");
+  const sponsored = page.getByRole("region", { name: "Contratistas patrocinados" });
+  const requested = page.getByRole("region", { name: "Contratistas más cotizados" });
+  await expect(requested.locator(".contractor-carousel-heading")).toHaveCSS("background-image", "none");
+  await expect(requested).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect.poll(() => sponsored.getByRole("article").count()).toBeGreaterThan(4);
+  const quote = sponsored.getByRole("link", { name: "Solicitar cotización" }).first();
+  await expect(quote).toHaveAttribute("href", /source=marketplace/);
+  await expect(quote).toHaveCSS("background-color", "rgb(194, 83, 0)");
+  await expect(quote).toHaveCSS("color", "rgb(255, 255, 255)");
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll(".categories-section, .home-sponsored-carousel, .home-requested-carousel, .home-audiences, #how-it-works")]
+      .map((element) => element.id || [...element.classList].find((name) =>
+        ["categories-section", "home-sponsored-carousel", "home-requested-carousel", "home-audiences"].includes(name),
+      )),
+  );
+  expect(order).toEqual(["categories-section", "home-sponsored-carousel", "home-audiences", "home-requested-carousel", "how-it-works"]);
+  const track = requested.locator(".home-professional-grid");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => track.locator(":scope > div").evaluateAll((cards) =>
+      new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
+    )).toBe(2);
+    await requested.getByRole("button", { name: "Contratistas siguientes" }).click();
+    await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await requested.getByRole("button", { name: "Contratistas anteriores" }).click();
+    await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test("El directorio de muestra presenta contratistas con cero, una, dos y tres insignias", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("servinexo.demo-session", "default"));
+  await page.goto(origins.web + "/#/professionals?region=all");
+  for (const [id, count] of [
+    ["habita", 0],
+    ["demo-public-taller-doral", 1],
+    ["demo-public-acabados-gables", 2],
+    ["demo-gwinnett", 3],
+  ] as const) {
+    const card = page.locator(`.directory-grid [data-professional="${id}"]`);
+    await expect(card).toBeVisible();
+    await expect(card.locator('.professional-card-verifications button')).toHaveCount(count);
+    await expect(card.locator('[data-verified="false"]')).toHaveCount(0);
+  }
+});
+
 test("La sesión de demostración tiene expedientes relacionados en los tres paneles", async ({
   context,
   page,
