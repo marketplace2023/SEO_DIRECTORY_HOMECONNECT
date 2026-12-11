@@ -75,6 +75,7 @@ export function AdEditor({
           action: "ad",
           id: ad?.id,
           title: data.get("title"),
+          offer: data.get("offer"),
           professionalId: ad?.measurements?.length
             ? ad.professionalId
             : data.get("professional"),
@@ -163,6 +164,10 @@ export function AdEditor({
                       </option>
                     ))}
                   </select>
+                </label>
+                <label>
+                  Oferta especial (opcional)
+                  <input name="offer" maxLength={180} defaultValue={ad?.offer ?? ""} />
                 </label>
                 <div className="plans-form-grid">
                   <label>

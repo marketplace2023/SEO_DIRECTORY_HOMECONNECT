@@ -4,7 +4,7 @@ async function fits(page: Page, selector: string) {
   const issues = await page.locator(selector).evaluate((header) => {
     const nodes = [
       ...header.querySelectorAll<HTMLElement>(
-        ".brand,.main-nav,.language-switch,.account-button,.header-cta,.web-signout,.portal-menu-toggle,.portal-header-actions",
+        ".brand,.main-nav,.language-switch,.account-button,.header-cta,.header-business-cta,.web-signout,.portal-menu-toggle,.portal-header-actions",
       ),
     ].filter(
       (node) =>
@@ -49,12 +49,28 @@ test.describe("visitante", () => {
     for (const width of [1920, 1440, 1280, 1024, 820, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       await fits(page, ".site-header");
+      await expect(page.getByRole("link", { name: "Registra tu negocio gratis" })).toBeInViewport();
       await expect(
         page.getByRole("button", { name: "Mi cuenta", exact: true }),
       ).toBeVisible();
     }
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.screenshot({ path: ".artifacts/home-connect-header.png" });
+  });
+  test("el llamado público al registro profesional funciona en español e inglés", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ["/", "/categories", "/professionals", "/professionals/ruiz"]) {
+      await page.goto("/#" + route);
+      const action = page.getByRole("link", { name: "Registra tu negocio gratis" });
+      await expect(action).toBeInViewport();
+      await expect(action).toHaveAttribute("href", "#/register?role=contractor");
+    }
+    await page.goto("/#/professionals");
+    await page.getByRole("button", { name: "English", exact: true }).click();
+    await page.getByRole("link", { name: "List your business for free" }).click();
+    await expect(page).toHaveURL(/#\/register\?role=contractor$/);
+    await expect(page.getByRole("button", { name: "Contratista", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Nombre profesional o empresa")).toBeVisible();
   });
 });
 test("marca y encabezados con sesión en las tres aplicaciones", async ({

@@ -564,8 +564,8 @@
 .public-trust-preview { border: 1px solid #e1e7ee; border-radius: 8px; background: #fff; }
 .public-trust-preview summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px; list-style: none; cursor: pointer; }
 .public-trust-preview summary::-webkit-details-marker { display: none; }
-.public-trust-preview summary > svg { color: #245981; font-size: 1.1rem; }
-.public-trust-preview summary > .credential-badge-icon { color: var(--brand-navy); }
+.public-trust-preview summary > svg { color: var(--brand-success); font-size: 1.1rem; }
+.public-trust-preview summary > .credential-badge-icon { color: var(--brand-success); }
 .public-trust-preview summary strong, .public-trust-preview summary small { display: block; font-size: .78rem; }
 .public-trust-preview summary small { color: #516173; }
 .public-trust-preview-body { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid #e1e7ee; padding: 9px; background: #f5f8fb; }

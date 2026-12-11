@@ -1,7 +1,7 @@
 import type { DemoState, Professional } from "../../src/domain/types";
 import type { AuthUser } from "../../src/auth/types";
 import { allowedRequests } from "../../src/domain/store";
-import { isUsProfessional } from "../../src/domain/us-area";
+import { isMarketplaceProfessional } from "../../src/domain/us-area";
 import { hasVipAccess, suspendedNow } from "../../src/domain/admin-operations";
 import { credentialDate, credentialIsVerified, verifiedBadgeKinds } from "../../src/domain/credentials";
 import { allows } from "../../src/domain/contractor-team";
@@ -94,7 +94,7 @@ export function visibleState(
   const professionals = state.professionals
     .filter(
       (p) =>
-        (p.publication === "published" && isUsProfessional(p)) ||
+        (p.publication === "published" && isMarketplaceProfessional(p)) ||
         p.id === professionalId ||
         required.has(p.id),
     )
@@ -162,13 +162,13 @@ export function visibleState(
             ),
           }
         : undefined,
-    messages:
-      user?.role === "contractor" && ownerName
-        ? messages.map((m) => ({
-            ...m,
-            ...(!allows(user, "crm") ? { text: "" } : { ownerName: ownerName(m.ownerId || "demo-owner") }),
-          }))
-        : messages,
+    messages: messages.map((m) => ({
+      ...m,
+      readBy: m.readBy?.filter((id) => id === user?.id),
+      ...(user?.role === "contractor" && ownerName
+        ? (!allows(user, "crm") ? { text: "" } : { ownerName: ownerName(m.ownerId || "demo-owner") })
+        : {}),
+    })),
     favorites,
     favoritesByOwner:
       user?.role === "owner" && user.id !== "demo-owner"

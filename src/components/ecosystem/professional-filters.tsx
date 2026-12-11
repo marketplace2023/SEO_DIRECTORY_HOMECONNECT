@@ -7,13 +7,16 @@ export function ProfessionalFilters({
   params,
   update,
   field,
+  defaultSort = "name",
 }: {
   language: Language;
   params: URLSearchParams;
   update: (key: string, value: string) => void;
   field?: "initials" | "sort";
+  defaultSort?: "name" | "recommended";
 }) {
   const t = copy(language);
+  const sort = params.get("sort");
   return (
     <>
       {field !== "sort" && (
@@ -34,13 +37,15 @@ export function ProfessionalFilters({
       {field !== "initials" && (
         <Field label={t("Ordenar resultados", "Sort results")}>
           <select
-            value={params.get("sort") === "best" ? "best" : "name"}
+            value={sort === "best" || sort === "name" || sort === "experience" || sort === "recommended" ? sort : defaultSort}
             onChange={(event) => update("sort", event.target.value)}
           >
+            <option value="recommended">{t("Recomendados", "Recommended")}</option>
             <option value="name">{t("Nombre A–Z", "Name A–Z")}</option>
             <option value="best">
               {t("Mejor calificados", "Highest rated")}
             </option>
+            <option value="experience">{t("Más experiencia", "Most experienced")}</option>
           </select>
         </Field>
       )}

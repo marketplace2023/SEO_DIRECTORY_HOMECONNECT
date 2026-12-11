@@ -77,7 +77,7 @@ export function EmailPage({
   application,
 }: {
   mode: "verify-email" | "forgot-password" | "reset-password";
-  application: "web" | "contractor" | "admin";
+  application: "web" | "contractor" | "admin" | "public";
 }) {
   const auth = useAuth();
   const [message, setMessage] = useState(""),

@@ -1,4 +1,7 @@
 import { registrationCounties } from "../src/data/us-areas";
+import { isMarketplaceProfessional } from "../src/domain/us-area";
+import { namesOfServiceCities, serviceCity, validServiceCities } from "../src/domain/service-cities";
+import { validSpecialties } from "../src/domain/professional-specialties";
 import { Attachments } from "../server/files/attachments";
 import "../server/config/env";
 import { pilotRoutes } from "../server/pilot/routes";
@@ -20,9 +23,9 @@ import {
 } from "../src/domain/project-tracking";
 import type { DemoState } from "../src/domain/types";
 import { Database } from "../server/database/database";
-import { seedVerificationBadgeSamples, seedWorkspaceSamples } from "../server/database/sample-workspace";
+import { seedPublicVerificationBadgeSamples, seedVerificationBadgeSamples, seedWorkspaceSamples } from "../server/database/sample-workspace";
 import { seedSaasSamples } from "../server/database/sample-saas";
-import { seedAdvertisingSamples } from "../server/database/sample-advertising";
+import { seedAdvertisingSamples, seedDirectoryCarouselSamples } from "../server/database/sample-advertising";
 import { seedSeoOverviewSamples } from "../server/database/sample-seo-overview";
 import { seedSupportSamples } from "../server/database/sample-support";
 import { seedIntegrationSamples } from "../server/database/sample-integrations";
@@ -59,7 +62,7 @@ import { automaticLead } from "../server/auth/lead-distribution";
 import type { LeadRules } from "../src/domain/lead-distribution";
 import { visibleState } from "../server/security/visibility";
 import { RateLimit } from "../server/security/rate-limit";
-import type { AuthUser } from "../src/auth/types";
+import type { AuthSession, AuthUser } from "../src/auth/types";
 import {
   GoogleBusiness,
   googleConfiguration,
@@ -94,6 +97,7 @@ const accounts = new Accounts(
 );
 await accounts.loadTeamRules();
 await accounts.loadPlatformRoles();
+await accounts.loadSessions();
 function withdrawClosedProfiles(session: string, state: DemoState) {
   for (const p of state.professionals)
     if (accounts.retiredProfile(session, p.id)) p.publication = "draft";
@@ -142,6 +146,7 @@ if (process.env.NODE_ENV !== "production" && accounts.ownerName("default", "demo
   }
   await seedSaasSamples(database, "default");
   await seedAdvertisingSamples(database, "default");
+  await seedDirectoryCarouselSamples(database, "default");
   await seedSeoOverviewSamples(database, "default");
   await seedSupportSamples(database, "default");
   await seedIntegrationSamples(database, "default");
@@ -150,6 +155,7 @@ if (process.env.NODE_ENV !== "production" && accounts.ownerName("default", "demo
   await seedAdminCrmSamples(database, "default");
   states.set("default", await seedPublicProfileSamples(database, "default", stateFor("default")));
   states.set("default", await seedVerificationBadgeSamples(database, "default", stateFor("default"), uploads));
+  states.set("default", await seedPublicVerificationBadgeSamples(database, "default", stateFor("default"), uploads));
   stateFor("default").territory = operationTerritory(await readAdminOperations(database, "default"));
 }
 const integrationTimer = setInterval(() => {
@@ -180,6 +186,15 @@ const streamTickets = new Map<
   { token: string; session: string; expires: number; professional?: string }
 >();
 const rateLimit = new RateLimit();
+const contractorTransfers = new Map<string, { namespace: string; token: string; expires: number }>();
+function contractorTransfer(namespace: string, login: AuthSession) {
+  const now = Date.now();
+  for (const [id, transfer] of contractorTransfers)
+    if (transfer.expires <= now) contractorTransfers.delete(id);
+  const handoff = randomUUID();
+  contractorTransfers.set(handoff, { namespace, token: login.token, expires: now + 60_000 });
+  return { handoff };
+}
 function viewUser(user: AuthUser | null, professional?: string) {
   if (
     user?.demo &&
@@ -210,6 +225,7 @@ const value = z
       "projectDeliverable",
       "favorite",
       "message",
+      "readMessages",
       "reviewInvite",
       "invoiceNotice",
       "credential",
@@ -261,7 +277,8 @@ const fields: Record<string, z.ZodType> = {
   projectUpdate: z.object({ projectId: text, updateId: z.uuid().optional(), value: projectUpdate }),
   projectDeliverable: z.object({ projectId: text, value: projectDeliverable }),
   favorite: z.object({ professionalId: text }),
-  message: z.object({ professionalId: text, text }),
+  message: z.object({ professionalId: text, ownerId: text.optional(), text: z.string().trim().min(1).max(5000) }),
+  readMessages: z.object({ ids: z.array(text).min(1).max(250) }),
   reviewInvite: z.object({ projectId: text, language: z.enum(["es", "en"]) }),
   invoiceNotice: z.object({ projectId: text, invoiceId: z.uuid(), number: z.string().max(80), language: z.enum(["es", "en"]) }),
   credential: z.object({ credentialId: text, reference: text }),
@@ -280,10 +297,13 @@ const fields: Record<string, z.ZodType> = {
     publicProfile: profileDetails.optional(),
     years: z.number().int().min(0).max(100).optional(),
     categoryId: z.string().max(100).optional(),
+    secondaryCategoryIds: z.array(z.string().max(100)).max(100).optional(),
+    subcategoryIds: z.array(z.string().max(100)).max(250).optional(),
     serviceIds: z.array(z.string().max(100)).max(100).optional(),
     name: text,
     city: text,
     coverage: z.array(text),
+    coverageCityIds: z.array(z.string().max(100)).max(100).optional(),
     bio: text,
     language: z.enum(["es", "en"]),
     location: z
@@ -455,7 +475,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "GET" && adminCredentialsPath) { await credentialsRoute("GET"); return; }
   if (req.method === "GET" && adminPath) { res.setHeader("Cache-Control", "no-store"); await adminRoute("GET"); return; }
   if (req.method === "GET" && url.pathname === "/api/public/marketplace") {
-    const placement = url.searchParams.get("placement") === "directory" ? "directory" : "marketplace";
+    const requestedPlacement = url.searchParams.get("placement");
+    const placement = requestedPlacement === "directory" || requestedPlacement === "home" ? requestedPlacement : "marketplace";
     send(200, await publicCampaigns(database, session, stateFor(session), url.searchParams.get("location") ?? "", placement)); return;
   }
   if (req.method === "GET" && settingsPath) { await settingsRoute("GET"); return; }
@@ -1026,7 +1047,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     if(url.pathname==="/api/auth/owner-settings" || url.pathname==="/api/auth/revoke-others"){
       if(user?.role!=="owner"){send(403,{error:"Acceso restringido."});return;}
-      if(url.pathname.endsWith("revoke-others")){send(200,accounts.security(session,user.id,token,true));return;}
+      if(url.pathname.endsWith("revoke-others")){send(200,await accounts.revokeOtherSessions(session,user.id,token));return;}
       const {name,...settings}=z.object({name:z.string().trim().min(2).max(100).optional(),phone:z.string().trim().max(32).optional(),area:z.string().trim().max(160).optional(),language:z.enum(["es","en"]).optional(),timeZone:z.string().max(90).refine(v=>{try{new Intl.DateTimeFormat("en",{timeZone:v});return true}catch{return false}}).optional(),notices:z.object({message:z.boolean(),proposal:z.boolean()}).optional()}).strict().parse(data);
       await accounts.updateOwner(session,user.id,name,settings);send(200,{ok:true});return;
     }
@@ -1048,7 +1069,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       const input = z
         .object({
           email: z.string().trim().email().max(160),
-          application: z.enum(["web", "contractor", "admin"]),
+          application: z.enum(["web", "contractor", "admin", "public"]),
         })
         .parse(data);
       await accounts.forgot(session, input.email, input.application);
@@ -1076,17 +1097,32 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
           email: z.string().trim().email().max(160),
           password: z.string().min(1).max(128),
           code: z.string().trim().max(48).optional(),
-          application: z.enum(["web", "contractor", "admin"]),
+          application: z.enum(["web", "contractor", "admin", "public"]),
         })
         .parse(data);
       try {
         const login = await accounts.login(session, input.email, input.password, input.application, input.code);
-        await recordLogin(database, session, "accepted", input.application, req.socket.remoteAddress, login.user.id);
-        send(200, login);
+        const portal = input.application === "public" ? (login.user.role === "contractor" ? "contractor" : "web") : input.application;
+        await recordLogin(database, session, "accepted", portal, req.socket.remoteAddress, login.user.id);
+        send(200, input.application === "public" && login.user.role === "contractor"
+          ? contractorTransfer(session, login) : login);
       } catch (error) {
         await recordLogin(database, session, error instanceof SecondFactorError && !input.code ? "challenge" : "rejected", input.application, req.socket.remoteAddress);
         send(401, { error: (error as Error).message, secondFactor: error instanceof SecondFactorError });
       }
+      return;
+    }
+    if (url.pathname === "/api/auth/contractor-handoff") {
+      const code = z.uuid().parse(data.handoff);
+      const transfer = contractorTransfers.get(code);
+      const contractor = transfer?.namespace === session && transfer.expires > Date.now()
+        ? accounts.user(session, transfer.token) : null;
+      if (!transfer || contractor?.role !== "contractor") {
+        send(401, { error: "El acceso ha caducado. Inicia sesión de nuevo." });
+        return;
+      }
+      contractorTransfers.delete(code);
+      send(200, { token: transfer.token, user: contractor });
       return;
     }
     if (url.pathname === "/api/auth/register") {
@@ -1111,9 +1147,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
             .max(128)
             .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/),
           role: z.enum(["owner", "contractor"]),
+          marketplace: z.boolean().optional(),
           registrationCounty: z.enum(registrationCounties).optional(),
           categoryId: z.string().optional(),
           city: z.string().trim().max(100).optional(),
+          residenceCityId: z.string().max(100).optional(),
+          residenceCountry: z.enum(["United States", "España"]).optional(),
+          coverageCityIds: z.array(z.string().max(100)).max(100).optional(),
+          secondaryCategoryIds: z.array(z.string().max(100)).max(100).optional(),
+          subcategoryIds: z.array(z.string().max(100)).max(250).optional(),
         })
         .parse(data);
       if (
@@ -1121,6 +1163,23 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         (!input.city || !input.categoryId || !categoryAvailable(input.categoryId, input.registrationCounty))
       ) {
         send(400, { error: "Selecciona una especialidad y una ciudad." });
+        return;
+      }
+      const residence = input.residenceCityId ? serviceCity(input.residenceCityId) : undefined;
+      const country = residence?.country ?? input.residenceCountry ?? "United States";
+      const region = residence?.region ?? (country === "España" ? "Madrid" : "Georgia");
+      const categoryIds = [input.categoryId, ...(input.secondaryCategoryIds ?? [])];
+      const specialties = {
+        categoryId: input.categoryId ?? "",
+        secondaryCategoryIds: input.secondaryCategoryIds,
+        subcategoryIds: input.subcategoryIds,
+        serviceIds: services.filter((service) => categoryIds.includes(service.categoryId) &&
+          serviceAvailable(service.id, input.registrationCounty)).map(({ id }) => id),
+      };
+      if (input.role === "contractor" &&
+        (!validSpecialties(specialties) || (input.coverageCityIds && !validServiceCities(input.coverageCityIds)) ||
+          (input.residenceCityId && (!residence || (input.residenceCountry && residence.country !== input.residenceCountry))))) {
+        send(400, { error: "Revisa las profesiones, subcategorías y ciudades seleccionadas." });
         return;
       }
       const professionalId =
@@ -1133,15 +1192,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
             id: professionalId,
             fur: "SN-" + professionalId.slice(4, 12).toUpperCase(),
             name: input.name,
-            categoryId: input.categoryId!,
-            serviceIds: services
-              .filter((s) => s.categoryId === input.categoryId && serviceAvailable(s.id, input.registrationCounty))
-              .map((s) => s.id),
+            ...specialties,
             city: input.city!,
-            region: "Georgia",
-            country: "United States",
-            location: cityLocation(input.city!, "Georgia", "United States"),
-            coverage: [input.city!],
+            region,
+            country,
+            location: cityLocation(input.city!, region, country),
+            coverageCityIds: input.coverageCityIds,
+            coverage: input.coverageCityIds ? namesOfServiceCities(input.coverageCityIds) : [input.city!],
             years: 0,
             rating: 0,
             img: "/images/professional-1.jpg",
@@ -1165,7 +1222,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
           await persist(session);
           publish(session, state);
         }
-        send(201, result);
+        send(201, input.marketplace && input.role === "contractor"
+          ? contractorTransfer(session, result) : result);
       } catch (error) {
         send(409, { error: (error as Error).message });
       }
@@ -1208,6 +1266,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       return;
     }
     if (url.pathname === "/api/demo/commands") {
+      if (!user) {
+        send(401, { error: "Inicia sesión para realizar esta acción." });
+        return;
+      }
       const action = value.parse(data);
       if (action.type === "reset" && (!user?.demo || process.env.NODE_ENV === "production")) {
         send(403, { error: "El restablecimiento solo está disponible en demostración." }); return;
@@ -1224,10 +1286,6 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       if (action.type === "proposal") {
         // A budget can be linked only by the authenticated estimate workflow.
         action.value = (validated as { value: unknown }).value;
-      }
-      if (!user) {
-        send(401, { error: "Inicia sesión para realizar esta acción." });
-        return;
       }
       if (
         !user.emailVerified &&
@@ -1256,6 +1314,27 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       const state = stateFor(session);
+      if (action.type === "readMessages" && user.role !== "owner" && user.role !== "contractor") {
+        send(403, { error: "No tienes acceso a esta conversación." });
+        return;
+      }
+      if (action.type === "message") {
+        const contractor = state.professionals.find((person) => person.id === action.professionalId);
+        const owner = user.role === "owner" ? user.id : action.ownerId;
+        const relatedRequests = state.requests.filter((request) => request.ownerId === owner);
+        const related = state.messages.some((message) =>
+          message.professionalId === contractor?.id && (message.ownerId || "demo-owner") === owner
+        ) || relatedRequests.some((request) => request.professionalId === contractor?.id ||
+          state.proposals.some((proposal) => proposal.requestId === request.id && proposal.professionalId === contractor?.id));
+        if (!contractor || !owner ||
+          (user.role === "contractor"
+            ? contractor.id !== action.actingProfessional || !related
+            : user.role !== "owner" || (!related && !isMarketplaceProfessional(contractor)) ||
+              (!related && contractor.publication !== "published"))) {
+          send(403, { error: "No tienes acceso a esta conversación." });
+          return;
+        }
+      }
       if (action.type === "invoiceNotice" && user.role === "contractor") {
         const project = state.projects.find((entry) => entry.id === action.projectId && entry.professionalId === action.actingProfessional);
         const proposal = state.proposals.find((entry) => entry.id === project?.proposalId);
@@ -1321,11 +1400,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       } as Parameters<typeof reducer>[1]);
       if (
         next === state &&
-        ["request", "projectPlan", "projectUpdate", "projectDeliverable", "milestone", "profile", "reviewInvite", "invoiceNotice", "review", "credential"].includes(action.type)
+        ["request", "projectPlan", "projectUpdate", "projectDeliverable", "milestone", "profile", "message", "reviewInvite", "invoiceNotice", "review", "credential"].includes(action.type)
       ) {
         const errors = {
           request: "Revisa el servicio, la categoría y el destinatario de la solicitud.",
           profile: "La ficha no admite estos cambios. Revisa los servicios y las imágenes seleccionadas.",
+          message: "No se pudo enviar el mensaje en esta conversación.",
           reviewInvite: "El proyecto no admite otra invitación de reseña.",
           invoiceNotice: "La factura ya se envió o el cliente no está disponible en Mensajes.",
           review: "El documento cambió o dejó de estar en revisión. Revisa su versión actual.",

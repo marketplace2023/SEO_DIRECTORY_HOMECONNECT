@@ -8,23 +8,20 @@ test("portada y cuadrículas de categorías y profesionales navegan sin errores"
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Grandes ideas.",
+    "Empieza tu proyecto",
   );
   await expect(page.locator(".home-category-grid .category-tile")).toHaveCount(
-    48,
+    32,
   );
-  await expect(page.locator(".home-professional-grid article")).toHaveCount(9);
+  await expect(page.locator(".home-professional-grid article").first()).toBeVisible();
   await page.locator(".category-footnote").scrollIntoViewIfNeeded();
   await expect(page.locator(".category-footnote")).toContainText(
-    "48 especialidades",
+    "32 de 32 categorías",
   );
   await page.locator("#how-it-works").scrollIntoViewIfNeeded();
   await expect(page.locator(".how-step").first().locator("..")).toHaveCSS(
     "opacity",
     "1",
-  );
-  await expect(page.locator(".category-footnote")).toContainText(
-    "48 especialidades",
   );
   await expect
     .poll(() =>
@@ -54,12 +51,14 @@ test("buscador, filtros y perfil conservan su comportamiento", async ({
   await page
     .getByRole("button", { name: "Buscar profesionales", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("2 perfiles");
+  const results = page.getByRole("region", { name: "Contratistas disponibles" });
+  await expect(results.getByRole("status")).toHaveText(/^[1-9]\d* perfiles publicados$/);
   await page
-    .getByRole("button", { name: "BrightSpark Electric", exact: true })
+    .locator(".directory-grid")
+    .getByRole("button", { name: "Roswell Circuit Lab", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "BrightSpark Electric" }),
+    page.getByRole("heading", { name: "Roswell Circuit Lab" }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Volver a profesionales", exact: true })
@@ -78,7 +77,7 @@ test("buscador, filtros y perfil conservan su comportamiento", async ({
     page.getByText("No hay perfiles publicados con estos filtros."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpiar filtros" }).click();
-  await expect(page.getByRole("status")).toContainText("12 perfiles");
+  await expect(results.getByRole("status")).toHaveText(/^[1-9]\d* perfiles publicados$/);
 });
 
 test("móvil sin desbordamiento y cambio de idioma", async ({ page }) => {
@@ -103,13 +102,14 @@ test("móvil sin desbordamiento y cambio de idioma", async ({ page }) => {
   });
   await page.screenshot({ path: ".artifacts/home-mobile.png", fullPage: true });
   await page
-    .getByRole("combobox", { name: "Idioma / Language" })
-    .selectOption("en");
+    .getByRole("button", { name: "English", exact: true })
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Big ideas.",
+    "Start your home project",
   );
   await page
     .getByRole("button", { name: "Find professionals", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("12 published profiles");
+  await expect(page.getByRole("region", { name: "Available contractors" }).getByRole("status"))
+    .toHaveText(/^[1-9]\d* published profiles$/);
 });

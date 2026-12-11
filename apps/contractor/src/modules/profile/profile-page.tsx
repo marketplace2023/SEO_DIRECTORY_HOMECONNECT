@@ -1,7 +1,11 @@
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { useState, type FormEvent } from "react";
-import { categories, categoryName, services } from "@/data/catalog";
+import { publicCategories, categoryName, services, subcategories } from "@/data/catalog";
+import { CoverageCityPicker } from "@/components/coverage-city-picker";
+import { coverageCityId, namesOfServiceCities } from "@/domain/service-cities";
+import { professionalSubcategories } from "@/domain/professional-specialties";
+import { normalize } from "@/domain/types";
 import { cityLocation } from "@/domain/geography";
 import { emptyProfileDetails, profileDetails } from "@/domain/public-profile";
 import { PublicProfileDashboard } from "./public-profile-dashboard";
@@ -34,7 +38,12 @@ export function ProfileEditor({ language }: { language: Language }) {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [categoryId, setCategoryId] = useState(person.categoryId);
+  const [secondaryCategoryIds, setSecondaryCategoryIds] = useState(person.secondaryCategoryIds ?? []);
+  const [subcategoryIds, setSubcategoryIds] = useState(() => professionalSubcategories(person));
   const [serviceIds, setServiceIds] = useState(person.serviceIds);
+  const [coverageInput, setCoverageInput] = useState(person.coverage.join(", "));
+  const [coverageCityIds, setCoverageCityIds] = useState(() => person.coverageCityIds ??
+    person.coverage.flatMap((city) => coverageCityId(city, person.country, person.region) ?? []));
   const [draft, setDraft] = useState<Partial<typeof person>>({});
   const [locationError, setLocationError] = useState("");
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -52,7 +61,7 @@ export function ProfileEditor({ language }: { language: Language }) {
           .filter(Boolean),
       ),
     ];
-    if (!name || !city || !bio || !coverage.length) return;
+    if (!name || !city || !bio) return;
     if (!serviceIds.length) {
       setLocationError(
         t("Selecciona al menos un servicio.", "Select at least one service."),
@@ -138,12 +147,15 @@ export function ProfileEditor({ language }: { language: Language }) {
         city,
         bio,
         coverage,
+        coverageCityIds,
         language,
         location,
         socialLinks,
         publicProfile: profile.data,
         years: Number(data.get("years")),
         categoryId,
+        secondaryCategoryIds,
+        subcategoryIds,
         serviceIds,
       },
       (pending) =>
@@ -164,9 +176,21 @@ export function ProfileEditor({ language }: { language: Language }) {
     );
   };
   const details = person.publicProfile ?? emptyProfileDetails;
-  const choices = services.filter(
-    (service) => service.categoryId === categoryId,
-  );
+  const chosenCategories = [categoryId, ...secondaryCategoryIds];
+  const choices = services.filter((service) => chosenCategories.includes(service.categoryId));
+  const areas = subcategories.filter((area) => chosenCategories.includes(area.categoryId));
+  const chosenCities = coverageInput.split(",").map((city) => city.trim()).filter(Boolean);
+  const updateCoverage = (value: string) => {
+    setCoverageInput(value);
+    setDraft((current) => ({ ...current, coverage: value.split(",").map((city) => city.trim()).filter(Boolean) }));
+    setSaved(false);
+  };
+  const changeCities = (ids: string[]) => {
+    const former = namesOfServiceCities(coverageCityIds).map(normalize);
+    const retained = chosenCities.filter((city) => !former.includes(normalize(city)));
+    setCoverageCityIds(ids);
+    updateCoverage([...new Set([...retained, ...namesOfServiceCities(ids)])].join(", "));
+  };
   function previewChanged(form: HTMLFormElement) {
     const data = new FormData(form);
     const field = (key: string) => String(data.get(key) ?? "").trim();
@@ -195,7 +219,7 @@ export function ProfileEditor({ language }: { language: Language }) {
   return (
     <PublicProfileDashboard
       person={person}
-      preview={{ ...person, ...draft, categoryId, serviceIds }}
+      preview={{ ...person, ...draft, categoryId, secondaryCategoryIds, subcategoryIds, serviceIds }}
       language={language}
       saving={saving}
       serviceEditor={
@@ -206,18 +230,53 @@ export function ProfileEditor({ language }: { language: Language }) {
               form="public-profile-editor"
               value={categoryId}
               onChange={(event) => {
-                setCategoryId(event.currentTarget.value);
-                setServiceIds([]);
+                const next = event.currentTarget.value;
+                setSecondaryCategoryIds((current) => [...current.filter((id) => id !== next), categoryId]);
+                setCategoryId(next);
                 setSaved(false);
               }}
             >
-              {categories.map((category) => (
+              {publicCategories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name[language]}
                 </option>
               ))}
             </select>
           </label>
+          <details>
+            <summary>{t("Profesiones secundarias", "Secondary professions")} ({secondaryCategoryIds.length})</summary>
+            <div className="pp-services">
+              {publicCategories.filter(({ id }) => id !== categoryId).map((category) => (
+                <label key={category.id}>
+                  <input type="checkbox" checked={secondaryCategoryIds.includes(category.id)}
+                    onChange={(event) => {
+                      const id = category.id;
+                      if (event.currentTarget.checked) setSecondaryCategoryIds([...secondaryCategoryIds, id]);
+                      else {
+                        setSecondaryCategoryIds(secondaryCategoryIds.filter((current) => current !== id));
+                        setServiceIds(serviceIds.filter((current) => !services.some((service) => service.id === current && service.categoryId === id)));
+                        setSubcategoryIds(subcategoryIds.filter((current) => !subcategories.some((area) => area.id === current && area.categoryId === id)));
+                      }
+                      setSaved(false);
+                    }} />
+                  {category.name[language]}
+                </label>
+              ))}
+            </div>
+          </details>
+          <fieldset className="pp-services">
+            <legend>{t("Subcategorías profesionales", "Professional subcategories")}</legend>
+            {areas.map((area) => (
+              <label key={area.id}>
+                <input type="checkbox" checked={subcategoryIds.includes(area.id)}
+                  onChange={(event) => {
+                    setSubcategoryIds(event.currentTarget.checked ? [...subcategoryIds, area.id] : subcategoryIds.filter((id) => id !== area.id));
+                    setSaved(false);
+                  }} />
+                {area.name[language]}
+              </label>
+            ))}
+          </fieldset>
           <div className="pp-services">
             {choices.map((service) => (
               <label key={service.id}>
@@ -381,11 +440,18 @@ export function ProfileEditor({ language }: { language: Language }) {
               <Input
                 id="profile-coverage"
                 name="coverage"
-                defaultValue={person.coverage.join(", ")}
-                required
+                value={coverageInput}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  const selected = value.split(",").map((item) => normalize(item.trim()));
+                  setCoverageCityIds(coverageCityIds.filter((id) =>
+                    namesOfServiceCities([id]).some((name) => selected.includes(normalize(name)))));
+                  updateCoverage(value);
+                }}
                 maxLength={500}
               />
             </Field>
+            <CoverageCityPicker ids={coverageCityIds} onChange={changeCities} language={language} preferredCountry={person.country} />
             <p className="eco-note">
               {categoryName(person.categoryId, language)} · {person.region} ·{" "}
               {person.country}

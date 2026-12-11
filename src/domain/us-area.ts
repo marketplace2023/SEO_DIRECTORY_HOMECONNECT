@@ -44,6 +44,10 @@ export function professionalState(person: Professional) {
 export function isUsProfessional(person: Professional) {
   return usNames.has(words(person.country)) && !suspendedNow(person.suspension);
 }
+export function isMarketplaceProfessional(person: Professional) {
+  return !suspendedNow(person.suspension) &&
+    (usNames.has(words(person.country)) || person.coverageCityIds !== undefined);
+}
 export function matchesUsArea(person: Professional, area: UsArea) {
   if (!usNames.has(words(person.country))) return false;
   if (area.state && professionalState(person) !== area.state) return false;

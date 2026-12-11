@@ -1,5 +1,5 @@
-import { MapSurface } from "./map-surface";
-import type { CatalogMapScope } from "./coverage-map";
+import { CatalogCoverage } from "./catalog-coverage";
+import type { Route } from "@/lib/navigation";
 import { CatalogProjectCta } from "./catalog-project-cta";
 import { CategoryScope } from "./category-scope";
 import { Panel } from "./primitives";
@@ -13,39 +13,21 @@ import { ServiceGuide } from "./service-guide";
 export function ServicePage({
   id,
   language,
+  route,
 }: {
   id: string;
   language: Language;
+  route: Route;
 }) {
   const service = services.find((s) => s.id === id);
   if (!service) return <Missing language={language} />;
   return (
-    <div className="space-y-8">
-      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+    <div className="services-catalog space-y-8">
+      <h1 className="services-heading text-3xl font-bold tracking-tight md:text-4xl">
         {service.name[language]}
       </h1>
-      <ServicesDiscovery
-        language={language}
-        serviceId={id}
-        scope={{ categoryId: service.categoryId, serviceId: id }}
-      />
-    </div>
-  );
-}
-
-export function ServicesDiscovery({
-  language,
-  serviceId,
-  scope,
-}: {
-  language: Language;
-  serviceId?: string | null;
-  scope?: CatalogMapScope;
-}) {
-  return (
-    <div className="space-y-8" data-services-discovery>
-      <MapSurface language={language} scope={scope} servicesPage />
-      {serviceId && <ServiceDetails id={serviceId} language={language} />}
+      <ServiceDetails id={id} language={language} />
+      <CatalogCoverage route={route} language={language} category={service.categoryId} subcategory={service.subcategoryId} />
     </div>
   );
 }

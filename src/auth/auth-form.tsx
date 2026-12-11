@@ -1,24 +1,29 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   PiArrowLeft,
   PiArrowRight,
   PiCheckCircle,
   PiEye,
   PiEyeSlash,
+  PiHardHat,
+  PiHouseLine,
   PiShieldCheck,
 } from "react-icons/pi";
 import { useAuth } from "./auth-provider";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { publicCategories as categories } from "@/data/catalog";
+import { publicCategories as categories, publicSubcategories } from "@/data/catalog";
+import { CoverageCityPicker } from "@/components/coverage-city-picker";
+import { serviceCities } from "@/domain/service-cities";
+import { normalize } from "@/domain/types";
 import { portalHref } from "@/lib/portals";
 import { registrationCounties } from "@/data/us-areas";
 import { countyById } from "@/domain/us-area";
 import "./auth.css";
 
 const loginPanels = {
-  web: { label: "Panel del consumidor", photo: "/images/hero.jpg" },
+  web: { label: "Acceso para clientes y contratistas", photo: "/images/home-project.webp" },
   contractor: {
     label: "Panel del contratista",
     photo: "/images/professional-0.jpg",
@@ -42,40 +47,75 @@ export function AuthForm({
   description: string;
   benefits: string[];
 }) {
-  const { user, login, register, checking } = useAuth();
+  const { user, login, register, checking, completeHandoff } = useAuth();
+  const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+  const [accountType, setAccountType] = useState<"owner" | "contractor" | "">(() => {
+    if (application === "contractor") return "contractor";
+    const choice = params.get("role");
+    return choice === "owner" || choice === "contractor" ? choice : "";
+  });
+  const [handoff] = useState(() => application === "contractor" ? params.get("handoff") : null);
+  const [transferring, setTransferring] = useState(Boolean(handoff));
+  const transferStarted = useRef(false);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState("");
   const [secondFactor, setSecondFactor] = useState(false);
+  const [primary, setPrimary] = useState("");
+  const [secondary, setSecondary] = useState<string[]>([]);
+  const [coverage, setCoverage] = useState<string[]>([]);
+  const [country, setCountry] = useState<"United States" | "España">("United States");
   const signingUp = mode === "register";
-  const panel = loginPanels[application];
+  const contractorRegistration = application === "contractor" ||
+    (application === "web" && accountType === "contractor");
+  const chooseRole = application !== "admin" && signingUp;
+  const needsRole = chooseRole && application === "web" && !accountType;
+  const panel = signingUp && contractorRegistration ? loginPanels.contractor : loginPanels[application];
   const registrationEnabled =
     import.meta.env.VITE_REGISTRATION_ENABLED !== "false";
   const role = application === "web" ? "owner" : application;
-  const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
   const requested = params.get("next") || "";
+  const wantsProfessionalAccess = application === "web" &&
+    ((signingUp && accountType === "contractor") ||
+      /^\/workspace\/contractor(?:[/?]|$)/.test(requested));
   const home = `/workspace/${role}`;
   const next =
-    requested.startsWith(home) ||
+    (requested === home || requested.startsWith(home + "/") || requested.startsWith(home + "?")) ||
     (application === "web" &&
       /^\/(quote|professionals|notifications|cart)(\/|\?|$)/.test(requested))
       ? requested
       : home;
   useEffect(() => {
     if (
-      !checking &&
+      !checking && !transferring && !wantsProfessionalAccess &&
       (user?.role === role || (application === "admin" && user?.role === "seo"))
     )
       window.location.replace(
         "#" + (user?.role === "seo" ? "/workspace/admin/local-seo" : next),
       );
-  }, [user, checking, next, role]);
+  }, [user, checking, transferring, wantsProfessionalAccess, next, role, application]);
+  useEffect(() => {
+    if (!handoff || transferStarted.current) return;
+    transferStarted.current = true;
+    const clean = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    clean.delete("handoff");
+    window.history.replaceState(null, "", "#/login" + (clean.size ? "?" + clean : ""));
+    void completeHandoff(handoff)
+      .catch((error: Error) => setError(error.message))
+      .finally(() => setTransferring(false));
+  }, [handoff, completeHandoff]);
+  useEffect(() => {
+    setError("");
+    setSecondFactor(false);
+    setShowPassword(false);
+    setPassword("");
+  }, [mode]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (signingUp && !registrationEnabled) return;
-    if (busy) return;
+    if (signingUp && (!registrationEnabled || needsRole)) return;
+    if (busy || transferring) return;
     const data = new FormData(event.currentTarget);
     setError("");
     if (signingUp && password !== data.get("confirmation")) {
@@ -91,14 +131,21 @@ export function AuthForm({
           password,
           registrationCounty:
             String(data.get("registrationCounty") || "") || undefined,
-          ...(application === "contractor"
+          ...(contractorRegistration
             ? {
                 city: String(data.get("city")).trim(),
                 categoryId: String(data.get("categoryId")),
+                residenceCountry: country,
+                residenceCityId: serviceCities.find((city) =>
+                  city.country === country && normalize(city.name) === normalize(String(data.get("city")).trim()),
+                )?.id,
+                coverageCityIds: coverage,
+                secondaryCategoryIds: secondary,
+                subcategoryIds: data.getAll("subcategoryIds").map(String),
               }
             : {}),
-        });
-      else await login(email, password, String(data.get("code") || "") || undefined);
+        }, contractorRegistration ? "contractor" : "owner", requested);
+      else await login(email, password, String(data.get("code") || "") || undefined, requested);
     } catch (error) {
       if ((error as { secondFactor?: boolean }).secondFactor) setSecondFactor(true);
       setError(
@@ -116,7 +163,12 @@ export function AuthForm({
       : application === "contractor"
         ? "ruiz@example.test"
         : "carolina@example.test";
-  const suffix = requested ? "?next=" + encodeURIComponent(requested) : "";
+  const switchParams = new URLSearchParams();
+  if (requested) switchParams.set("next", requested);
+  const county = params.get("county");
+  if (county) switchParams.set("county", county);
+  if (accountType) switchParams.set("role", accountType);
+  const suffix = switchParams.size ? "?" + switchParams : "";
   return (
     <div
       className={`account-page account-${application}`}
@@ -137,7 +189,7 @@ export function AuthForm({
               ? panel.label
               : application === "admin"
                 ? "CENTRO DE ADMINISTRACIÓN"
-                : application === "contractor"
+                : contractorRegistration
                   ? "HOME CONNECT PARA PROFESIONALES"
                   : "TU PRÓXIMO PROYECTO EMPIEZA AQUÍ"}
           </span>
@@ -159,13 +211,19 @@ export function AuthForm({
       </aside>
       <main className="account-main">
         <div className="account-form-container">
+          {application !== "admin" && (
+            <nav className="account-modes" aria-label="Acceso a Home Connect">
+              <a href={`#/login${suffix}`} aria-current={!signingUp ? "page" : undefined}>Iniciar sesión</a>
+              <a href={`#/register${suffix}`} aria-current={signingUp ? "page" : undefined}>Crear cuenta</a>
+            </nav>
+          )}
           <span className="account-lock">
             <PiShieldCheck />
           </span>
           <h2>{signingUp ? "Crea tu cuenta" : "Inicia sesión"}</h2>
           <p>
             {signingUp
-              ? "Completa tus datos para empezar."
+              ? needsRole ? "Elige cómo quieres usar Home Connect." : "Completa tus datos para empezar."
               : application === "admin"
                 ? "Accede con tu cuenta de administración."
                 : "Qué bueno tenerte de vuelta."}
@@ -184,10 +242,31 @@ export function AuthForm({
               confirmación. Si ya tienes una cuenta, puedes iniciar sesión.
             </p>
           )}
-          <form onSubmit={submit} className="account-form">
+          {chooseRole && registrationEnabled && (
+            <fieldset className="account-role">
+              <legend>¿Qué tipo de cuenta quieres crear?</legend>
+              <div>
+                <button type="button" aria-pressed={accountType === "owner"} disabled={busy}
+                  onClick={() => {
+                    if (application === "contractor") {
+                      const target = new URLSearchParams(switchParams);
+                      target.set("role", "owner");
+                      window.location.assign(portalHref("web", "/register?" + target));
+                    } else setAccountType("owner");
+                  }}>
+                  <PiHouseLine aria-hidden="true" /> Cliente
+                </button>
+                <button type="button" aria-pressed={contractorRegistration} disabled={busy}
+                  onClick={() => setAccountType("contractor")}>
+                  <PiHardHat aria-hidden="true" /> Contratista
+                </button>
+              </div>
+            </fieldset>
+          )}
+          {(!needsRole || !registrationEnabled) && <form onSubmit={submit} className="account-form">
             {signingUp && (
               <label>
-                {application === "contractor"
+                {contractorRegistration
                   ? "Nombre profesional o empresa"
                   : "Nombre completo"}
                 <Input
@@ -267,11 +346,16 @@ export function AuthForm({
                     ))}
                   </select>
                 </label>
-                {application === "contractor" && (
+                {contractorRegistration && (
+                  <>
                   <div className="account-form-row">
                     <label>
                       Especialidad
-                      <select name="categoryId" required defaultValue="">
+                      <select name="categoryId" required value={primary} onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        setPrimary(value);
+                        setSecondary(secondary.filter((id) => id !== value));
+                      }}>
                         <option value="" disabled>
                           Selecciona tu oficio
                         </option>
@@ -283,10 +367,48 @@ export function AuthForm({
                       </select>
                     </label>
                     <label>
-                      Ciudad de trabajo
-                      <Input name="city" required maxLength={100} />
+                      Ciudad de residencia o sede
+                      <Input name="city" required maxLength={100} list="residence-cities" />
+                      <datalist id="residence-cities">
+                        {serviceCities.filter((city) => city.country === country).map((city) =>
+                          <option key={city.id} value={city.name} />)}
+                      </datalist>
                     </label>
                   </div>
+                  <label>País de residencia
+                    <select value={country} onChange={(event) => setCountry(event.currentTarget.value === "España" ? "España" : "United States")}>
+                      <option value="United States">Estados Unidos</option>
+                      <option value="España">España</option>
+                    </select>
+                  </label>
+                  <details>
+                    <summary>Profesiones secundarias</summary>
+                    <div className="coverage-profession-options">
+                      {categories.filter(({ id }) => id !== primary).map((item) => (
+                        <label key={item.id}>
+                          <input type="checkbox" checked={secondary.includes(item.id)} onChange={(event) =>
+                            setSecondary(event.currentTarget.checked ? [...secondary, item.id] : secondary.filter((id) => id !== item.id))
+                          } />
+                          {item.name.es}
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                  {primary && (
+                    <details>
+                      <summary>Subcategorías profesionales</summary>
+                      <div className="coverage-profession-options">
+                        {publicSubcategories.filter(({ categoryId }) => [primary, ...secondary].includes(categoryId)).map((item) => (
+                          <label key={item.id}>
+                            <input type="checkbox" name="subcategoryIds" value={item.id} />
+                            {item.name.es}
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  <CoverageCityPicker ids={coverage} onChange={setCoverage} preferredCountry={country} />
+                  </>
                 )}
                 <label className="account-terms">
                   <input type="checkbox" required />
@@ -305,29 +427,22 @@ export function AuthForm({
             )}
             <Button
               type="submit"
-              disabled={busy || checking || (signingUp && !registrationEnabled)}
+              disabled={busy || checking || transferring || (signingUp && !registrationEnabled)}
             >
-              {busy
+              {busy || transferring
                 ? "Procesando…"
                 : signingUp
                   ? "Crear cuenta"
                   : "Iniciar sesión"}
               <PiArrowRight />
             </Button>
-          </form>
+          </form>}
           {!signingUp && (
             <p className="account-switch">
               <a href="#/forgot-password">Olvidé mi contraseña</a>
             </p>
           )}
-          {application !== "admin" ? (
-            <p className="account-switch">
-              {signingUp ? "¿Ya tienes cuenta?" : "¿Primera vez aquí?"}{" "}
-              <a href={`#/${signingUp ? "login" : "register"}${suffix}`}>
-                {signingUp ? "Inicia sesión" : "Regístrate"}
-              </a>
-            </p>
-          ) : (
+          {application === "admin" && (
             <p className="account-switch">
               Las cuentas administrativas se provisionan por el equipo de
               gestión.

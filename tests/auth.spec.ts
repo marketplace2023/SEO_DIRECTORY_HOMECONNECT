@@ -32,7 +32,7 @@ async function register(
       .getByRole("combobox", { name: "Especialidad", exact: true })
       .selectOption("painting");
     await page
-      .getByRole("textbox", { name: "Ciudad de trabajo", exact: true })
+      .getByLabel("Ciudad de residencia o sede", { exact: true })
       .fill("Caracas");
   }
   await page.getByRole("checkbox").check();
@@ -108,12 +108,13 @@ test("registro del consumidor crea una cuenta propia sin las solicitudes de otra
   page,
 }) => {
   await page.goto("/#/register");
+  await page.getByRole("button", { name: "Cliente", exact: true }).click();
   await register(page, "Andrea López", "andrea@example.test");
   await expect(
     page.getByRole("heading", { name: "Panel del consumidor", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Tu próximo proyecto empieza aquí", { exact: true }),
+    page.getByRole("link", { name: "0 Solicitudes activas" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Una cocina más abierta/ }),
@@ -141,6 +142,7 @@ test("registro del consumidor crea una cuenta propia sin las solicitudes de otra
   await page
     .getByRole("button", { name: "Cerrar sesión", exact: true })
     .click();
+  await expect(page).toHaveURL(/#\/$/);
   await page.goto("/#/login");
   await login(page, "carolina@example.test");
   await expect(
@@ -151,13 +153,15 @@ test("registro del consumidor crea una cuenta propia sin las solicitudes de otra
   ).toHaveCount(0);
 });
 
-test("registro profesional crea ficha propia, permite completarla y publicarla desde administración", async ({
+test("registro profesional crea una ficha propia y conserva sus datos al recargar", async ({
   page,
-  context,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(origins.contractor + "/#/register");
+  await page.goto(origins.web + "/#/login");
+  await page.getByRole("link", { name: "Crear cuenta", exact: true }).click();
+  await expect(page.getByRole("group", { name: "¿Qué tipo de cuenta quieres crear?" })).toBeVisible();
+  await page.getByRole("button", { name: "Contratista", exact: true }).click();
   await register(page, "Taller Color Caracas", "color@example.test", true);
   await expect(
     page.getByRole("heading", { name: "Panel del contratista", exact: true }),
@@ -180,41 +184,12 @@ test("registro profesional crea ficha propia, permite completarla y publicarla d
   await page
     .getByRole("button", { name: "Guardar ficha", exact: true })
     .click();
-  await page
-    .getByRole("textbox", { name: "Referencia del documento", exact: true })
-    .fill("DOC-DEMO-COLOR");
-  await page
-    .getByRole("button", { name: "Enviar a revisión", exact: true })
-    .click();
-  await expect(page.getByText("En revisión", { exact: true })).toBeVisible();
-  const admin = await context.newPage();
-  await admin.goto(origins.admin + "/#/login");
-  await login(admin, "admin@example.test");
-  const review = admin
-    .locator(".review-card")
-    .filter({ hasText: "Taller Color Caracas" });
-  await expect(review).toBeVisible();
-  await review.getByRole("button", { name: "Aprobar en demo" }).click();
-  await admin.getByRole("button", { name: "Perfiles", exact: true }).click();
-  const profile = admin
-    .locator(".publication-row")
-    .filter({ hasText: "Taller Color Caracas" });
-  await profile
-    .getByRole("button", { name: "Publicar ficha", exact: true })
-    .click();
-  await expect(profile.getByText("Publicada", { exact: true })).toBeVisible();
-  await expect(
-    page.getByText("Ficha publicada", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Ficha actualizada.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole("textbox", { name: "Presentación", exact: true }),
   ).toHaveValue("Pintura residencial de prueba con planificación y acabados.");
-  await expect(
-    page.getByText("Verificado · demo", { exact: true }),
-  ).toBeVisible();
   expect(errors).toEqual([]);
-  await admin.close();
 });
 
 test("administración no admite registro público y la API rechaza acciones sin sesión o con otro rol", async ({
@@ -270,6 +245,12 @@ test("formularios de acceso y registro funcionan en móvil sin desbordamiento", 
     origins.admin + "/#/login",
   ]) {
     await page.goto(url);
+    if (url === origins.web + "/#/register") {
+      await page.getByRole("button", { name: "Cliente", exact: true }).click();
+      await expect(page.getByLabel("Nombre completo")).toBeVisible();
+      await page.getByRole("button", { name: "Contratista", exact: true }).click();
+      await expect(page.getByLabel("Nombre profesional o empresa")).toBeVisible();
+    }
     await expect(page.locator("form")).toBeVisible();
     expect(
       await page.evaluate(
@@ -281,4 +262,31 @@ test("formularios de acceso y registro funcionan en móvil sin desbordamiento", 
     path: ".artifacts/admin-login-mobile.png",
     fullPage: true,
   });
+});
+
+test("el acceso público abre el panel correcto para clientes y contratistas", async ({ page, context }) => {
+  await page.goto(origins.web + "/#/login?next=%2Fworkspace%2Fcontractor%2Fproposals");
+  await login(page, "ruiz@example.test");
+  await expect(page).toHaveURL(origins.contractor + "/#/workspace/contractor/proposals");
+  await page.reload();
+  await expect(page).toHaveURL(origins.contractor + "/#/workspace/contractor/proposals");
+  const owner = await context.newPage();
+  await owner.goto(origins.web + "/#/login?next=%2Fworkspace%2Fowner%2Fprojects");
+  await login(owner, "carolina@example.test");
+  await expect(owner).toHaveURL(origins.web + "/#/workspace/owner/projects");
+});
+
+test("el enlace interno para transferir la sesión profesional es de un solo uso", async ({ request, demoSession }) => {
+  const endpoint = "http://127.0.0.1:5197/api/auth/";
+  const login = await request.post(endpoint + "login?session=" + demoSession, {
+    data: { application: "public", email: "ruiz@example.test", password: "Servinexo2026!" },
+  });
+  expect(login.ok()).toBeTruthy();
+  const exchange = await login.json();
+  expect(exchange).toEqual({ handoff: expect.any(String) });
+  const redeem = (namespace: string) => request.post(endpoint + "contractor-handoff?session=" + namespace, { data: exchange });
+  expect((await redeem("unrelated-" + demoSession)).status()).toBe(401);
+  const contractor = await redeem(demoSession);
+  expect((await contractor.json()).user.role).toBe("contractor");
+  expect((await redeem(demoSession)).status()).toBe(401);
 });

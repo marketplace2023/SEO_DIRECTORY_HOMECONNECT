@@ -10,6 +10,9 @@ import {
   PiUserCircle,
 } from "react-icons/pi";
 import { useStore } from "@/domain/store";
+import { useAuth } from "@/auth/auth-provider";
+import { allows } from "@/domain/contractor-team";
+import { isUnreadMessage } from "@/domain/notifications";
 import { isGuestOwner } from "@/domain/guest-quotes";
 import { reviewProjectPath } from "@/domain/reputation";
 import { normalize, type Language, type Message } from "@/domain/types";
@@ -42,13 +45,17 @@ export function Messages({
   route: Route;
 }) {
   const { state, role, professionalId, send } = useStore();
+  const { user } = useAuth();
   const t = copy(language);
   const contractor = role === "contractor";
+  const canSend = user?.emailVerified && (!contractor || allows(user, "crm", true));
   const param = contractor ? "owner" : "professional";
   const requested = route.params.get(param);
   const path = "/workspace/" + role + "/messages";
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   useEffect(() => {
     if (requested) {
       setSearch("");
@@ -93,7 +100,7 @@ export function Messages({
       ...threads.keys(),
       ...related.filter((r) => isGuestOwner(r.ownerId)).map((r) => r.ownerId),
     ]);
-    if (requested && state.requests.some((r) => r.ownerId === requested))
+    if (requested && related.some((r) => r.ownerId === requested))
       ids.add(requested);
     for (const id of ids) {
       const request = related.find((r) => r.ownerId === id);
@@ -107,6 +114,9 @@ export function Messages({
     }
   }
   const latest = (id: string) => threads.get(id)?.at(-1);
+  const unread = (id: string) => (threads.get(id) ?? []).filter(
+    (message) => isUnreadMessage(message, contractor ? "contractor" : "owner", user?.id),
+  );
   contacts.sort((a, b) =>
     (latest(b.id)?.createdAt || "").localeCompare(
       latest(a.id)?.createdAt || "",
@@ -168,6 +178,12 @@ export function Messages({
   const relatedRequests = profile ? requestsFor(profile.id) : [];
   const messages = active ? threads.get(active.id) || [] : [];
   const last = messages.at(-1);
+  const unreadKey = active && requested === active.id
+    ? JSON.stringify(unread(active.id).slice(0, 250).map(({ id }) => id))
+    : "[]";
+  useEffect(() => {
+    if (unreadKey !== "[]") send({ type: "readMessages", ids: JSON.parse(unreadKey) });
+  }, [unreadKey]);
   useEffect(() => {
     if (history.current)
       history.current.scrollTop = history.current.scrollHeight;
@@ -177,14 +193,18 @@ export function Messages({
     const text = String(
       new FormData(e.currentTarget).get("message") || "",
     ).trim();
-    if (!text || !active || (contractor && isGuestOwner(active.id))) return;
+    if (!text || !active || !canSend || sending || (contractor && isGuestOwner(active.id))) return;
+    const form = e.currentTarget;
+    setSending(true);
+    setSendError("");
     send({
       type: "message",
       professionalId: contractor ? professionalId : active.id,
       ownerId: contractor ? active.id : undefined,
       text,
-    });
-    e.currentTarget.reset();
+    }, (pending) => void pending.then(() => form.reset()).catch((error: Error) => {
+      setSendError(error.message);
+    }).finally(() => setSending(false)));
   };
   const time = (at: string) =>
     new Date(at).toLocaleTimeString(language, {
@@ -266,6 +286,11 @@ export function Messages({
               <Avatar name={c.name} image={c.image} />
               <span>
                 <strong>{c.name}</strong>
+                {unread(c.id).length > 0 && (
+                  <small className="chat-unread">
+                    {unread(c.id).length} {t("sin leer", "unread")}
+                  </small>
+                )}
                 {!contractor && latest(c.id) && (
                   <time>
                     {new Date(latest(c.id)!.createdAt).toLocaleDateString(
@@ -408,7 +433,7 @@ export function Messages({
                 </p>
               )}
             </div>
-            {contractor && isGuestOwner(active.id) ? (
+            {(!canSend || (contractor && isGuestOwner(active.id))) ? (
               <p className="chat-empty">
                 {t(
                   "Conversación disponible para consulta.",
@@ -450,15 +475,17 @@ export function Messages({
                     </div>
                   </details>
                 )}
+                {sendError && <p role="alert" className="eco-error">{sendError}</p>}
                 <Input
                   name="message"
                   defaultValue={quoteReminder}
                   aria-label={t("Mensaje", "Message")}
                   placeholder={t("Escribe tu mensaje…", "Write your message…")}
                   required
+                  disabled={sending}
                   maxLength={2000}
                 />
-                <Button type="submit" aria-label={t("Enviar", "Send")}>
+                <Button type="submit" disabled={sending} aria-label={t("Enviar", "Send")}>
                   <PiPaperPlaneTilt aria-hidden="true" />
                 </Button>
               </form>

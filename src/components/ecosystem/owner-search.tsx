@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { ContractorBadges } from "@/components/professional-card";
+import { verifiedBadgeKinds } from "@/domain/credentials";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import {
@@ -21,7 +23,6 @@ import {
   initialRanges,
   orderProfessionals,
 } from "@/domain/queries";
-import { parseAreaQuery } from "@/domain/us-area";
 import type { Language } from "@/domain/types";
 import { navigate, type Route } from "@/lib/navigation";
 import { MapViewport } from "./map-viewport";
@@ -80,25 +81,11 @@ export function OwnerSearch({
     navigate(route.path, next);
   }
   const people = useMemo(() => {
-    const filters = filtersFromParams(params),
-      place = filters.city || "",
-      area = parseAreaQuery(place).area;
-    const found = findProfessionals(state, {
-      ...filters,
-      city: area || /^\d{5}$/.test(place) ? "" : place,
-      usArea: area,
-    }).filter((p) => {
-      if (/^\d{5}$/.test(place) && p.postalCode !== place) return false;
-      return ["license", "insurance"].every(
-        (key) =>
-          !params.has(key) ||
-          p.credentials.some(
-            (c) =>
-              c.status === "verified" &&
-              (key === "license" ? /licen/i : /insurance|seguro/i).test(
-                c.name.en + " " + c.name.es,
-              ),
-          ),
+    const filters = filtersFromParams(params);
+    const found = findProfessionals(state, filters).filter((p) => {
+      const verified = p.verifiedBadgeKinds ?? verifiedBadgeKinds(p.credentials);
+      return (["license", "insurance"] as const).every(
+        (key) => !params.has(key) || verified.includes(key),
       );
     });
     return orderProfessionals(found, params.get("sort"), language);
@@ -263,6 +250,7 @@ export function OwnerSearch({
                 {view === "cards" && <img loading="lazy" src={p.img} alt="" />}
                 <div className="os-details">
                   <h3>{p.name}</h3>
+                  <ContractorBadges person={p} language={language} />
                   {p.credentials.some((c) => c.status === "verified") && (
                     <small className="os-verified">
                       <PiSealCheckFill />

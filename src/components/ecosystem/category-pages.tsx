@@ -1,4 +1,4 @@
-import { ServicesDiscovery } from "./service-page";
+import { CatalogCoverage, CategorySubcategoryLinks } from "./catalog-coverage";
 import { CatalogProjectCta } from "./catalog-project-cta";
 import { useState } from "react";
 import {
@@ -28,6 +28,7 @@ import { BlurFade } from "@/components/ui/blur-fade";
 import { Empty, copy } from "./primitives";
 import { Missing } from "./public-pages";
 import { ServiceGuideCard } from "./service-guide";
+import { CredentialOverview } from "@/components/credential-overview";
 
 export const categoryHref = (id: string, subcategory?: string) =>
   `#/categories/${id}${subcategory ? `/${subcategory}` : ""}`;
@@ -91,17 +92,9 @@ export function CategoryPages({
       (!area || serviceInSubcategory(service, area.id)),
   );
   const context = area && (area.when ?? subcategoryWhen(area.id));
-  const serviceId = route.params.get("service");
-  const filterCategory = category?.id || route.params.get("category");
-  const filterArea = area?.id || route.params.get("subcategory");
-  const activeService = services.find(
-    (service) => service.id === serviceId &&
-      (!filterCategory || serviceInCategory(service, filterCategory)) &&
-      (!filterArea || serviceInSubcategory(service, filterArea)),
-  );
   return (
     <div
-      className="space-y-9 pb-10 md:space-y-12"
+      className="services-catalog space-y-9 pb-10 md:space-y-12"
       data-category-page={area?.id || category?.id || "index"}
     >
       <nav
@@ -144,40 +137,27 @@ export function CategoryPages({
         )}
       </nav>
 
-      <h1 className="text-[clamp(2rem,4vw,3.5rem)] leading-[1.15] font-bold tracking-[-0.04em] text-balance">
-        {title}
-      </h1>
-      <ServicesDiscovery
-        language={language}
-        serviceId={activeService?.id}
-        scope={category && { categoryId: category.id, subcategoryId: area?.id }}
-      />
+      <div className="services-heading">
+        <h1 className="text-[clamp(2rem,4vw,3.5rem)] leading-[1.15] font-bold tracking-[-0.04em] text-balance">
+          {title}
+        </h1>
+        {!category && <p className="services-heading-description">{description}</p>}
+      </div>
 
-      <BlurFade key={route.path} duration={0.25} blur="2px">
+      {category && <BlurFade key={route.path} duration={0.25} blur="2px">
         <header
-          className={
-            category
-              ? "grid items-center gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14"
-              : "max-w-3xl"
-          }
+          className="grid items-center gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14"
         >
           <div>
             <p className="mb-4 text-xs font-semibold text-primary">
-              {category
-                ? t(
-                    area ? "CONOCE ESTA SUBCATEGORÍA" : "CONOCE ESTA CATEGORÍA",
-                    area ? "ABOUT THIS SUBCATEGORY" : "ABOUT THIS CATEGORY",
-                  )
-                : t(
-                    "EL OFICIO CORRECTO PARA TU PROYECTO",
-                    "THE RIGHT TRADE FOR YOUR PROJECT",
-                  )}
+              {t(
+                area ? "CONOCE ESTA SUBCATEGORÍA" : "CONOCE ESTA CATEGORÍA",
+                area ? "ABOUT THIS SUBCATEGORY" : "ABOUT THIS CATEGORY",
+              )}
             </p>
-            {category && (
-              <h2 className="mt-6 text-base font-semibold text-neutral-800">
-                {t("¿En qué consiste?", "What does it involve?")}
-              </h2>
-            )}
+            <h2 className="mt-6 text-base font-semibold text-neutral-800">
+              {t("¿En qué consiste?", "What does it involve?")}
+            </h2>
             <p
               className="mt-3 max-w-2xl text-base leading-8 text-neutral-600"
               data-category-concept
@@ -185,11 +165,8 @@ export function CategoryPages({
               {description}
             </p>
             <p className="mt-5 text-sm text-neutral-500 tabular-nums">
-              {category
-                ? `${area ? "" : `${areas.length} ${t("subcategorías", "subcategories")} · `}${selectedServices.length} ${t("servicios", "services")}`
-                : `${categories.length} ${t("categorías", "categories")} · ${subcategories.length} ${t("subcategorías", "subcategories")}`}
+              {`${area ? "" : `${areas.length} ${t("subcategorías", "subcategories")} · `}${selectedServices.length} ${t("servicios", "services")}`}
             </p>
-            {category && (
               <Button asChild className="mt-7 h-11 rounded-lg">
                 <a
                   href={`#/professionals?${new URLSearchParams({ category: category.id, ...(area ? { subcategory: area.id } : {}) })}`}
@@ -201,10 +178,8 @@ export function CategoryPages({
                   <PiArrowUpRight aria-hidden="true" />
                 </a>
               </Button>
-            )}
           </div>
-          {category && (
-            <img
+          <img
               src={area?.image || category.image}
               alt={title}
               width={752}
@@ -212,9 +187,8 @@ export function CategoryPages({
               fetchPriority="high"
               className="aspect-[4/3] w-full rounded-3xl object-cover lg:max-h-96"
             />
-          )}
         </header>
-      </BlurFade>
+      </BlurFade>}
 
       {!category ? (
         <section
@@ -248,12 +222,13 @@ export function CategoryPages({
           </div>
           <div className="home-category-grid">
             {visible.map((category) => (
-              <div key={category.id} data-category-summary={category.id}>
+              <div key={category.id} className="services-category-card" data-category-summary={category.id}>
                 <ServiceBox
                   icon={categoryIcon(category.id)}
                   name={category.name[language]}
                   href={categoryHref(category.id)}
                 />
+                <CategorySubcategoryLinks category={category.id} language={language} />
               </div>
             ))}
           </div>
@@ -419,6 +394,8 @@ export function CategoryPages({
           </a>
         </>
       )}
+      {!category && <CredentialOverview language={language} />}
+      <CatalogCoverage route={route} language={language} category={category?.id} subcategory={area?.id} />
     </div>
   );
 }

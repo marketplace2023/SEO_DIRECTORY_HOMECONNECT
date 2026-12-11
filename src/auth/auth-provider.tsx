@@ -12,14 +12,17 @@ import {
   loginAccount,
   readToken,
   registerAccount,
+  redeemContractorHandoff,
   saveToken,
 } from "./auth-client";
-import type { AuthUser, RegisterInput } from "./types";
+import type { AuthResult, AuthUser, RegisterInput } from "./types";
+import { portalHref } from "@/lib/portals";
 type Auth = {
   user: AuthUser | null;
   checking: boolean;
-  login: (email: string, password: string, code?: string) => Promise<void>;
-  register: (input: Omit<RegisterInput, "role">) => Promise<void>;
+  login: (email: string, password: string, code?: string, next?: string) => Promise<void>;
+  register: (input: Omit<RegisterInput, "role">, role?: RegisterInput["role"], next?: string) => Promise<void>;
+  completeHandoff: (handoff: string) => Promise<void>;
   logout: () => Promise<void>;
   closeAccount: (password: string, code?: string) => Promise<void>;
   refresh: () => Promise<void>;
@@ -36,7 +39,16 @@ export function AuthProvider({
   const [checking, setChecking] = useState(true);
   useEffect(() => {
     let active = true;
+    let retry: number | undefined;
     async function restore() {
+      window.clearTimeout(retry);
+      retry = undefined;
+      const token = readToken();
+      if (!token) {
+        setUser(null);
+        setChecking(false);
+        return;
+      }
       setChecking(true);
       try {
         const { user } = await loadAccount();
@@ -44,15 +56,19 @@ export function AuthProvider({
           user.role !== (application === "web" ? "owner" : application) &&
           !(application === "admin" && user.role === "seo")
         )
-          throw Error("Wrong application");
-        if (active) setUser(user);
-      } catch {
-        if (active) {
+          throw Object.assign(Error("Wrong application"), { status: 403 });
+        if (active && token === readToken()) setUser(user);
+      } catch (error) {
+        if (!active || token !== readToken()) return;
+        const { status } = error as { status?: number };
+        if (status === 401 || status === 403) {
           saveToken("");
           setUser(null);
+        } else {
+          retry = window.setTimeout(() => void restore(), 3000);
         }
       } finally {
-        if (active) setChecking(false);
+        if (active && (!readToken() || (token === readToken() && retry === undefined))) setChecking(false);
       }
     }
     if (readToken()) void restore();
@@ -63,22 +79,26 @@ export function AuthProvider({
     window.addEventListener("storage", onStorage);
     return () => {
       active = false;
+      window.clearTimeout(retry);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
-  const memberId = user?.team || user?.platformAccess ? user.id : undefined;
+  const accountId = user?.id;
+  const refreshInterval = user?.team || user?.platformAccess ? 10000 : 30000;
   useEffect(() => {
-    if (!memberId) return;
+    if (!accountId) return;
     let active = true;
     let pending = false;
     const refreshAccess = async () => {
       if (pending) return;
       pending = true;
+      const token = readToken();
       try {
         const { user: current } = await loadAccount();
-        if (active) setUser((previous) => previous?.id === memberId && JSON.stringify(previous) !== JSON.stringify(current) ? current : previous);
+        if (active && token === readToken())
+          setUser((previous) => previous?.id === accountId && JSON.stringify(previous) !== JSON.stringify(current) ? current : previous);
       } catch (error) {
-        if (active && (error as { status?: number }).status === 401) {
+        if (active && token === readToken() && (error as { status?: number }).status === 401) {
           saveToken("");
           setUser(null);
         }
@@ -86,14 +106,24 @@ export function AuthProvider({
         pending = false;
       }
     };
-    const timer = window.setInterval(() => void refreshAccess(), 10000);
+    const timer = window.setInterval(() => void refreshAccess(), refreshInterval);
     window.addEventListener("focus", refreshAccess);
     return () => {
       active = false;
       clearInterval(timer);
       window.removeEventListener("focus", refreshAccess);
     };
-  }, [application, memberId]);
+  }, [application, accountId, refreshInterval]);
+  function accept(result: AuthResult, next = "") {
+    if ("handoff" in result) {
+      const params = new URLSearchParams({ handoff: result.handoff });
+      if (/^\/workspace\/contractor(?:[/?]|$)/.test(next)) params.set("next", next);
+      window.location.replace(portalHref("contractor", "/login?" + params));
+      return;
+    }
+    saveToken(result.token);
+    setUser(result.user);
+  }
   return (
     <Context.Provider
       value={{
@@ -105,29 +135,29 @@ export function AuthProvider({
             const { user: current } = await loadAccount();
             if (token === readToken()) setUser(current);
           } catch (error) {
-            if ((user?.team || user?.platformAccess) && token === readToken() && (error as { status?: number }).status === 401) {
+            if (token === readToken() && (error as { status?: number }).status === 401) {
               saveToken("");
               setUser(null);
             }
             throw error;
           }
         },
-        login: async (email, password, code) => {
-          const session = await loginAccount(email, password, application, code);
-          saveToken(session.token);
-          setUser(session.user);
+        login: async (email, password, code, next) => {
+          accept(await loginAccount(email, password, application === "web" ? "public" : application, code), next);
         },
-        register: async (input) => {
+        register: async (input, role, next) => {
           if (application === "admin")
             throw Error(
               "Las cuentas administrativas requieren una invitación.",
             );
-          const session = await registerAccount({
+          accept(await registerAccount({
             ...input,
-            role: application === "contractor" ? "contractor" : "owner",
-          });
-          saveToken(session.token);
-          setUser(session.user);
+            role: application === "contractor" ? "contractor" : (role ?? "owner"),
+          }, application === "web"), next);
+        },
+        completeHandoff: async (handoff) => {
+          if (application !== "contractor") throw Error("El acceso corresponde al portal profesional.");
+          accept(await redeemContractorHandoff(handoff));
         },
         closeAccount: async (password, code) => {
           await authRequest("close", { password, code });

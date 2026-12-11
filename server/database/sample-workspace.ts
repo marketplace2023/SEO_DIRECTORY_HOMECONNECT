@@ -17,6 +17,7 @@ import type {
   Credential,
   CredentialReviewRecord,
 } from "../../src/domain/credentials";
+import { verificationBadgeKinds, verificationBadgeNames } from "../../src/domain/credentials";
 import type {
   SeoAudit,
   SeoContent,
@@ -123,6 +124,103 @@ export async function seedVerificationBadgeSamples(
         name: filename, mime: "application/pdf", size, createdAt: revision,
       })],
     );
+    await tx.query(
+      "INSERT INTO ir_config_parameter(namespace,id,data) VALUES($1,$2,'true'::jsonb)",
+      [namespace, key],
+    );
+  });
+  return next;
+}
+
+export async function seedPublicVerificationBadgeSamples(
+  db: Database,
+  namespace: string,
+  state: DemoState,
+  uploads: string,
+) {
+  if (process.env.NODE_ENV === "production" || namespace !== "default") return state;
+  const key = "demo:public-verification-badges:v1";
+  const { rows } = await db.sql.query(
+    "SELECT 1 FROM ir_config_parameter WHERE namespace=$1 AND id=$2",
+    [namespace, key],
+  );
+  if (rows.length) return state;
+
+  const examples = [
+    ["demo-public-taller-doral", 1],
+    ["demo-public-acabados-gables", 2],
+    ["demo-gwinnett", 3],
+  ] as const;
+  const additions = examples.flatMap(([professionalId, count], index) => {
+    const person = state.professionals.find(({ id, publication }) =>
+      id === professionalId && publication === "published",
+    );
+    if (!person) return [];
+    return verificationBadgeKinds.slice(0, count).flatMap((kind, position) => {
+      const id = "sample-public-" + kind;
+      if (person.credentials.some((document) => document.id === id || document.details?.kind === kind)) return [];
+      const number = index * verificationBadgeKinds.length + position;
+      const label = verificationBadgeNames[kind];
+      const document: Credential = {
+        id,
+        name: { es: label.es + " · muestra", en: label.en + " · sample" },
+        reference: "INSIGNIA-MUE-" + (number + 1),
+        status: "verified",
+        note: "Validación ficticia para la demostración.",
+        review: { decision: "approve", at: sampleAt(-2) },
+        details: {
+          kind,
+          issuer: "Entidad ficticia",
+          issuedOn: sampleDay(-30),
+          expiresOn: kind === "business-registration" ? undefined : sampleDay(365),
+          fileId: sampleId(1600 + number),
+          revision: sampleAt(-3),
+        },
+      };
+      return [{ person, document, reviewId: sampleId(1620 + number) }];
+    });
+  });
+  const next = {
+    ...state,
+    professionals: state.professionals.map((person) => {
+      const documents = additions.filter((row) => row.person.id === person.id).map((row) => row.document);
+      return documents.length ? { ...person, credentials: [...person.credentials, ...documents] } : person;
+    }),
+  };
+  if (additions.length) await mkdir(uploads, { recursive: true });
+  const files = await Promise.all(additions.map(async ({ person, document, reviewId }) => {
+    const { fileId, revision } = document.details!;
+    const name = document.name.es + ".pdf";
+    const size = await writeSamplePdf(uploads, fileId, name);
+    return { person, document, reviewId, fileId, revision, name, size };
+  }));
+  await db.saveState(namespace, next, async (tx) => {
+    for (const { person, document, reviewId, fileId, name, revision, size } of files) {
+      await tx.query(
+        "INSERT INTO ir_attachment(namespace,id,data) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+        [namespace, fileId, JSON.stringify({
+          id: fileId, ownerId: sampleAdmin, targetId: person.id, purpose: "credential",
+          name, mime: "application/pdf", size, createdAt: revision,
+        })],
+      );
+      const verification: CredentialReviewRecord = {
+        id: reviewId,
+        professionalId: person.id,
+        professional: person.name,
+        credentialId: document.id,
+        title: document.name.es,
+        reference: document.reference,
+        revision,
+        decision: "approve",
+        at: document.review!.at,
+        reviewer: "Administración de muestra",
+        note: document.note,
+      };
+      await tx.query(
+        "INSERT INTO credential_review_log(namespace,id,professional_id,reviewed_at,data) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
+        [namespace, reviewId, person.id, verification.at, JSON.stringify(verification)],
+      );
+    }
     await tx.query(
       "INSERT INTO ir_config_parameter(namespace,id,data) VALUES($1,$2,'true'::jsonb)",
       [namespace, key],

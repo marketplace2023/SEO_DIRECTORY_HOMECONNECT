@@ -1,4 +1,4 @@
-import { isUsProfessional } from "@/domain/us-area";
+import { isMarketplaceProfessional } from "@/domain/us-area";
 import {
   useEffect,
   useId,
@@ -38,7 +38,8 @@ export function SearchBar({
   onCity,
   onCountry,
   onSearch,
-}: SearchBarProps) {
+  compact = false,
+}: SearchBarProps & { compact?: boolean }) {
   const es = language === "es";
   const { state } = useStore();
   const id = useId();
@@ -92,7 +93,7 @@ export function SearchBar({
       ...state.professionals
         .filter(
           (person) =>
-            person.publication === "published" && isUsProfessional(person),
+            person.publication === "published" && isMarketplaceProfessional(person),
         )
         .map((person) => ({
           label: person.name,
@@ -187,7 +188,7 @@ export function SearchBar({
           .filter(
             (person) =>
               person.publication === "published" &&
-              isUsProfessional(person) &&
+              isMarketplaceProfessional(person) &&
               professionalLocations[person.id],
           )
           .map((person) => ({
@@ -274,7 +275,7 @@ export function SearchBar({
       <div className="search-service search-input-group">
         <PiMagnifyingGlass aria-hidden="true" />
         <div className="search-input-content">
-          <label htmlFor={id + "-service"} className="search-label">
+          <label htmlFor={id + "-service"} className={compact ? "sr-only" : "search-label"}>
             {es ? "¿Qué necesitas?" : "What do you need?"}
           </label>
           <Input
@@ -291,7 +292,7 @@ export function SearchBar({
             }
             value={query}
             placeholder={
-              es
+              compact ? (es ? "¿Qué servicio necesitas?" : "What service do you need?") : es
                 ? "Servicio, especialidad o contratista"
                 : "Service, specialty or contractor"
             }
@@ -361,7 +362,7 @@ export function SearchBar({
       <div className="search-location search-input-group">
         <PiMapPin aria-hidden="true" />
         <div className="search-input-content">
-          <label htmlFor={id + "-location"} className="search-label">
+          <label htmlFor={id + "-location"} className={compact ? "sr-only" : "search-label"}>
             {es ? "¿Dónde?" : "Where?"}
           </label>
           <Input
@@ -379,7 +380,8 @@ export function SearchBar({
             }
             value={locationText}
             placeholder={
-              es ? "Ciudad, estado o país" : "City, state or country"
+              compact ? (es ? "Ciudad o código postal" : "City or ZIP code") :
+                (es ? "Ciudad, estado o país" : "City, state or country")
             }
             onFocus={() => {
               setOpen("location");

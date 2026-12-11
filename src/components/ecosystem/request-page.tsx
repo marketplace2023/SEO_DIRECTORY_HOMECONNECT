@@ -1,4 +1,4 @@
-import { isUsProfessional } from "@/domain/us-area";
+import { isMarketplaceProfessional } from "@/domain/us-area";
 import type { LeadOrigin } from "@/domain/lead-distribution";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/auth/auth-provider";
@@ -46,7 +46,7 @@ export function RequestPage({
     (p) =>
       p.id === route.params.get("professional") &&
       p.publication === "published" &&
-      isUsProfessional(p),
+      isMarketplaceProfessional(p),
   );
   const offers = services.filter((service) => !recipient || recipient.serviceIds.includes(service.id));
   const initial =
@@ -126,6 +126,7 @@ export function RequestPage({
     const campaign = (key: string) => (route.params.get(key) ?? urlParams.get(key) ?? "").trim().toLowerCase();
     let origin: LeadOrigin = recipient ? "profile" : "marketplace";
     if (route.params.get("source") === "directory") origin = "directory";
+    else if (route.params.get("source") === "marketplace") origin = "marketplace";
     else if (campaign("gclid") || ["paid", "cpc", "ppc", "paid_social"].includes(campaign("utm_medium"))) origin = "advertising";
     else if (["google", "gbp", "google_business_profile"].includes(campaign("utm_source"))) origin = "google";
     const value = {

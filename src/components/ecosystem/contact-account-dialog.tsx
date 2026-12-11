@@ -53,6 +53,7 @@ export function ContactAccountDialog({
   const t = copy(language);
   const dialog = useRef<HTMLDialogElement>(null);
   const authParams = new URLSearchParams({ next });
+  const registrationParams = new URLSearchParams({ next, role: "owner" });
   const links = socialPlatforms.map(([key, es, en]) => {
     const url = person?.socialLinks?.[key];
     return {
@@ -128,7 +129,7 @@ export function ContactAccountDialog({
         <div className="contact-account-actions">
           <Button className="contact-account-register" asChild size="lg">
             <a
-              href={`#/register?${authParams}`}
+              href={`#/register?${registrationParams}`}
               onClick={() => {
                 try {
                   sessionStorage.setItem("homeconnect.contact-return", next);

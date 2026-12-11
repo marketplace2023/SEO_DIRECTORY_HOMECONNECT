@@ -3,6 +3,7 @@ import { registrationCounties, usCities, usCounties } from "@/data/us-areas";
 import type { CoverageZip } from "./admin-operations";
 import { normalize, type Professional } from "./types";
 import {
+  cityById,
   matchesUsArea,
   parseAreaQuery,
   professionalState,
@@ -124,9 +125,15 @@ export function resolveTerritory(
   location: string,
   territory?: Territory,
 ): { area?: UsArea; blocked: boolean; cityName?: string } {
-  const parsed = parseAreaQuery(location).area;
-  if (!territory) return { area: parsed, blocked: false };
   const code = location.match(/\b\d{5}\b/)?.[0];
+  const parsed = parseAreaQuery(location).area ?? (code === "30047"
+    ? { state: "GA", county: "gwinnett", city: "lilburn-ga" }
+    : undefined);
+  if (!territory) return {
+    area: parsed,
+    cityName: parsed?.city ? cityById.get(parsed.city)?.[1] : undefined,
+    blocked: false,
+  };
   const zip = code && territory.zips.find((entry) => entry.zip === code);
   const word = (value: string) =>
     normalize(value)

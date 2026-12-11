@@ -33,7 +33,7 @@ export async function recordLogin(
       ? "Administración"
       : application === "contractor"
         ? "Contratista"
-        : "Propietario";
+        : application === "public" ? "Acceso público" : "Propietario";
   const origin =
     address && /^(?:::1|(?:::ffff:)?127\.0\.0\.1)$/.test(address)
       ? "Red local"

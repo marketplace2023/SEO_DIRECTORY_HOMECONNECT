@@ -70,29 +70,8 @@ test("El contratista envía los tres documentos y el administrador aprueba cada 
   const badges = contractorCard.getByRole("list", {
     name: "Insignias de verificación",
   });
-  await expect(badges.locator('[data-verified="false"]')).toHaveCount(3);
-  for (const [kind] of types) {
-    const icon = badges.locator(`[data-credential-kind="${kind}"]`);
-    await expect(icon).toHaveCSS(
-      "mask-image",
-      new RegExp(`/images/credentials/${kind}\\.png`),
-    );
-    await expect(icon).toHaveCSS("color", "rgb(185, 28, 28)");
-  }
-  await expect(badges).toHaveText("");
-  const badgeLabel = publicPage.locator('[data-slot="tooltip-content"]');
-  const registration = badges.getByRole("button", {
-    name: "Registro empresarial · Sin verificar",
-  });
-  await registration.hover();
-  await expect(badgeLabel).toContainText("Registro empresarial · Sin verificar");
-  await publicPage.keyboard.press("Escape");
-  await expect(badgeLabel).toHaveCount(0);
-  await badges
-    .getByRole("button", { name: "Seguro vigente · Sin verificar" })
-    .click();
-  await expect(badgeLabel).toContainText("Seguro vigente · Sin verificar");
-  await publicPage.keyboard.press("Escape");
+  await expect(contractorCard).toBeVisible();
+  await expect(badges).toHaveCount(0);
 
   const admin = await context.newPage();
   await admin.goto(origins.admin + "/#/workspace/admin/overview");
@@ -102,7 +81,7 @@ test("El contratista envía los tres documentos y el administrador aprueba cada 
   });
   const form = page.locator(".lc-editor");
 
-  for (const [kind, label] of types) {
+  for (const [index, [kind, label]] of types.entries()) {
     await page
       .getByRole("button", { name: "Cargar " + label, exact: true })
       .click();
@@ -126,11 +105,8 @@ test("El contratista envía los tres documentos y el administrador aprueba cada 
         exact: true,
       }),
     ).toBeVisible();
-    await expect(
-      badges.getByRole("listitem").filter({
-        has: publicPage.getByRole("button", { name: `${label} · Sin verificar` }),
-      }),
-    ).toHaveAttribute("data-verified", "false");
+    await expect(contractorCard.locator(`[data-credential-kind="${kind}"]`)).toHaveCount(0);
+    await expect(badges.getByRole("listitem")).toHaveCount(index);
 
     await menu.getByLabel("Notificaciones administrativas").click();
     await notices
@@ -154,8 +130,25 @@ test("El contratista envía los tres documentos y el administrador aprueba cada 
       "color",
       "rgb(33, 107, 67)",
     );
+    await expect(badges.locator(`[data-credential-kind="${kind}"]`)).toHaveCSS(
+      "mask-image",
+      new RegExp(`/images/credentials/${kind}\\.png`),
+    );
   }
   await expect(badges.locator('[data-verified="true"]')).toHaveCount(3);
+  await expect(badges).toHaveText("");
+  const badgeLabel = publicPage.locator('[data-slot="tooltip-content"]');
+  await badges.getByRole("button", { name: "Registro empresarial · Verificado" }).hover();
+  await expect(badgeLabel).toContainText("Registro empresarial · Verificado");
+  await publicPage.keyboard.press("Escape");
+  await expect(badgeLabel).toHaveCount(0);
+  await badges.getByRole("button", { name: "Seguro vigente · Verificado" }).click();
+  await expect(badgeLabel).toContainText("Seguro vigente · Verificado");
+  await publicPage.keyboard.press("Escape");
+  const profile = await context.newPage();
+  await profile.goto(origins.web + "/#/professionals/ruiz");
+  await expect(profile.getByRole("list", { name: "Insignias de verificación" }).first()
+    .locator('[data-verified="true"]')).toHaveCount(3);
   await menu.getByLabel("Notificaciones administrativas").click();
   await expect(notices).toHaveCount(0);
 });

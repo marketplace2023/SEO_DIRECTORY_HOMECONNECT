@@ -35,6 +35,7 @@ export const adMeasurement = z
   );
 export type AdMeasurement = z.infer<typeof adMeasurement>;
 export const adDetails = {
+  offer: z.string().trim().max(180).optional(),
   channel: z
     .enum(Object.keys(adChannels) as (keyof typeof adChannels)[])
     .optional(),

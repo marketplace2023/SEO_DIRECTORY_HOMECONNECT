@@ -40,6 +40,7 @@ test("Publicidad segmenta una campaña, registra resultados y retira la publicac
     .getByRole("combobox", { name: "Contratista" })
     .selectOption("ruiz");
   await form.getByRole("combobox", { name: "Canal" }).selectOption("directory");
+  await form.getByLabel("Oferta especial (opcional)").fill("Visita inicial sin costo");
   await form
     .getByRole("combobox", { name: "Zona", exact: true })
     .selectOption("gwinnett");
@@ -67,7 +68,7 @@ test("Publicidad segmenta una campaña, registra resultados y retira la publicac
   };
   expect(await publicAds("30046")).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ title: "Campaña de acabados segmentada" }),
+      expect.objectContaining({ title: "Campaña de acabados segmentada", offer: "Visita inicial sin costo" }),
     ]),
   );
   expect(await publicAds("")).toHaveLength(0);

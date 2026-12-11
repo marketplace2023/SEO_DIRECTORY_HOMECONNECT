@@ -1,4 +1,4 @@
-import { isUsProfessional } from "@/domain/us-area";
+import { isMarketplaceProfessional } from "@/domain/us-area";
 import { PiArrowUpRight, PiTrash } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
 import { useCart } from "@/domain/cart";
@@ -96,7 +96,7 @@ export function CartPage({ language }: { language: Language }) {
               (person) => person.id === id,
             );
             const available =
-              person?.publication === "published" && isUsProfessional(person);
+              person?.publication === "published" && isMarketplaceProfessional(person);
             return (
               <Panel
                 key={id}

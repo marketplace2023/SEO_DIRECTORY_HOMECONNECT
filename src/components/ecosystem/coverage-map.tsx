@@ -1,6 +1,7 @@
 import { MapViewport } from "./map-viewport";
 import { isUsProfessional } from "@/domain/us-area";
 import { ProfessionalFilters } from "./professional-filters";
+import { useMarketplaceOperations } from "@/lib/marketplace-operations";
 import { ProfessionalCard } from "@/components/professional-card";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -207,6 +208,9 @@ export function CoverageMap({
     params.delete("service");
   }
   const filters = filtersFromParams(params);
+  const offersOnly = params.get("offers") === "1";
+  const { ads } = useMarketplaceOperations(filters.city, "directory", offersOnly);
+  const offerIds = new Set(ads.filter(({ offer }) => offer).map(({ professionalId }) => professionalId));
   const [query, setQuery] = useState(params.get("q") || "");
   const [city, setCity] = useState(params.get("city") || "");
   const [selected, setSelected] = useState(params.get("selected") || "");
@@ -298,7 +302,7 @@ export function CoverageMap({
   const baseResults = findProfessionals(state, {
     ...filters,
     bounds: undefined,
-  });
+  }).filter((person) => !offersOnly || offerIds.has(person.id));
   const located = orderProfessionals(
     baseResults,
     params.get("sort"),

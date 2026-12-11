@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ContractorBadges } from "@/components/professional-card";
 import { PiFunnel, PiMapPin, PiStarFill } from "react-icons/pi";
 import {
   categoryName,
@@ -173,6 +174,7 @@ export function ProfileDirectory({ language }: { language: Language }) {
                     <strong>{person.name}</strong>
                     <small>{person.city}</small>
                   </a>
+                  <ContractorBadges person={person} language={language} />
                 </li>
               ))}
             </ul>

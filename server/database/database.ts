@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import { tables, stateTables } from "./tables";
 import { builtInCatalog } from "../../src/data/catalog";
 import { cityLocation } from "../../src/domain/geography";
+import { legacyCoverageNames, serviceCities, serviceCity } from "../../src/domain/service-cities";
+import { normalize } from "../../src/domain/types";
 import { stateSchema, hasValidRelations } from "../../src/domain/schema";
 import type { DemoState } from "../../src/domain/types";
 import type { AuthUser } from "../../src/auth/types";
@@ -43,6 +45,9 @@ export class Database {
       "006_contractor_team",
       "007_credential_reviews",
       "008_security_events",
+      "009_auth_sessions",
+      "010_contractor_service_areas",
+      "011_service_city_catalog",
     ]) {
       const migration = await this.sql.query(
         "SELECT id FROM schema_migration WHERE id=$1",
@@ -57,6 +62,13 @@ export class Database {
         );
     }
     await this.sql.transaction(async (tx) => {
+      await tx.query(
+        `INSERT INTO service_city (id,name,region,country)
+          SELECT value->>'id',value->>'name',value->>'region',value->>'country'
+          FROM jsonb_array_elements($1::jsonb)
+          ON CONFLICT (id) DO UPDATE SET name=excluded.name,region=excluded.region,country=excluded.country`,
+        [JSON.stringify(serviceCities)],
+      );
       await tx.query(
         `INSERT INTO prototype_dataset(namespace,data) VALUES('__catalog__','{}') ON CONFLICT DO NOTHING`,
       );
@@ -111,6 +123,31 @@ export class Database {
         tables.professionals,
         professionals.map(({ credentials, portfolio, ...p }) => p),
         "contractor",
+      );
+      await tx.query(
+        `INSERT INTO contractor_specialty(namespace,contractor_id,specialty_kind,specialty_id,is_primary,position)
+          SELECT $1, row->>'contractor', row->>'kind', row->>'id', (row->>'primary')::boolean, (row->>'position')::integer
+          FROM jsonb_array_elements($2::jsonb) row`,
+        [namespace, JSON.stringify(professionals.flatMap((person) => [
+          ...[person.categoryId, ...(person.secondaryCategoryIds ?? [])].map((id, position) => (
+            { contractor: person.id, kind: "category", id, primary: position === 0, position }
+          )),
+          ...(person.subcategoryIds ?? []).map((id, position) => (
+            { contractor: person.id, kind: "subcategory", id, primary: false, position }
+          )),
+        ]))],
+      );
+      await tx.query(
+        `INSERT INTO contractor_city(namespace,contractor_id,city_id,city_name,catalog_id,position)
+          SELECT $1, row->>'contractor', row->>'id', row->>'name', row->>'catalogId', (row->>'position')::integer
+          FROM jsonb_array_elements($2::jsonb) row ON CONFLICT DO NOTHING`,
+        [namespace, JSON.stringify(professionals.flatMap((person) => [
+          ...(person.coverageCityIds ?? []).flatMap((id) => {
+            const city = serviceCity(id);
+            return city ? [{ id, name: city.name, catalogId: id }] : [];
+          }),
+          ...legacyCoverageNames(person).map((name) => ({ id: "legacy:" + normalize(name.trim()), name, catalogId: null })),
+        ].map((city, position) => ({ ...city, contractor: person.id, position }))))],
       );
       await insert(tables.professionals, rest.team, "team");
       await insert(
@@ -190,6 +227,12 @@ export class Database {
         portfolio = await read(tables.portfolio),
         milestones = await read(tables.milestones),
         favoriteRows = await read(tables.favorites);
+      const specialties = (await this.sql.query<{
+        contractor_id: string; specialty_kind: string; specialty_id: string; is_primary: boolean;
+      }>("SELECT contractor_id,specialty_kind,specialty_id,is_primary FROM contractor_specialty WHERE namespace=$1 ORDER BY position", [dataset.namespace])).rows;
+      const cities = (await this.sql.query<{
+        contractor_id: string; city_name: string; catalog_id: string | null;
+      }>("SELECT contractor_id,city_name,catalog_id FROM contractor_city WHERE namespace=$1 ORDER BY position", [dataset.namespace])).rows;
       const favoritesByOwner: Record<string, string[]> = Object.fromEntries(
         (dataset.data.favoriteOwners || []).map((id: string) => [id, []]),
       );
@@ -204,6 +247,18 @@ export class Database {
         estimating: dataset.data.estimating,
         professionals: people.map((p) => ({
           ...p.data,
+          categoryId: specialties.find((row) => row.contractor_id === p.id && row.is_primary)?.specialty_id ?? p.data.categoryId,
+          secondaryCategoryIds: specialties.filter((row) => row.contractor_id === p.id &&
+            row.specialty_kind === "category" && !row.is_primary).map((row) => row.specialty_id),
+          subcategoryIds: Array.isArray(p.data.subcategoryIds)
+            ? specialties.filter((row) => row.contractor_id === p.id && row.specialty_kind === "subcategory").map((row) => row.specialty_id)
+            : undefined,
+          coverage: cities.some((row) => row.contractor_id === p.id)
+            ? [...new Set(cities.filter((row) => row.contractor_id === p.id).map((row) => row.city_name))]
+            : p.data.coverage,
+          coverageCityIds: Array.isArray(p.data.coverageCityIds)
+            ? cities.flatMap((row) => row.contractor_id === p.id && row.catalog_id ? [row.catalog_id] : [])
+            : undefined,
           credentials: credentials
             .filter((c) => c.parent_id === p.id)
             .map((c) => c.data),

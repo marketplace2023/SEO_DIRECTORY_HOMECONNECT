@@ -6,7 +6,7 @@ import {
 } from "./coverage-network";
 import { isGuestOwner } from "./guest-quotes";
 import type { DemoState, Professional, QuoteRequest } from "./types";
-import { isUsProfessional } from "./us-area";
+import { isMarketplaceProfessional } from "./us-area";
 
 export const leadRulesSchema = z.object({
   mode: z.enum(["manual", "automatic"]),
@@ -77,7 +77,7 @@ export function supportsLead(
 ) {
   return (
     person.publication === "published" &&
-    isUsProfessional(person) &&
+    isMarketplaceProfessional(person) &&
     person.serviceIds.includes(request.serviceId) &&
     coversRequestLocation(
       person,

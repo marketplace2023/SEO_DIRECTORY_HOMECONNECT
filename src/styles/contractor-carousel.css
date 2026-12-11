@@ -1,0 +1,69 @@
+.contractor-carousel {
+  margin-bottom: 16px;
+  border: 1px solid var(--brand-line);
+  border-radius: 14px;
+  background: #f9fcff;
+}
+.contractor-carousel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-radius: 13px 13px 0 0;
+  padding: 9px 12px;
+  color: white;
+  background: linear-gradient(110deg, var(--brand-navy-deep), var(--brand-navy));
+}
+.contractor-carousel-heading > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.contractor-carousel-heading h2 {
+  font-weight: 800;
+  font-size: 1.12rem;
+}
+.contractor-carousel-icon {
+  box-sizing: content-box;
+  flex: none;
+  padding: 7px;
+  border-radius: 50%;
+  background: white;
+  color: var(--brand-orange-ink);
+}
+.contractor-carousel-heading p {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.contractor-carousel-controls {
+  display: flex;
+  gap: 6px;
+}
+.contractor-carousel-heading button {
+  padding: 5px;
+  border: 1px solid var(--brand-line);
+  border-radius: 50%;
+  background: white;
+  color: var(--brand-navy-deep);
+}
+.contractor-carousel-heading button:last-child {
+  background: var(--brand-orange-action);
+  color: var(--brand-on-orange);
+}
+.contractor-carousel-heading button:disabled {
+  opacity: 0.4;
+}
+.contractor-carousel-track {
+  --sponsor-gap: 14px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max(152px, calc((100% - 3 * var(--sponsor-gap)) / 4));
+  gap: var(--sponsor-gap);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  scroll-padding-inline: 12px;
+  scrollbar-width: none;
+  padding: 12px;
+}

@@ -1,4 +1,4 @@
-import { isUsProfessional } from "@/domain/us-area";
+import { isMarketplaceProfessional } from "@/domain/us-area";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   PiArrowLeft,
@@ -31,8 +31,7 @@ import { MapSurface } from "@/components/ecosystem/map-surface";
 import { LoadBoundary } from "@/components/load-boundary";
 import { AuthProvider, useAuth } from "@/auth/auth-provider";
 import { RequireAccount } from "@/auth/require-account";
-import { LoginPage } from "@/modules/auth/login-page";
-import { RegisterPage } from "@/modules/auth/register-page";
+import { AccountPage } from "@/modules/auth/account-page";
 import { EmailPage, VerificationNotice } from "@/auth/email-pages";
 import "@/styles/ecosystem.css";
 import "@/styles/yelp-theme.css";
@@ -40,7 +39,9 @@ import "@/styles/portals.css";
 import "@/styles/discovery.css";
 import "@/styles/us-area.css";
 import "@/styles/search.css";
-import { searchParams } from "@/domain/search";
+import { queryCategory, searchParams } from "@/domain/search";
+import { cityLabel, countyById, stateLabel } from "@/domain/us-area";
+import { territoryCityName } from "@/domain/coverage-network";
 import { mostRequestedProfessionals } from "@/domain/queries";
 import { CartProvider } from "@/domain/cart";
 import {
@@ -97,23 +98,61 @@ function Loading() {
 export default function App() {
   return (
     <AuthProvider application="web">
-      <StoreProvider>
-        <CartProvider>
-          <Ecosystem />
-        </CartProvider>
-      </StoreProvider>
+      <MarketplaceSession />
     </AuthProvider>
+  );
+}
+function MarketplaceSession() {
+  const { user } = useAuth();
+  return (
+    <StoreProvider key={user?.id ?? "visitor"}>
+      <CartProvider>
+        <Ecosystem />
+      </CartProvider>
+    </StoreProvider>
   );
 }
 function Ecosystem() {
   const route = useRoute();
   const { user, checking } = useAuth();
   const { state, role, setRole, storageError, syncError } = useStore();
-  const [language, setLanguage] = useState<Language>("es");
-  useEffect(()=>{if(user?.settings?.language)setLanguage(user.settings.language)},[user?.id,user?.settings?.language]);
+  const [selectedLanguage, setSelectedLanguage] = useState<Language | undefined>(() => {
+    try {
+      const saved = sessionStorage.getItem("homeconnect.marketplace.language");
+      if (saved === "es" || saved === "en") return saved;
+    } catch {
+      return undefined;
+    }
+  });
+  const language = selectedLanguage ?? user?.settings?.language ?? "es";
+  const setLanguage = (value: Language) => {
+    setSelectedLanguage(value);
+    try {
+      sessionStorage.setItem("homeconnect.marketplace.language", value);
+    } catch {
+      // The language still applies for the current page.
+    }
+  };
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [country, setCountry] = useState("");
+  const isDirectory = route.path === "/professionals";
+  const isServicesCatalog = /^\/(?:categories|catalog|services)(?:\/|$)/.test(route.path);
+  const compactHeader = route.path === "/" || isDirectory || isServicesCatalog;
+  const searchKey = route.params.toString();
+  const areaCity = route.params.get("areaCity");
+  const areaState = route.params.get("state");
+  const areaCounty = route.params.get("county");
+  const directoryLocation = route.params.get("city") || (areaCity
+    ? (territoryCityName(state.territory, areaCity) ?? cityLabel(areaCity, language))
+    : areaCounty ? (countyById.get(areaCounty) ?? areaCounty)
+    : areaState ? stateLabel(areaState, language) : "");
+  useEffect(() => {
+    if (!isDirectory) return;
+    setQuery(new URLSearchParams(searchKey).get("q") || "");
+    setCity(directoryLocation);
+    setCountry(new URLSearchParams(searchKey).get("country") || "");
+  }, [isDirectory, searchKey, directoryLocation]);
   const t = copy(language);
   const parts = route.path.split("/").filter(Boolean);
   const workspaceRole =
@@ -179,7 +218,24 @@ function Ecosystem() {
     onCity: setCity,
     onCountry: setCountry,
     onSearch: () => {
-      navigate("/professionals", searchParams(query, city, country));
+      const next = searchParams(query, city, country);
+      const trade = queryCategory(next.get("q") || "");
+      if (!isDirectory) {
+        if (trade) next.set("category", trade);
+        navigate("/professionals", next);
+        return;
+      }
+      const params = new URLSearchParams(route.params);
+      if (query !== (params.get("q") || "")) {
+        for (const key of ["category", "subcategory", "service"]) params.delete(key);
+        if (trade) next.set("category", trade);
+      }
+      if (city !== directoryLocation || country !== (route.params.get("country") || "")) {
+        for (const key of ["city", "country", "us", "state", "county", "areaCity", "region", "bounds", "radius"]) params.delete(key);
+      }
+      params.delete("q");
+      for (const [key, value] of next) params.set(key, value);
+      navigate("/professionals", params);
     },
   };
   const people = mostRequestedProfessionals(state);
@@ -215,7 +271,7 @@ function Ecosystem() {
         />
       );
     if (parts[0] === "services" && parts.length === 2)
-      return <ServicePage id={parts[1]} language={language} />;
+      return <ServicePage id={parts[1]} language={language} route={route} />;
     const quote = route.path === "/quote";
     const message = route.path === "/workspace/owner/messages";
     if ((quote || message) && checking) return <Loading />;
@@ -226,7 +282,7 @@ function Ecosystem() {
         (person) =>
           person.id === params.get("professional") &&
           person.publication === "published" &&
-          isUsProfessional(person),
+          isMarketplaceProfessional(person),
       );
       const next = route.path + (params.size ? "?" + params : "");
       return (
@@ -263,8 +319,8 @@ function Ecosystem() {
       return <AreaExplorer route={route} language={language} />;
     return <Missing language={language} />;
   };
-  if (route.path === "/login") return <LoginPage />;
-  if (route.path === "/register") return <RegisterPage />;
+  if (route.path === "/login" || route.path === "/register")
+    return <AccountPage mode={route.path === "/register" ? "register" : "login"} />;
   if (
     ["/verify-email", "/forgot-password", "/reset-password"].includes(
       route.path,
@@ -273,7 +329,7 @@ function Ecosystem() {
     return (
       <EmailPage
         mode={route.path.slice(1) as "verify-email"}
-        application="web"
+        application={route.path === "/forgot-password" ? "public" : "web"}
       />
     );
   return (
@@ -290,34 +346,16 @@ function Ecosystem() {
         {t("Saltar al contenido", "Skip to content")}
       </a>
       <SiteHeader
-        search={route.path === "/" ? search : undefined}
+        search={compactHeader ? search : undefined}
         language={language}
         onLanguage={setLanguage}
         path={route.path}
         onNavigate={navigate}
       />
-      <EnvironmentAccess language={language} path={route.path} />
-      <div className="ecosystem-strip site-container">
-        <button onClick={() => navigate("/catalog")}>
-          {t("Catálogo de servicios", "Service catalog")}
-          <PiArrowUpRight />
-        </button>
-        <button onClick={() => navigate("/coverage")}>
-          <PiGlobeHemisphereWest />
-          {t("Cobertura", "Coverage")}
-        </button>
-        <button onClick={() => navigate("/areas")}>
-          <PiGlobeHemisphereWest />
-          {t("Mapa de zonas", "Area map")}
-        </button>
-        <button onClick={() => navigate("/resources")}>
-          <PiBookOpen />
-          {t("Guías y recursos", "Guides and resources")}
-        </button>
-        <span>
-          {t("Ecosistema de demostración", "Demonstration ecosystem")}
-        </span>
-      </div>
+      {!compactHeader && <>
+        <EnvironmentAccess language={language} path={route.path} />
+        <EcosystemLinks language={language} />
+      </>}
       {storageError && (
         <p role="alert" className="site-container eco-error">
           {t(
@@ -372,12 +410,40 @@ function Ecosystem() {
           </Suspense>
         </LoadBoundary>
       </main>
+      {compactHeader && <>
+        <EnvironmentAccess language={language} path={route.path} />
+        <EcosystemLinks language={language} />
+      </>}
       <SiteFooter
         language={language}
         onLanguage={setLanguage}
         onNavigate={navigate}
       />
     </>
+  );
+}
+function EcosystemLinks({ language }: { language: Language }) {
+  const es = language === "es";
+  return (
+    <div className="ecosystem-strip site-container">
+      <button onClick={() => navigate("/catalog")}>
+        {es ? "Catálogo de servicios" : "Service catalog"}
+        <PiArrowUpRight />
+      </button>
+      <button onClick={() => navigate("/coverage")}>
+        <PiGlobeHemisphereWest />
+        {es ? "Cobertura" : "Coverage"}
+      </button>
+      <button onClick={() => navigate("/areas")}>
+        <PiGlobeHemisphereWest />
+        {es ? "Mapa de zonas" : "Area map"}
+      </button>
+      <button onClick={() => navigate("/resources")}>
+        <PiBookOpen />
+        {es ? "Guías y recursos" : "Guides and resources"}
+      </button>
+      <span>{es ? "Ecosistema de demostración" : "Demonstration ecosystem"}</span>
+    </div>
   );
 }
 function CoveragePage({ language }: { language: Language }) {

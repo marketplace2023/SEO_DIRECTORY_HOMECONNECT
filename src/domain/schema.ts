@@ -9,7 +9,8 @@ import { projectPlan, projectUpdate } from "./project-tracking";
 import type { DemoState } from "./types";
 import { territorySchema } from "./coverage-network";
 import { credentialAlertWindow, credentialDetails, credentialReview, verificationBadgeKinds } from "./credentials";
-import { categories, services } from "@/data/catalog";
+import { services } from "@/data/catalog";
+import { validSpecialties } from "./professional-specialties";
 const text = z.string();
 const localized = z.object({ es: text, en: text });
 const credential = z.object({
@@ -51,13 +52,7 @@ export function hasValidRelations(state: DemoState, allowEmptyDirectory = false)
     ].every(unique) &&
     state.professionals.every(
       (person) =>
-        categories.some((category) => category.id === person.categoryId) &&
-        person.serviceIds.every((id) =>
-          services.some(
-            (service) =>
-              service.id === id && service.categoryId === person.categoryId,
-          ),
-        ) &&
+        validSpecialties(person) &&
         unique(person.credentials) &&
         unique(person.portfolio),
     ) &&
@@ -140,10 +135,13 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       company: privateCompany.optional(),
       suspension: z.object({ reason: text, at: z.iso.datetime(), until: z.iso.datetime().optional() }).optional(),
       serviceIds: z.array(text),
+      secondaryCategoryIds: z.array(text).optional(),
+      subcategoryIds: z.array(text).optional(),
       city: text,
       region: text,
       country: text,
       coverage: z.array(text),
+      coverageCityIds: z.array(text).optional(),
       location: z
         .object({
           latitude: z.number().min(-90).max(90),
@@ -252,6 +250,7 @@ export const stateSchema: z.ZodType<DemoState> = z.object({
       id: text,
       professionalId: text,
       ownerName: text.optional(),
+      readBy: z.array(text).optional(),
       sender: z.enum(["owner", "contractor"]),
       ownerId: text.optional(),
       reviewProjectId: text.optional(),

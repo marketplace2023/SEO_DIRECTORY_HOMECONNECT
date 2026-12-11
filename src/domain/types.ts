@@ -66,11 +66,14 @@ export type Professional = {
   postalCode?: string;
   serviceAreaBusiness?: boolean;
   categoryId: string;
+  secondaryCategoryIds?: string[];
+  subcategoryIds?: string[];
   serviceIds: string[];
   city: string;
   region: string;
   country: string;
   coverage: string[];
+  coverageCityIds?: string[];
   location?: {
     latitude: number;
     longitude: number;
@@ -152,6 +155,7 @@ export type Project = {
   updates?: import("./project-tracking").ProjectUpdate[];
 };
 export type Message = {
+  readBy?: string[];
   ownerName?: string;
   id: string;
   professionalId: string;

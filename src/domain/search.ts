@@ -1,10 +1,13 @@
 import {
   publicCategories as categories,
+  publicSubcategories as subcategories,
   publicServices as services,
 } from "@/data/catalog";
 import { usCities, usStates, usCounties } from "@/data/us-areas";
 import { normalize, type Professional } from "./types";
 import { parseAreaQuery, usAreaParams, stateByCode } from "./us-area";
+import { professionalCategories, professionalSubcategories } from "./professional-specialties";
+import { legacyCoverageNames, serviceCities } from "./service-cities";
 
 const terms = (value: string) =>
   normalize(value)
@@ -88,7 +91,9 @@ export function matchesSearch(person: Professional, query: string) {
   const offered = services.filter((service) =>
     person.serviceIds.includes(service.id),
   );
-  const category = categories.find((item) => item.id === person.categoryId);
+  const selected = professionalCategories(person);
+  const specialties = categories.filter((item) => selected.includes(item.id));
+  const selectedAreas = professionalSubcategories(person);
   const searchable = terms(
     [
       person.name,
@@ -96,15 +101,15 @@ export function matchesSearch(person: Professional, query: string) {
       person.region,
       person.country,
       ...person.coverage,
-      category?.name.es,
-      category?.name.en,
+      ...specialties.flatMap(({ name }) => [name.es, name.en]),
+      ...subcategories.filter(({ id }) => selectedAreas.includes(id)).flatMap(({ name }) => [name.es, name.en]),
       ...offered.flatMap((service) => [service.name.es, service.name.en]),
     ].join(" "),
   );
   const serviceQuery = parseAreaQuery(query).service;
   if (!serviceQuery || searchable.includes(terms(serviceQuery))) return true;
   const inferred = queryCategory(serviceQuery);
-  return inferred ? person.categoryId === inferred : false;
+  return inferred ? selected.includes(inferred) : false;
 }
 
 export type LocationOption = { city: string; country: string; label: string };
@@ -113,7 +118,10 @@ export function searchLocations(people: Professional[], language: "es" | "en") {
   for (const person of people.filter(
     (person) => person.publication === "published",
   )) {
-    for (const city of new Set([person.city, ...person.coverage]))
+    const names = person.coverageCityIds
+      ? legacyCoverageNames(person)
+      : [person.city, ...person.coverage];
+    for (const city of new Set(names))
       options.push({
         city,
         country: person.country,
@@ -134,6 +142,13 @@ export function searchLocations(people: Professional[], language: "es" | "en") {
       country: "Estados Unidos",
       label: `${language === "es" ? es : en}, ${state}, ${language === "es" ? "Estados Unidos" : "United States"}`,
     });
+  for (const city of serviceCities.filter((option) => option.country !== "United States")) {
+    options.push({
+      city: city.name,
+      country: city.country,
+      label: [...new Set([city.name, city.region, language === "en" ? countryTranslations[city.country] ?? city.country : city.country])].join(", "),
+    });
+  }
   for (const [code, en, es] of usStates)
     options.push({
       city: en,
@@ -184,6 +199,11 @@ export function searchParams(query: string, location: string, country: string) {
     (!location.trim() && !country ? parsed.area : undefined);
   const service = parsed.area ? parsed.service : query.trim();
   if (service) params.set("q", service);
+  const zip = location.match(/\b\d{5}\b/)?.[0];
+  if (zip && (!country || country === "Estados Unidos")) {
+    params.set("city", zip);
+    return params;
+  }
   if (area && (!country || country === "Estados Unidos")) {
     for (const [key, value] of usAreaParams(area)) params.set(key, value);
     params.set("us", "1");

@@ -5,6 +5,7 @@
   PiHeart,
   PiShoppingCart,
   PiCaretDown,
+  PiStorefront,
 } from "react-icons/pi";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { useStore } from "@/domain/store";
 import { useCart } from "@/domain/cart";
 import { NotificationBell } from "./notification-bell";
 import "@/styles/customer-actions.css";
+import "@/styles/home-entry.css";
 
 export function SiteHeader({
   language,
@@ -32,6 +34,9 @@ export function SiteHeader({
   search?: SearchBarProps;
 }) {
   const es = language === "es";
+  const compact = Boolean(search);
+  const servicesActive = /^\/(?:categories|catalog|services)(?:\/|$)/.test(path);
+  const showBusinessRegistration = !/^\/(?:workspace|cart|notifications)(?:\/|$)/.test(path);
   const { user, logout } = useAuth();
   const { state } = useStore();
   const { items } = useCart();
@@ -39,14 +44,17 @@ export function SiteHeader({
     items.length > 0 || path.startsWith("/workspace/owner") || path === "/cart"
   );
   const [servicesOpen, setServicesOpen] = useState(false);
-  const links = [
+  const links = compact ? [
+    ["/professionals", es ? "Buscar contratistas" : "Find contractors"],
+    ["/quote", es ? "Solicitar cotización" : "Request a quote"],
+  ] : [
     ["/", es ? "Descubre" : "Discover"],
     ["/professionals", es ? "Profesionales" : "Professionals"],
     ["/workspace/owner", es ? "Mi dashboard" : "My dashboard"],
   ];
   return (
     <>
-      <div className="announcement">
+      {!compact && <div className="announcement">
         <span className="status-dot" />
         {es
           ? "Buenas ideas. Gente que las hace realidad."
@@ -54,13 +62,13 @@ export function SiteHeader({
         <span className="announcement-note">
           {es ? "Una nueva forma de conectar" : "A new way to connect"}
         </span>
-      </div>
-      <header className={`site-header${search ? " has-search" : ""}`}>
+      </div>}
+      <header className={`site-header${search ? " has-search" : ""}${compact ? " home-header" : ""}${showBusinessRegistration ? " has-business-registration" : ""}`}>
         <div className="site-container header-inner">
           <Brand onClick={() => onNavigate("/")} />
           {search && (
             <div className="header-search">
-              <SearchBar {...search} />
+              <SearchBar {...search} compact={compact} />
             </div>
           )}
           <nav
@@ -82,12 +90,12 @@ export function SiteHeader({
                 aria-expanded={servicesOpen}
                 aria-controls="header-services-menu"
                 aria-current={
-                  path.startsWith("/categories") || path === "/catalog"
+                  servicesActive
                     ? "page"
                     : undefined
                 }
                 className={
-                  path.startsWith("/categories") || path === "/catalog"
+                  servicesActive
                     ? "is-active"
                     : undefined
                 }
@@ -148,6 +156,13 @@ export function SiteHeader({
                 {text}
               </button>
             ))}
+            {showBusinessRegistration && (
+              <a className="header-business-cta" href="#/register?role=contractor" onClick={() => setServicesOpen(false)}>
+                <PiStorefront aria-hidden="true" />
+                {es ? "Registra tu negocio gratis" : "List your business for free"}
+                <PiArrowUpRight aria-hidden="true" />
+              </a>
+            )}
           </nav>
           <div className="header-actions">
             <NotificationBell
@@ -188,7 +203,10 @@ export function SiteHeader({
                 )}
               </button>
             ))}
-            <label className="language-switch">
+            {compact ? <div className="language-switch home-language" role="group" aria-label="Idioma / Language">
+              <button type="button" lang="en" aria-pressed={!es} onClick={() => onLanguage("en")}>English</button>
+              <button type="button" lang="es" aria-pressed={es} onClick={() => onLanguage("es")}>Español</button>
+            </div> : <label className="language-switch">
               <PiGlobeHemisphereWest />
               <span className="sr-only">Idioma / Language</span>
               <select
@@ -198,7 +216,7 @@ export function SiteHeader({
                 <option value="es">ES</option>
                 <option value="en">EN</option>
               </select>
-            </label>
+            </label>}
             <Button
               variant="ghost"
               className="account-button"

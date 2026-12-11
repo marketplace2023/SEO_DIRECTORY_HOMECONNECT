@@ -1,5 +1,5 @@
 import { apiEndpoint } from "@/lib/api";
-import type { AuthSession, AuthUser, RegisterInput } from "./types";
+import type { AuthResult, AuthSession, AuthUser, RegisterInput } from "./types";
 export function authKey(): string {
   return `servinexo.auth.${localStorage.getItem("servinexo.demo-session") || "default"}`;
 }
@@ -40,7 +40,9 @@ export const loginAccount = (
   password: string,
   application: string,
   code?: string,
-) => authRequest<AuthSession>("login", { email, password, application, code });
-export const registerAccount = (input: RegisterInput) =>
-  authRequest<AuthSession>("register", input);
+) => authRequest<AuthResult>("login", { email, password, application, code });
+export const registerAccount = (input: RegisterInput, marketplace = false) =>
+  authRequest<AuthResult>("register", { ...input, marketplace });
+export const redeemContractorHandoff = (handoff: string) =>
+  authRequest<AuthSession>("contractor-handoff", { handoff });
 export const loadAccount = () => authRequest<{ user: AuthUser }>("me");
