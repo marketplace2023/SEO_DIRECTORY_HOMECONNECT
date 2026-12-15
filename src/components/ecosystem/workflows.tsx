@@ -90,7 +90,7 @@ export function RequestList({
       }
       action={
         !contractor && (
-          <Button onClick={() => navigate("/quote")}>
+          <Button id="owner-new-request" onClick={() => navigate("/workspace/owner/requests", new URLSearchParams({ new: "1" }))}>
             {t("Nueva solicitud", "New request")}
           </Button>
         )
@@ -141,7 +141,9 @@ export function RequestList({
           <Button
             variant="outline"
             onClick={() =>
-              navigate(contractor ? "/workspace/contractor/profile" : "/quote")
+              contractor
+                ? navigate("/workspace/contractor/profile")
+                : navigate("/workspace/owner/requests", new URLSearchParams({ new: "1" }))
             }
           >
             {contractor

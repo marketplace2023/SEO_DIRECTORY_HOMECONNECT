@@ -10,6 +10,7 @@ import {
   PiShieldCheck,
 } from "react-icons/pi";
 import { useAuth } from "./auth-provider";
+import { authRequest } from "./auth-client";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,8 @@ import { publicCategories as categories, publicSubcategories } from "@/data/cata
 import { CoverageCityPicker } from "@/components/coverage-city-picker";
 import { serviceCities } from "@/domain/service-cities";
 import { normalize } from "@/domain/types";
-import { portalHref } from "@/lib/portals";
+import { portalHref, rolePortal } from "@/lib/portals";
+import { demoAccountPassword, demoAccounts } from "@/data/demo-accounts";
 import { registrationCounties } from "@/data/us-areas";
 import { countyById } from "@/domain/us-area";
 import "./auth.css";
@@ -33,6 +35,13 @@ const loginPanels = {
     photo: "/images/professional-5.jpg",
   },
 };
+
+const samplePassword = import.meta.env.DEV ? demoAccountPassword : "";
+const demoRoles = import.meta.env.DEV ? [
+  { id: "demo-owner", label: "Cliente", icon: PiHouseLine },
+  { id: "demo-contractor", label: "Contratista", icon: PiHardHat },
+  { id: "demo-admin", label: "Superadministrador", icon: PiShieldCheck },
+].map(({ id, ...details }) => ({ ...demoAccounts.find((account) => account.id === id)!, ...details })) : [];
 
 export function AuthForm({
   application,
@@ -60,7 +69,12 @@ export function AuthForm({
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState(""),
+  const [selectedDemo, setSelectedDemo] = useState(() =>
+    import.meta.env.DEV && mode === "login"
+      ? demoRoles.find((account) => account.id === params.get("demo") && rolePortal(account.role) === application)
+      : undefined,
+  );
+  const [email, setEmail] = useState(selectedDemo?.email ?? ""),
     [password, setPassword] = useState("");
   const [secondFactor, setSecondFactor] = useState(false);
   const [primary, setPrimary] = useState("");
@@ -73,8 +87,15 @@ export function AuthForm({
   const chooseRole = application !== "admin" && signingUp;
   const needsRole = chooseRole && application === "web" && !accountType;
   const panel = signingUp && contractorRegistration ? loginPanels.contractor : loginPanels[application];
-  const registrationEnabled =
-    import.meta.env.VITE_REGISTRATION_ENABLED !== "false";
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  useEffect(() => {
+    if (!signingUp) return;
+    let current = true;
+    void authRequest<{ enabled: boolean }>("registration-status")
+      .then(({ enabled }) => { if (current) setRegistrationEnabled(enabled); })
+      .catch(() => { /* Submission also checks availability. */ });
+    return () => { current = false; };
+  }, [signingUp]);
   const role = application === "web" ? "owner" : application;
   const requested = params.get("next") || "";
   const wantsProfessionalAccess = application === "web" &&
@@ -110,15 +131,21 @@ export function AuthForm({
     setError("");
     setSecondFactor(false);
     setShowPassword(false);
-    setPassword("");
-  }, [mode]);
+    if (mode === "register" && selectedDemo) {
+      setSelectedDemo(undefined);
+      setEmail("");
+    }
+    setPassword(mode === "login" && selectedDemo ? samplePassword : "");
+  }, [mode, selectedDemo]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (signingUp && (!registrationEnabled || needsRole)) return;
     if (busy || transferring) return;
     const data = new FormData(event.currentTarget);
+    const submittedEmail = String(data.get("email") ?? "").trim();
+    const submittedPassword = String(data.get("password") ?? "");
     setError("");
-    if (signingUp && password !== data.get("confirmation")) {
+    if (signingUp && submittedPassword !== data.get("confirmation")) {
       setError("Las contraseñas no coinciden.");
       return;
     }
@@ -127,8 +154,8 @@ export function AuthForm({
       if (signingUp)
         await register({
           name: String(data.get("name")).trim(),
-          email,
-          password,
+          email: submittedEmail,
+          password: submittedPassword,
           registrationCounty:
             String(data.get("registrationCounty") || "") || undefined,
           ...(contractorRegistration
@@ -145,7 +172,9 @@ export function AuthForm({
               }
             : {}),
         }, contractorRegistration ? "contractor" : "owner", requested);
-      else await login(email, password, String(data.get("code") || "") || undefined, requested);
+      else {
+        await login(submittedEmail, submittedPassword, String(data.get("code") || "") || undefined, requested);
+      }
     } catch (error) {
       if ((error as { secondFactor?: boolean }).secondFactor) setSecondFactor(true);
       setError(
@@ -157,12 +186,19 @@ export function AuthForm({
       setBusy(false);
     }
   }
-  const sampleEmail =
-    application === "admin"
-      ? "admin@example.test"
-      : application === "contractor"
-        ? "ruiz@example.test"
-        : "carolina@example.test";
+  function chooseDemo(account: (typeof demoRoles)[number]) {
+    const portal = rolePortal(account.role);
+    if (portal !== application && !(application === "web" && portal === "contractor")) {
+      window.location.assign(portalHref(portal, "/login?" + new URLSearchParams({ demo: account.id })));
+      return;
+    }
+    setSelectedDemo(account);
+    setEmail(account.email);
+    setPassword(samplePassword);
+    setError("");
+    setSecondFactor(false);
+    setShowPassword(false);
+  }
   const switchParams = new URLSearchParams();
   if (requested) switchParams.set("next", requested);
   const county = params.get("county");
@@ -263,7 +299,7 @@ export function AuthForm({
               </div>
             </fieldset>
           )}
-          {(!needsRole || !registrationEnabled) && <form onSubmit={submit} className="account-form">
+          {(!signingUp || (registrationEnabled && !needsRole)) && <form onSubmit={submit} className="account-form">
             {signingUp && (
               <label>
                 {contractorRegistration
@@ -299,6 +335,7 @@ export function AuthForm({
                   autoComplete={signingUp ? "new-password" : "current-password"}
                   required
                   minLength={signingUp ? 8 : 1}
+                  pattern={signingUp ? "(?=.*[A-Za-z])(?=.*[0-9]).{8,128}" : undefined}
                   maxLength={128}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
@@ -410,15 +447,15 @@ export function AuthForm({
                   <CoverageCityPicker ids={coverage} onChange={setCoverage} preferredCountry={country} />
                   </>
                 )}
-                <label className="account-terms">
+                {import.meta.env.DEV && <label className="account-terms">
                   <input type="checkbox" required />
                   Entiendo que usaré datos ficticios en este prototipo.
-                </label>
+                </label>}
               </>
             )}
             {!signingUp && secondFactor && <label>
               Código de autenticación o recuperación
-              <Input name="code" autoComplete="one-time-code" maxLength={48} autoFocus />
+              <Input name="code" autoComplete="one-time-code" maxLength={48} required autoFocus />
             </label>}
             {error && (
               <p className="account-error" role="alert">
@@ -431,6 +468,8 @@ export function AuthForm({
             >
               {busy || transferring
                 ? "Procesando…"
+                : checking
+                  ? "Comprobando sesión…"
                 : signingUp
                   ? "Crear cuenta"
                   : "Iniciar sesión"}
@@ -449,23 +488,21 @@ export function AuthForm({
             </p>
           )}
           {!signingUp && import.meta.env.DEV && (
-            <details className="account-demo">
-              <summary>Probar con una cuenta de demostración</summary>
-              <p>
-                {sampleEmail}
-                <br />
-                Contraseña: <strong>Servinexo2026!</strong>
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail(sampleEmail);
-                  setPassword("Servinexo2026!");
-                }}
-              >
-                Usar estos datos
-              </button>
-            </details>
+            <section className="account-demo" aria-label="Cuentas de demostración">
+              <h3>Cuentas de demostración</h3>
+              <p>Selecciona un perfil para completar sus datos de acceso.</p>
+              <div className="account-demo-list">
+                {demoRoles.map((account) => (
+                  <button key={account.id} type="button" disabled={busy || checking || transferring}
+                    aria-pressed={selectedDemo?.id === account.id}
+                    onClick={() => chooseDemo(account)}>
+                    <account.icon aria-hidden="true" />
+                    <span><strong>{account.label}</strong><span>{account.name} · {account.email}</span></span>
+                  </button>
+                ))}
+              </div>
+              <p>Contraseña de las tres cuentas: <strong>{samplePassword}</strong></p>
+            </section>
           )}
           <p className="account-note">
             {import.meta.env.DEV

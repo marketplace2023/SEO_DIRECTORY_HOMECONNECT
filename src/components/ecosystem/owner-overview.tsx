@@ -150,7 +150,7 @@ export function OwnerOverview({ language }: { language: Language }) {
               "Manage your home service requests, estimates and projects.",
             )}
           </p>
-          <a href="#/quote">
+          <a href={owner + "requests?new=1"}>
             {t("Solicitar nuevo servicio", "Request a new service")}{" "}
             <PiArrowRight />
           </a>

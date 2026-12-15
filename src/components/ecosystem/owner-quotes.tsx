@@ -46,7 +46,7 @@ export function OwnerQuotes({
             "Create a request to receive contractor estimates.",
           )}
         >
-          <a className="oc-find" href="#/quote">
+          <a className="oc-find" href="#/workspace/owner/requests?new=1">
             {t("Nueva solicitud", "New request")} →
           </a>
         </Empty>

@@ -167,7 +167,7 @@ export function OwnerRequests({ language }: { language: Language }) {
                     "Compare up to three options by scope, price and duration before choosing a proposal.",
                   )}
                 </p>
-                <a className="oc-find" href="#/quote">
+                <a className="oc-find" href="#/workspace/owner/requests?new=1">
                   {t("Nueva solicitud", "New request")} →
                 </a>
               </th>

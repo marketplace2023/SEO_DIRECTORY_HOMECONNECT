@@ -1,5 +1,5 @@
 import { useSectionFilter } from "@/components/ecosystem/section-filter";
-import { demoAccounts } from "@/data/demo-accounts";
+import { demoAccountPassword, demoAccounts } from "@/data/demo-accounts";
 import { Panel, copy } from "@/components/ecosystem/primitives";
 import { workspaceHref } from "@/lib/portals";
 import type { Language } from "@/domain/types";
@@ -30,7 +30,7 @@ export function SeedPage({ language }: { language: Language }) {
               <h3>{account.name}</h3>
               <p>{account.label[language]}</p>
               <p>{account.email}</p>
-              <p>Servinexo2026!</p>
+              {import.meta.env.DEV && <p>{demoAccountPassword}</p>}
               <a href={workspaceHref(account.role)}>
                 {t("Abrir entorno", "Open workspace")} ↗
               </a>

@@ -282,24 +282,57 @@
   font-weight: 700;
 }
 .account-demo {
-  border-top: 1px solid #e8e8e8;
+  border: 1px solid #d6e4f2;
+  border-radius: 12px;
+  background: #f3f8fd;
   margin-top: 24px;
-  padding-top: 20px;
+  padding: 16px;
   font-size: 12px;
 }
-.account-demo summary {
-  cursor: pointer;
-  font-weight: 600;
+.account-demo h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand-deep);
 }
 .account-demo p {
-  margin-top: 12px;
-  line-height: 1.9;
-  color: #737373;
+  margin-top: 6px;
+  line-height: 1.6;
+  color: #425b72;
 }
-.account-demo button {
+.account-demo-list {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.account-demo-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #d6e4f2;
+  border-radius: 8px;
+  background: white;
   color: var(--brand-deep);
-  font-weight: 600;
-  margin-top: 8px;
+  text-align: left;
+}
+.account-demo-list button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: #5c8cbd;
+  background: #e9f2fb;
+}
+.account-demo-list button:disabled {
+  opacity: 0.65;
+}
+.account-demo-list svg {
+  flex: none;
+  font-size: 21px;
+}
+.account-demo-list button span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.account-demo-list button span span {
+  color: #425b72;
 }
 .account-note {
   font-size: 11px !important;

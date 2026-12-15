@@ -59,6 +59,37 @@ async function propose(page: Page, amount: string) {
   });
 }
 
+test("el cliente crea una solicitud en un diálogo y la ve en el listado de su panel", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/workspace/owner/overview");
+  await page.getByRole("link", { name: "Solicitar nuevo servicio" }).click();
+  await expect(page).toHaveURL(/#\/workspace\/owner\/requests\?new=1$/);
+  const dialog = page.getByRole("dialog", { name: "Solicitar nuevo servicio" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Título del proyecto" }).fill("Pintar el pasillo desde el panel");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/workspace\/owner\/requests$/);
+  await page.locator("#owner-new-request").click();
+  await expect(dialog.getByRole("textbox", { name: "Título del proyecto" })).toHaveValue("Pintar el pasillo desde el panel");
+  await dialog.getByRole("combobox", { name: "Categoría", exact: true }).selectOption("painting");
+  await dialog.getByRole("combobox", { name: "Servicio", exact: true }).selectOption("painting-1");
+  await dialog.getByRole("textbox", { name: "Ciudad y país" }).fill("Lilburn, Estados Unidos");
+  await dialog.getByRole("textbox", { name: "Descripción del proyecto" }).fill("Preparar las paredes y pintar el pasillo.");
+  await dialog.getByRole("button", { name: "Enviar solicitud" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/workspace\/owner\/requests$/);
+  await expect(page.locator('.owner-sections button[aria-label="Solicitudes"]')).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("status").filter({ hasText: "Solicitud enviada" })).toBeVisible();
+  const request = page.locator(".eco-records").getByRole("button", { name: /Pintar el pasillo desde el panel/ });
+  await expect(request).toHaveCount(1);
+  await expect(request).toBeVisible();
+  await page.reload();
+  await expect(request).toBeVisible();
+  await request.click();
+  await expect(page.getByRole("heading", { name: "Pintar el pasillo desde el panel", exact: true })).toBeVisible();
+});
+
 test("catálogo normalizado, servicio y enlace compartible con filtros", async ({
   page,
 }) => {

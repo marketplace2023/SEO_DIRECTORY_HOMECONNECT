@@ -290,3 +290,92 @@ test("el enlace interno para transferir la sesión profesional es de un solo uso
   expect((await contractor.json()).user.role).toBe("contractor");
   expect((await redeem(demoSession)).status()).toBe(401);
 });
+
+test("el selector completa los datos de las tres cuentas de demostración y abre sus paneles", async ({ page }) => {
+  for (const [role, email, portal] of [
+    ["Cliente", "carolina@example.test", "web"],
+    ["Contratista", "ruiz@example.test", "contractor"],
+    ["Superadministrador", "admin@example.test", "admin"],
+  ] as const) {
+    await page.goto(origins.web + "/#/login?next=%2Fworkspace%2Fcontractor%2Fproposals");
+    const demo = page.getByRole("region", { name: "Cuentas de demostración" });
+    await expect(demo.getByRole("button")).toHaveCount(3);
+    await demo.getByRole("button", { name: new RegExp("^" + role) }).click();
+    await expect(page.getByLabel("Correo electrónico")).toHaveValue(email);
+    await expect(page.locator('input[name="password"]')).toHaveValue("Servinexo2026!");
+    await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
+    const route = portal === "web" ? "owner" : portal;
+    const suffix = portal === "contractor" ? "/proposals" : "";
+    await expect(page).toHaveURL(origins[portal] + "/#/workspace/" + route + suffix);
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    await expect(page).not.toHaveURL(/workspace/);
+  }
+});
+
+test("el registro refleja la disponibilidad indicada por la API", async ({ page, request, demoSession }) => {
+  const response = await request.get("http://127.0.0.1:5197/api/auth/registration-status?session=" + demoSession);
+  expect(response.ok()).toBeTruthy();
+  expect(await response.json()).toEqual({ enabled: true });
+  await page.route("**/api/auth/registration-status?*", (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
+  await page.goto(origins.web + "/#/register");
+  await expect(page.getByRole("status")).toContainText("correo de confirmación");
+  await expect(page.getByRole("button", { name: "Crear cuenta", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Iniciar sesión", exact: true })).toBeVisible();
+});
+
+test("un fallo al restaurar la sesión permite volver a iniciar sesión", async ({ page, demoSession }) => {
+  await page.addInitScript((session) => {
+    localStorage.setItem("servinexo.auth." + session, "sesion-anterior");
+  }, demoSession);
+  await page.route("**/api/auth/me?*", async (route) => {
+    if (route.request().headers().authorization === "Bearer sesion-anterior")
+      await route.fulfill({ status: 503, contentType: "text/html", body: "Servicio temporalmente ocupado" });
+    else await route.continue();
+  });
+  await page.goto(origins.web + "/#/login");
+  await login(page, "carolina@example.test");
+  await expect(page).toHaveURL(origins.web + "/#/workspace/owner");
+});
+
+test("la sesión transferida abre el panel aunque siga pendiente la comprobación anterior", async ({
+  page,
+  request,
+  demoSession,
+}) => {
+  const response = await request.post("http://127.0.0.1:5197/api/auth/login?session=" + demoSession, {
+    data: { application: "public", email: "ruiz@example.test", password: "Servinexo2026!" },
+  });
+  expect(response.ok()).toBeTruthy();
+  const { handoff } = await response.json();
+  await page.addInitScript((session) => {
+    localStorage.setItem("servinexo.auth." + session, "sesion-anterior");
+  }, demoSession);
+
+  let finishRestore!: () => void;
+  const pendingRestore = new Promise<void>((resolve) => { finishRestore = resolve; });
+  await page.route("**/api/auth/me?*", async (route) => {
+    if (route.request().headers().authorization !== "Bearer sesion-anterior") {
+      await route.continue();
+      return;
+    }
+    await pendingRestore;
+    await route.fulfill({ status: 401, json: { error: "Sesión anterior vencida." } });
+  });
+
+  try {
+    const oldSession = page.waitForRequest((req) =>
+      req.url().includes("/api/auth/me?") && req.headers().authorization === "Bearer sesion-anterior",
+    );
+    await page.goto(origins.contractor + "/#/login?" + new URLSearchParams({
+      handoff,
+      next: "/workspace/contractor/proposals",
+    }));
+    await oldSession;
+    await expect(page).toHaveURL(origins.contractor + "/#/workspace/contractor/proposals");
+    await expect(page.getByRole("button", { name: "Cerrar sesión", exact: true })).toBeVisible();
+  } finally {
+    finishRestore();
+  }
+});
