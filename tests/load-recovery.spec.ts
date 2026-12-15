@@ -8,7 +8,7 @@ test("un módulo de mapa fallido conserva la navegación y permite recuperar la 
   );
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Grandes ideas.",
+    "Empieza tu proyecto",
   );
   await page
     .getByRole("navigation", { name: "Entornos del ecosistema" })
@@ -22,6 +22,6 @@ test("un módulo de mapa fallido conserva la navegación y permite recuperar la 
   ).toBeVisible();
   await page.unroute("**/src/components/ecosystem/coverage-map.tsx*");
   await page.getByRole("button", { name: "Recargar página" }).click();
-  await expect(page.locator(".contractor-marker")).toHaveCount(9);
+  await expect(page.locator(".contractor-marker")).toHaveCount(10);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

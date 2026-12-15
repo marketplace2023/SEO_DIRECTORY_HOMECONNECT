@@ -61,6 +61,7 @@ export function RequestForm({
       return {};
     }
   });
+  const [requestId] = useState(() => draft.requestId || crypto.randomUUID());
   const recipient = state.professionals.find(
     (p) =>
       p.id === route.params.get("professional") &&
@@ -192,7 +193,7 @@ export function RequestForm({
         let saved: Promise<unknown> | undefined;
         id = send({ type: "request", value }, (promise) => {
           saved = promise;
-        });
+        }, requestId);
         if (!id)
           throw Error(
             t(
@@ -244,7 +245,7 @@ export function RequestForm({
           new FormData(event.currentTarget).entries(),
         );
         try {
-          sessionStorage.setItem(draftKey, JSON.stringify(values));
+          sessionStorage.setItem(draftKey, JSON.stringify({ ...values, requestId }));
         } catch {
           /* The form remains usable without draft storage. */
         }

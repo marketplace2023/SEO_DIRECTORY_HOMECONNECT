@@ -23,7 +23,7 @@ test("Perfil público edita la ficha, publica contactos y servicios y muestra ac
   await page
     .getByRole("combobox", { name: "Categoría principal" })
     .selectOption("painting");
-  const service = page.locator(".pp-services").getByRole("checkbox").first();
+  const service = page.locator(".pp-services").getByRole("checkbox", { name: "Pintura de interiores", exact: true });
   const serviceName = await service.evaluate((element) =>
     element.closest("label")!.textContent!.trim(),
   );

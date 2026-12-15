@@ -137,7 +137,7 @@ type Action = Command & {
   at: string;
   actorId?: string;
 };
-type StoreAction = Action | { type: "hydrate"; value: DemoState };
+type StoreAction = Action | { type: "hydrate"; value: DemoState } | { type: "confirmRequest"; value: QuoteRequest };
 export const vipWindowMs = 5 * 60 * 1000;
 export function allowedRequests(
   state: DemoState,
@@ -161,6 +161,12 @@ export function allowedRequests(
 
 export function reducer(state: DemoState, action: StoreAction): DemoState {
   if (action.type === "hydrate") return action.value;
+  if (action.type === "confirmRequest") {
+    return {
+      ...state,
+      requests: [action.value, ...state.requests.filter(({ id }) => id !== action.value.id)],
+    };
+  }
   const audit = (next: DemoState, entityId: string) => ({
     ...next,
     audit: [
@@ -896,6 +902,7 @@ type Store = {
   send: (
     command: Command,
     onSave?: (saved: Promise<DemoState>) => void,
+    commandId?: string,
   ) => string;
   storageError: boolean;
   syncError: boolean;
@@ -1051,14 +1058,14 @@ export function StoreProvider({
         storageError,
         syncError,
         operationError,
-        send: (command, onSave) => {
+        send: (command, onSave, commandId) => {
           if (!user) {
             window.location.hash =
               "/login?next=" +
               encodeURIComponent(window.location.hash.slice(1));
             return "";
           }
-          const id = crypto.randomUUID();
+          const id = commandId ?? crypto.randomUUID();
           const action: Action = {
             ...command,
             actor: role,
@@ -1070,7 +1077,7 @@ export function StoreProvider({
           // A review tied to a file revision becomes visible only after the server
           // accepts that exact revision.
           const optimistic = !user.team &&
-            !["profile", "message", "readMessages"].includes(action.type) &&
+            !["profile", "message", "readMessages", "request"].includes(action.type) &&
             (action.type !== "review" || !action.revision);
           if (optimistic) dispatch(action);
           if (user.team) setOperationError("");
@@ -1082,8 +1089,12 @@ export function StoreProvider({
           transport.current.tail = saved
             .then((remote) => {
               transport.current.pending--;
-              if (transport.current.pending === 0 && !transport.current.dirty)
+              if (transport.current.pending === 0 && !transport.current.dirty) {
                 dispatch({ type: "hydrate", value: remote });
+              } else if (action.type === "request") {
+                const confirmed = remote.requests.find((request) => request.id === id);
+                if (confirmed) dispatch({ type: "confirmRequest", value: confirmed });
+              }
               setSyncError(false);
             })
             .catch((cause: Error) => {

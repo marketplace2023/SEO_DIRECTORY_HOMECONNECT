@@ -1319,6 +1319,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       const state = stateFor(session);
+      if (action.type === "request") {
+        const existing = state.requests.find(({ id }) => id === action.id);
+        if (existing) {
+          if (existing.ownerId !== user.id) {
+            send(409, { error: "No se pudo guardar la solicitud." });
+            return;
+          }
+          send(200, visibleState(state, viewUser(user, action.actingProfessional), (id) =>
+            accounts.ownerName(session, id)));
+          return;
+        }
+      }
       if (action.type === "readMessages" && user.role !== "owner" && user.role !== "contractor") {
         send(403, { error: "No tienes acceso a esta conversación." });
         return;
