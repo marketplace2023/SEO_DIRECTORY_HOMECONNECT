@@ -198,7 +198,9 @@ export function DashboardFrame({
       </main>
       <footer className="portal-footer site-container">
         <span>HOME CONNECT · {title}</span>
-        <span>Prototipo local · Datos de prueba</span>
+        {import.meta.env.DEV && user?.demo && (
+          <span>Prototipo local · Datos de prueba</span>
+        )}
       </footer>
     </div>
   );

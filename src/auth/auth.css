@@ -242,19 +242,6 @@
   font-weight: 400;
   color: #737373;
 }
-.account-form > .account-terms {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.6;
-}
-.account-terms input {
-  min-height: 16px;
-  width: 16px;
-  accent-color: var(--primary);
-}
 .account-form > button {
   height: 46px;
   border-radius: 6px;
@@ -280,30 +267,6 @@
 .account-switch a {
   color: var(--brand-deep);
   font-weight: 700;
-}
-.account-demo {
-  border-top: 1px solid #e8e8e8;
-  margin-top: 24px;
-  padding-top: 20px;
-  font-size: 12px;
-}
-.account-demo summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.account-demo p {
-  margin-top: 12px;
-  line-height: 1.9;
-  color: #737373;
-}
-.account-demo button {
-  color: var(--brand-deep);
-  font-weight: 600;
-  margin-top: 8px;
-}
-.account-note {
-  font-size: 11px !important;
-  margin-top: 24px;
 }
 .account-loading {
   padding: 48px;

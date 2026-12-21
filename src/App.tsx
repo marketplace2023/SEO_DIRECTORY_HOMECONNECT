@@ -26,7 +26,6 @@ import {
 import { RequestPage } from "@/components/ecosystem/request-page";
 import { ContactAccountDialog } from "@/components/ecosystem/contact-account-dialog";
 import { copy } from "@/components/ecosystem/primitives";
-import { EnvironmentAccess } from "@/components/ecosystem/environment-access";
 import { MapSurface } from "@/components/ecosystem/map-surface";
 import { LoadBoundary } from "@/components/load-boundary";
 import { AuthProvider, useAuth } from "@/auth/auth-provider";
@@ -352,10 +351,7 @@ function Ecosystem() {
         path={route.path}
         onNavigate={navigate}
       />
-      {!compactHeader && <>
-        <EnvironmentAccess language={language} path={route.path} />
-        <EcosystemLinks language={language} />
-      </>}
+      {!compactHeader && <EcosystemLinks language={language} />}
       {storageError && (
         <p role="alert" className="site-container eco-error">
           {t(
@@ -410,10 +406,7 @@ function Ecosystem() {
           </Suspense>
         </LoadBoundary>
       </main>
-      {compactHeader && <>
-        <EnvironmentAccess language={language} path={route.path} />
-        <EcosystemLinks language={language} />
-      </>}
+      {compactHeader && <EcosystemLinks language={language} />}
       <SiteFooter
         language={language}
         onLanguage={setLanguage}
@@ -442,7 +435,6 @@ function EcosystemLinks({ language }: { language: Language }) {
         <PiBookOpen />
         {es ? "Guías y recursos" : "Guides and resources"}
       </button>
-      <span>{es ? "Ecosistema de demostración" : "Demonstration ecosystem"}</span>
     </div>
   );
 }

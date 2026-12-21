@@ -155,7 +155,6 @@ test.describe("registro desde el contacto", () => {
       .fill(`contacto-${demoSession}@example.test`);
     await page.locator('input[name="password"]').fill("Prueba2026!");
     await page.locator('input[name="confirmation"]').fill("Prueba2026!");
-    await page.getByRole("checkbox").check();
     await page
       .getByRole("button", { name: "Crear cuenta", exact: true })
       .click();

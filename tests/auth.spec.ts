@@ -35,7 +35,6 @@ async function register(
       .getByLabel("Ciudad de residencia o sede", { exact: true })
       .fill("Caracas");
   }
-  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta", exact: true }).click();
   await expect(page).toHaveURL(/workspace/);
   const dashboard = page.url();
@@ -65,12 +64,33 @@ test("los tres accesos privados requieren sesión y conservan la ruta solicitada
       page.getByRole("heading", { name: "Inicia sesión", exact: true }),
     ).toBeVisible();
     await expect(page.locator(".dashboard-sidebar")).toHaveCount(0);
+    await expect(
+      page.getByText(/cuentas? de (demostración|prueba)|usar estos datos/i),
+    ).toHaveCount(0);
   }
   await login(page, "admin@example.test");
   await expect(page).toHaveURL(origins.admin + "/#/workspace/admin/activity");
   await expect(
     page.getByRole("heading", { name: "Actividad del ecosistema" }),
   ).toBeVisible();
+});
+
+test("el registro de cliente y contratista muestra solo el formulario de alta", async ({
+  page,
+}) => {
+  for (const origin of [origins.web, origins.contractor]) {
+    const role = origin === origins.web ? "owner" : "contractor";
+    await page.goto(origin + "/#/register?role=" + role);
+    await expect(
+      page.getByRole("heading", { name: "Crea tu cuenta" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Crear cuenta", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/cuentas? de (demostración|prueba)|datos ficticios|usar estos datos/i),
+    ).toHaveCount(0);
+  }
 });
 
 test("login valida credenciales, separa roles y cierra la sesión", async ({

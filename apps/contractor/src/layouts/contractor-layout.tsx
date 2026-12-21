@@ -179,7 +179,7 @@ export function ContractorLayout({
           today={today}
         />
       )}
-      {user?.demo && (
+      {import.meta.env.DEV && user?.demo && (
         <div className="workspace-role-bar">
           <div className="portal-account-label">
             <span>Cuenta de demostración</span>

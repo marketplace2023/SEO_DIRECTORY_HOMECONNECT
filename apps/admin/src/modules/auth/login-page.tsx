@@ -9,7 +9,7 @@ export function LoginPage() {
       benefits={[
         "Revisión de fichas y credenciales",
         "Gestión de perfiles y catálogo",
-        "Actividad y configuración del prototipo",
+        "Actividad y configuración de la plataforma",
       ]}
     />
   );

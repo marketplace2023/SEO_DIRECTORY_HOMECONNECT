@@ -157,12 +157,6 @@ export function AuthForm({
       setBusy(false);
     }
   }
-  const sampleEmail =
-    application === "admin"
-      ? "admin@example.test"
-      : application === "contractor"
-        ? "ruiz@example.test"
-        : "carolina@example.test";
   const switchParams = new URLSearchParams();
   if (requested) switchParams.set("next", requested);
   const county = params.get("county");
@@ -410,10 +404,6 @@ export function AuthForm({
                   <CoverageCityPicker ids={coverage} onChange={setCoverage} preferredCountry={country} />
                   </>
                 )}
-                <label className="account-terms">
-                  <input type="checkbox" required />
-                  Entiendo que usaré datos ficticios en este prototipo.
-                </label>
               </>
             )}
             {!signingUp && secondFactor && <label>
@@ -448,30 +438,6 @@ export function AuthForm({
               gestión.
             </p>
           )}
-          {!signingUp && import.meta.env.DEV && (
-            <details className="account-demo">
-              <summary>Probar con una cuenta de demostración</summary>
-              <p>
-                {sampleEmail}
-                <br />
-                Contraseña: <strong>Servinexo2026!</strong>
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail(sampleEmail);
-                  setPassword("Servinexo2026!");
-                }}
-              >
-                Usar estos datos
-              </button>
-            </details>
-          )}
-          <p className="account-note">
-            {import.meta.env.DEV
-              ? "Prototipo local · Cuentas de prueba · Sesiones de 24 horas"
-              : "HOME CONNECT · Sesiones de 24 horas"}
-          </p>
         </div>
       </main>
     </div>

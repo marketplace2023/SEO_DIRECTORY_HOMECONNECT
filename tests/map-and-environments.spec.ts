@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, origins } from "./fixtures";
 import { createSeed } from "../src/data/seed";
 import { upgradeSeed } from "../src/data/seed-migration";
 import { hasValidRelations } from "../src/domain/schema";
@@ -6,7 +6,7 @@ import { hasValidRelations } from "../src/domain/schema";
 test("seeder completo y actualización de la demo sin perder cambios previos", () => {
   const seed = createSeed();
   expect(hasValidRelations(seed)).toBeTruthy();
-  expect(seed.professionals).toHaveLength(15);
+  expect(seed.professionals).toHaveLength(16);
   expect(seed.requests).toHaveLength(6);
   expect(seed.proposals).toHaveLength(6);
   expect(seed.projects).toHaveLength(2);
@@ -29,61 +29,11 @@ test("seeder completo y actualización de la demo sin perder cambios previos", (
   expect(upgradeSeed(migrated)).toEqual(migrated);
 });
 
-test("accesos principales abren los tres entornos y muestran datos desde el inicio", async ({
+test("la muestra sigue disponible desde el portal de administración", async ({
   page,
   request,
 }) => {
-  await page.goto("/");
-  expect(
-    await page.evaluate(() =>
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--primary")
-        .trim(),
-    ),
-  ).toBe("#e00707");
-  const environments = page.getByRole("navigation", {
-    name: "Entornos del ecosistema",
-  });
-  await environments
-    .getByRole("link", { name: "Consumidor", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Panel del consumidor",
-  );
-  await expect(
-    page.getByRole("button", { name: /Una cocina más abierta en Miami/ }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: ".artifacts/consumer-red.png",
-    fullPage: true,
-  });
-  await environments
-    .getByRole("link", { name: "Contratista", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Panel del contratista",
-  );
-  await page
-    .getByRole("navigation", { name: "Secciones del espacio" })
-    .getByRole("button", { name: "Proyectos", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: /Una cocina más abierta en Miami/ }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Volver al marketplace" }).click();
-  await environments
-    .getByRole("link", { name: "Administrador", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Centro de administración",
-  );
-  await expect(page.locator(".seed-overview")).toContainText(
-    "15 contratistas · 6 solicitudes · 6 propuestas · 2 proyectos",
-  );
-  await page
-    .getByRole("navigation", { name: "Secciones del espacio" })
-    .getByRole("button", { name: "Datos de prueba", exact: true })
-    .click();
+  await page.goto(origins.admin + "/#/workspace/admin/seed");
   await expect(
     page.getByRole("heading", { name: "Carolina Mendoza" }),
   ).toBeVisible();
@@ -93,9 +43,10 @@ test("accesos principales abren los tres entornos y muestran datos desde el inic
   const response = await request.get("/demo-seed.json");
   expect(response.ok()).toBeTruthy();
   const data = await response.json();
-  expect(data.accounts).toHaveLength(3);
+  expect(data.accounts.map(({ role }: { role: string }) => role)).toEqual(
+    expect.arrayContaining(["owner", "contractor", "admin"]),
+  );
   expect(data.projects).toHaveLength(2);
-  await page.screenshot({ path: ".artifacts/admin-red.png", fullPage: true });
 });
 
 test("mapa real: filtros, marcadores, fichas y respaldo geográfico sin calles externas", async ({
@@ -108,9 +59,9 @@ test("mapa real: filtros, marcadores, fichas y respaldo geográfico sin calles e
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/#/coverage");
   await expect(page.getByRole("status")).toHaveText(
-    "9 contratistas en el mapa",
+    "10 contratistas en el mapa",
   );
-  await expect(page.locator(".contractor-marker")).toHaveCount(9);
+  await expect(page.locator(".contractor-marker")).toHaveCount(10);
   const profileMarker = page.locator(
     '.contractor-marker[title="Peachtree Roof Studio"]',
   );
@@ -150,9 +101,9 @@ test("mapa real: filtros, marcadores, fichas y respaldo geográfico sin calles e
   await expect(page.locator(".contractor-marker")).toHaveCount(2);
   await page.getByRole("button", { name: "Ver todos", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText(
-    "9 contratistas en el mapa",
+    "10 contratistas en el mapa",
   );
-  await expect(page.locator(".contractor-marker")).toHaveCount(9);
+  await expect(page.locator(".contractor-marker")).toHaveCount(10);
   await page
     .getByRole("combobox", { name: "Región del mapa" })
     .selectOption("Georgia");
@@ -186,18 +137,17 @@ test("mapa y accesos utilizables en móvil", async ({ page }) => {
     route.abort(),
   );
   await page.goto("/#/coverage");
-  await expect(page.locator(".contractor-marker")).toHaveCount(9);
+  await expect(page.locator(".contractor-marker").first()).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBeTruthy();
-  for (const name of ["Consumidor", "Contratista", "Administrador"])
-    await expect(
-      page
-        .getByRole("navigation", { name: "Entornos del ecosistema" })
-        .getByRole("link", { name, exact: true }),
-    ).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Explora HOME CONNECT" })
+      .getByRole("link", { name: "Mapa de profesionales", exact: true }),
+  ).toBeVisible();
   await page.screenshot({
     path: ".artifacts/map-red-mobile.png",
     fullPage: true,

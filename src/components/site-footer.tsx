@@ -97,10 +97,6 @@ export function SiteFooter({
           "#/resources/credenciales",
           es ? "Entender las credenciales" : "Understand credentials",
         ],
-        [
-          portalHref("admin", "/workspace/admin"),
-          es ? "Administración del ecosistema" : "Ecosystem administration",
-        ],
       ],
     },
   ];

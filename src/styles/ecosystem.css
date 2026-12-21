@@ -17,11 +17,6 @@
 .ecosystem-strip button:hover {
   color: var(--primary);
 }
-.ecosystem-strip > span {
-  margin-left: auto;
-  color: #767676;
-  font-size: 0.54rem;
-}
 .eco-page-title {
   display: flex;
   align-items: flex-end;
@@ -1342,9 +1337,6 @@
   .ecosystem-strip {
     gap: 18px;
     padding-block: 12px;
-  }
-  .ecosystem-strip > span {
-    display: none;
   }
   .ecosystem-strip button {
     font-size: 0.55rem;

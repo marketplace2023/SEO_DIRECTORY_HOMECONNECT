@@ -16,12 +16,17 @@ test("entradas independientes y dashboard del consumidor dentro de la web", asyn
   await expect(
     page.getByRole("combobox", { name: "Rol de demostración" }),
   ).toHaveCount(0);
-  await page
-    .getByRole("navigation", { name: "Entornos del ecosistema" })
-    .getByRole("link", { name: "Contratista", exact: true })
-    .click();
+  const ecosystemSwitcher = page.getByRole("navigation", {
+    name: "Entornos del ecosistema",
+  });
+  await expect(ecosystemSwitcher).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Administración del ecosistema" }),
+  ).toHaveCount(0);
+  await page.goto(origins.contractor + "/#/workspace/contractor");
   await expect(page).toHaveURL(origins.contractor + "/#/workspace/contractor");
   await expect(page.locator('[data-application="contractor"]')).toBeVisible();
+  await expect(ecosystemSwitcher).toHaveCount(0);
   expect(new URL(page.url()).origin).toBe(origins.contractor);
   await expect(page.locator(".workspace-tabs")).toHaveCSS("position", "fixed");
   await expect(page.locator("body")).toHaveCSS("font-family", /Open Sans/);
@@ -39,6 +44,7 @@ test("entradas independientes y dashboard del consumidor dentro de la web", asyn
     "Panel ejecutivo",
   );
   await expect(page.locator('[data-application="admin"]')).toBeVisible();
+  await expect(ecosystemSwitcher).toHaveCount(0);
   expect(new URL(page.url()).origin).toBe(origins.admin);
   await expect(page.locator(".workspace-tabs")).toHaveCSS("position", "fixed");
   await page
