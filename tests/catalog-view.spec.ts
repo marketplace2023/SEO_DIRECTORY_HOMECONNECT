@@ -70,7 +70,7 @@ test("catálogo móvil: selector, servicio y búsqueda sin resultados", async ({
     page.getByRole("heading", { name: "No encontramos esa categoría" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
-  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(49);
+  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(48);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

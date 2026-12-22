@@ -136,10 +136,10 @@ test("catálogo normalizado, servicio y enlace compartible con filtros", async (
   page,
 }) => {
   await page.goto("/#/catalog");
-  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(49);
+  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(48);
   await page
-    .locator("[data-catalog-category-tile]")
-    .filter({ hasText: "Pintura" })
+    .locator('[data-catalog-category-tile="painting"]')
+    .getByRole("button", { name: "Pintura", exact: true })
     .click();
   await expect(page).toHaveURL(/category=painting/);
   await expect(page.locator("[data-catalog-areas] .category-tile")).toHaveCount(5);
@@ -148,16 +148,16 @@ test("catálogo normalizado, servicio y enlace compartible con filtros", async (
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Pintura de interiores",
   );
-  await page.goto("/#/professionals?category=remodeling&city=Doral");
-  await expect(page.getByRole("status")).toHaveText("2 perfiles publicados");
+  await page.goto("/#/professionals?category=plumbing&city=Lawrenceville&region=Georgia");
+  await expect(page.getByRole("status")).toHaveText("1 perfiles publicados");
   await page.reload();
   await expect(
     page.getByRole("combobox", { name: "Categoría", exact: true }),
-  ).toHaveValue("remodeling");
+  ).toHaveValue("plumbing");
   await expect(
     page.getByRole("combobox", { name: "¿Dónde?", exact: true }),
-  ).toHaveValue("Doral");
-  await expect(page.getByRole("status")).toHaveText("2 perfiles publicados");
+  ).toHaveValue("Lawrenceville");
+  await expect(page.getByRole("status")).toHaveText("1 perfiles publicados");
 });
 
 test("solicitud → comparación de propuestas → proyecto → avances, con persistencia", async ({
