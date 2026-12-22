@@ -808,6 +808,59 @@
   gap: 26px;
   align-items: start;
 }
+.request-reference-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 360px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.request-reference-card {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--brand-line);
+  border-radius: 10px;
+}
+.request-reference-preview {
+  height: 76px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--brand-canvas);
+}
+.request-reference-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.request-reference-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 6px;
+}
+.request-reference-caption strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.78rem;
+}
+.request-reference-caption small {
+  flex-shrink: 0;
+  color: var(--brand-text-secondary);
+  font-size: 0.7rem;
+}
+.request-reference-card button {
+  justify-self: start;
+  min-height: 34px;
+  max-width: 100%;
+  padding-inline: 6px;
+  gap: 4px;
+}
 .eco-detail-location {
   color: #767676;
   font-size: 0.75rem;

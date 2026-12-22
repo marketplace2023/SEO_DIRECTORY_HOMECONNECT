@@ -76,6 +76,14 @@ test("el cliente crea una solicitud en un diálogo y la ve en el listado de su p
   await dialog.getByRole("combobox", { name: "Servicio", exact: true }).selectOption("painting-1");
   await dialog.getByRole("textbox", { name: "Ciudad y país" }).fill("Lilburn, Estados Unidos");
   await dialog.getByRole("textbox", { name: "Descripción del proyecto" }).fill("Preparar las paredes y pintar el pasillo.");
+  const photo = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jr9sAAAAASUVORK5CYII=",
+    "base64",
+  );
+  await dialog.getByLabel("Añade hasta dos imágenes del proyecto").setInputFiles([
+    { name: "pasillo.png", mimeType: "image/png", buffer: photo },
+    { name: "pared.png", mimeType: "image/png", buffer: photo },
+  ]);
   await dialog.getByRole("button", { name: "Enviar solicitud" }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/#\/workspace\/owner\/requests$/);
@@ -88,6 +96,23 @@ test("el cliente crea una solicitud en un diálogo y la ve en el listado de su p
   await expect(request).toBeVisible();
   await request.click();
   await expect(page.getByRole("heading", { name: "Pintar el pasillo desde el panel", exact: true })).toBeVisible();
+  const gallery = page.getByRole("list", { name: "Imágenes adjuntas" });
+  const first = gallery.getByRole("img", { name: "pasillo.png" });
+  const second = gallery.getByRole("img", { name: "pared.png" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
+    const left = (await first.boundingBox())!;
+    const right = (await second.boundingBox())!;
+    expect(left.y).toBeCloseTo(right.y);
+    expect(left.x + left.width).toBeLessThan(right.x);
+    expect(right.x + right.width).toBeLessThanOrEqual(width);
+    expect(left.height).toBeLessThanOrEqual(80);
+  }
+  const download = page.waitForEvent("download");
+  await gallery.getByRole("button", { name: "Descargar archivo pasillo.png" }).click();
+  expect((await download).suggestedFilename()).toBe("pasillo.png");
 });
 
 test("una solicitud rechazada desaparece del listado y el reintento evita duplicados si se pierde la respuesta", async ({ page }) => {

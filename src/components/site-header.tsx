@@ -1,6 +1,5 @@
 ﻿import { useState } from "react";
 import {
-  PiArrowUpRight,
   PiCaretDown,
   PiHeart,
   PiShoppingCart,
@@ -9,11 +8,11 @@ import {
 import { useAuth } from "@/auth/auth-provider";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { publicCategories as categories } from "@/data/catalog";
 import { useCart } from "@/domain/cart";
 import { useStore } from "@/domain/store";
 import type { Language } from "@/domain/types";
 import { NotificationBell } from "./notification-bell";
+import { HeaderServicesMenu } from "./header-services-menu";
 import { ContractorNotices } from "./dashboard/contractor-notices";
 import { credentialDate } from "@/domain/credentials";
 import { SessionPortalLink } from "@/auth/session-portal-link";
@@ -102,32 +101,7 @@ export function SiteHeader({
               {es ? "Servicios" : "Services"} <PiCaretDown aria-hidden="true" />
             </button>
             {menu === "services" && (
-              <div className="header-services-menu" id="header-services-menu">
-                <a
-                  className="header-all-services"
-                  href="#/categories"
-                  onClick={() => setMenu(null)}
-                >
-                  {es
-                    ? "Categorías y subcategorías"
-                    : "Categories and subcategories"}
-                  <PiArrowUpRight aria-hidden="true" />
-                </a>
-                <a href="#/catalog" onClick={() => setMenu(null)}>
-                  {es ? "Catálogo de servicios" : "Service catalog"}
-                </a>
-                <div>
-                  {categories.map((category) => (
-                    <a
-                      key={category.id}
-                      href={`#/categories/${category.id}`}
-                      onClick={() => setMenu(null)}
-                    >
-                      {category.name[language]}
-                    </a>
-                  ))}
-                </div>
-              </div>
+              <HeaderServicesMenu language={language} onNavigate={() => setMenu(null)} />
             )}
           </div>
           <a

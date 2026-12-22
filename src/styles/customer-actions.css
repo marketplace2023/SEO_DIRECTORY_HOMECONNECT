@@ -41,35 +41,90 @@
   z-index: 60;
   top: 100%;
   left: 0;
-  width: min(740px, calc(100vw - 48px));
-  padding: 18px;
-  border: 1px solid #e5e5e5;
+  width: min(740px, calc(100vw - 300px));
+  max-height: min(68vh, 620px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--brand-line);
   border-radius: 12px;
   background: white;
   box-shadow: 0 14px 40px #0002;
 }
-.header-services-menu > div {
+.header-services-menu ul {
   display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.header-services-categories {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px 12px;
 }
+.header-services-subcategories {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.market-header .main-nav .header-services-menu button,
 .header-services-menu a {
-  display: block;
-  padding: 9px 4px;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 0.85rem;
   line-height: 1.5;
-  color: #424242;
+  text-align: left;
+  white-space: normal;
 }
+.header-services-menu li > :is(button, a) {
+  width: 100%;
+  justify-content: space-between;
+}
+.header-services-menu svg {
+  flex: none;
+  color: var(--primary);
+}
+.market-header .main-nav .header-services-menu button:hover,
 .header-services-menu a:hover {
   color: var(--primary);
-  background: #eff6fc;
+  background: var(--brand-tint);
 }
-.header-services-menu .header-all-services {
+.header-services-menu :is(button, a):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.header-services-category {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 0 8px 4px;
+  border-bottom: 1px solid var(--brand-line);
+}
+.header-services-category h2 {
+  font-size: 1rem;
   font-weight: 750;
-  margin-bottom: 10px;
-  border-bottom: 1px solid #eee;
+}
+.header-services-category a {
+  color: var(--brand-orange-ink);
+  font-weight: 700;
+}
+.header-services-empty {
+  margin: 8px;
+  font-size: 0.85rem;
+}
+@media (max-width: 960px) {
+  .market-header .header-inner {
+    position: relative;
+  }
+  .market-header .header-services {
+    position: static;
+  }
+  .header-services-menu {
+    width: min(740px, 100%);
+  }
 }
 .site-header .header-actions {
   gap: 8px;
@@ -333,16 +388,15 @@
   .site-header .account-button > span {
     display: none;
   }
+}
+@media (max-width: 640px) {
   .header-services-menu {
-    position: fixed;
-    top: auto;
-    left: 16px;
-    margin-top: 30px;
-    width: calc(100vw - 32px);
-    max-height: 48vh;
-    overflow: auto;
+    max-height: 55vh;
   }
-  .header-services-menu > div {
+  .header-services-categories {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .header-services-subcategories {
+    grid-template-columns: 1fr;
   }
 }
