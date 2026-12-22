@@ -19,22 +19,25 @@ export function saveToken(token: string) {
   }
 }
 export async function authRequest<T>(path: string, body?: unknown, namespace?: string): Promise<T> {
+  const unavailable = "No pudimos conectar con el servicio de cuentas. Inténtalo de nuevo.";
+  const token = readToken();
   const endpoint = new URL(apiEndpoint("/api/auth/" + path));
   if (namespace) endpoint.searchParams.set("session", namespace);
   const response = await fetch(endpoint, {
     method: body === undefined ? "GET" : "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${readToken()}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(10000),
-  });
-  const data = await response.json();
+  }).catch(() => { throw Error(unavailable); });
+  const data = await response.json().catch(() => null);
   if (!response.ok)
     throw Object.assign(new Error(
-      data.error || "No se pudo conectar con el servicio de cuentas.",
-    ), { status: response.status, secondFactor: data.secondFactor === true, field: data.field });
+      data?.error || unavailable,
+    ), { status: response.status, secondFactor: data?.secondFactor === true, field: data?.field });
+  if (!data) throw Error(unavailable);
   return data;
 }
 export const loginAccount = (

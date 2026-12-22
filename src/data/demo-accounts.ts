@@ -1,5 +1,7 @@
 import { registrationCounties, usCounties } from "./us-areas";
 
+export const demoAccountPassword = "Servinexo2026!";
+
 export const demoAccounts = [
   {
     id: "demo-owner",

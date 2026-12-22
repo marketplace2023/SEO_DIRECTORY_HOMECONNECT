@@ -188,6 +188,10 @@ const streamTickets = new Map<
   { token: string; session: string; expires: number; professional?: string }
 >();
 const rateLimit = new RateLimit();
+const registrationEnabled =
+  process.env.HOME_CONNECT_REGISTRATION_ENABLED !== "false" &&
+  (process.env.NODE_ENV !== "production" ||
+    Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM));
 const portalTransfers = new Map<string, { namespace: string; token: string; target: "contractor" | "web"; expires: number }>();
 function createPortalTransfer(namespace: string, token: string, target: "contractor" | "web") {
   const now = Date.now();
@@ -695,6 +699,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if(user?.role!=="owner"){send(403,{error:"Acceso restringido."});return;}
     send(200,accounts.security(session,user.id,token));return;
   }
+  if (req.method === "GET" && url.pathname === "/api/auth/registration-status") {
+    res.setHeader("Cache-Control", "no-store");
+    send(200, { enabled: registrationEnabled });
+    return;
+  }
   if (req.method === "GET" && url.pathname === "/api/auth/me") {
     send(
       user ? 200 : 401,
@@ -1145,11 +1154,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       return;
     }
     if (url.pathname === "/api/auth/register") {
-      if (
-        process.env.HOME_CONNECT_REGISTRATION_ENABLED === "false" ||
-        (process.env.NODE_ENV === "production" &&
-          (!process.env.SMTP_HOST || !process.env.SMTP_FROM))
-      ) {
+      if (!registrationEnabled) {
         send(503, {
           error:
             "El registro estará disponible cuando se configure el envío de correo. Las cuentas existentes pueden iniciar sesión.",
@@ -1159,7 +1164,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       const registration = z
         .object({
           name: z.string().trim().min(2).max(100),
-          email: z.string().email().max(160),
+          email: z.string().trim().email().max(160),
           password: z
             .string()
             .min(8)
@@ -1374,6 +1379,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       const state = stateFor(session);
+      if (action.type === "request") {
+        const existing = state.requests.find(({ id }) => id === action.id);
+        if (existing) {
+          if (existing.ownerId !== user.id) {
+            send(409, { error: "No se pudo guardar la solicitud." });
+            return;
+          }
+          send(200, visibleState(state, viewUser(user, action.actingProfessional), (id) =>
+            accounts.ownerName(session, id)));
+          return;
+        }
+      }
       if (action.type === "readMessages" && user.role !== "owner" && user.role !== "contractor") {
         send(403, { error: "No tienes acceso a esta conversación." });
         return;

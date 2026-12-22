@@ -11,7 +11,7 @@ import type {
   RegisterInput,
   AccountRole,
 } from "../../src/auth/types";
-import { demoAccounts } from "../../src/data/demo-accounts";
+import { demoAccountPassword, demoAccounts } from "../../src/data/demo-accounts";
 import { digest, EmailService } from "./email";
 import { createRecoveryCodes, enrollmentSecret, matchingStep, mfaAvailable, openSecret, recoveryHash, sealSecret } from "./totp";
 import type { ContractorPreferences } from "../../src/domain/contractor-settings";
@@ -509,7 +509,7 @@ export class Accounts {
         role: sample.role as AccountRole,
         namespace,
         salt,
-        hash: scryptSync("Servinexo2026!", salt, 64).toString("hex"),
+        hash: scryptSync(demoAccountPassword, salt, 64).toString("hex"),
         demo: true,
         ...(sample.id === "demo-contractor" ? { professionalId: "ruiz" } : {}),
       });

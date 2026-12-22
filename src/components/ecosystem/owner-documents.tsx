@@ -314,7 +314,7 @@ export function OwnerDocuments({ language }: { language: Language }) {
             {t("Subir documento", "Upload document")}
           </button>
         ) : (
-          <a href="#/quote">{t("Crear solicitud", "Create request")}</a>
+          <a href="#/workspace/owner/requests?new=1">{t("Crear solicitud", "Create request")}</a>
         )}
       </div>
       {mode === "upload" && (

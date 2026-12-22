@@ -13,6 +13,7 @@ import {
   PiShieldCheck,
 } from "react-icons/pi";
 import { useAuth } from "./auth-provider";
+import { authRequest } from "./auth-client";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -117,8 +118,17 @@ export function AuthForm({
     signingUp && contractorRegistration
       ? loginPanels.contractor
       : loginPanels[application];
-  const registrationEnabled =
-    import.meta.env.VITE_REGISTRATION_ENABLED !== "false";
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  useEffect(() => {
+    if (!signingUp) return;
+    let active = true;
+    void authRequest<{ enabled: boolean }>("registration-status")
+      .then(({ enabled }) => {
+        if (active) setRegistrationEnabled(enabled);
+      })
+      .catch(() => { /* Submission also checks availability. */ });
+    return () => { active = false; };
+  }, [signingUp]);
   const role = application === "web" ? "owner" : application;
   const requested = params.get("next") || "";
   const wantsProfessionalAccess =
@@ -485,7 +495,7 @@ export function AuthForm({
               </div>
             </fieldset>
           )}
-          {(!needsRole || !registrationEnabled) && (
+          {(!signingUp || (registrationEnabled && !needsRole)) && (
             <form
               onSubmit={submit}
               noValidate={signingUp || language === "en"}

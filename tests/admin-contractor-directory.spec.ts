@@ -82,24 +82,27 @@ test("Contratistas integra registro, documentos, planes, estado y exportación",
     ["Plan Estándar QA", false],
     ["Plan VIP QA", true],
   ] as const) {
-    await page.getByLabel("Nombre del plan").fill(name);
-    await page.getByLabel("Precio USD").fill("15");
-    await page.getByLabel("Incluye acceso anticipado VIP").setChecked(vip);
-    await page.getByRole("button", { name: "Crear plan" }).click();
-    await expect(page.getByRole("row").filter({ hasText: name })).toBeVisible();
+    await page.getByRole("button", { name: "Nuevo plan", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Nuevo plan" });
+    await editor.getByLabel("Nombre del plan").fill(name);
+    await editor.getByLabel("Precio USD").fill("15");
+    await editor.getByLabel("Incluye acceso anticipado VIP").setChecked(vip);
+    await editor.getByRole("button", { name: "Crear plan" }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
-  const plan = page.getByRole("combobox", { name: "Plan", exact: true });
-  await plan.selectOption({ label: "Plan Estándar QA" });
-  await page.getByLabel("Fecha de fin").fill(expiresOn);
   await page
     .getByRole("button", { name: "Asignar suscripción", exact: true })
     .click();
-  await expect(
-    page.getByRole("row").filter({ hasText: /Ruiz.*Plan Estándar QA/ }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Editar suscripción" }).click();
-  await plan.selectOption({ label: "Plan VIP QA" });
-  await page.getByRole("button", { name: "Guardar suscripción" }).click();
+  const assigning = page.getByRole("dialog", { name: "Asignar suscripción" });
+  await assigning.getByRole("combobox", { name: "Plan", exact: true }).selectOption({ label: "Plan Estándar QA" });
+  await assigning.getByLabel("Fecha de fin").fill(expiresOn);
+  await assigning.getByRole("button", { name: "Asignar suscripción", exact: true }).click();
+  const standard = page.getByRole("row").filter({ hasText: /Ruiz.*Plan Estándar QA/ });
+  await expect(standard).toBeVisible();
+  await standard.getByRole("button", { name: "Editar", exact: true }).click();
+  const editing = page.getByRole("dialog", { name: "Guardar suscripción" });
+  await editing.getByRole("combobox", { name: "Plan", exact: true }).selectOption({ label: "Plan VIP QA" });
+  await editing.getByRole("button", { name: "Guardar suscripción" }).click();
   await expect(
     page.getByRole("row").filter({ hasText: /Ruiz.*Plan VIP QA/ }),
   ).toBeVisible();

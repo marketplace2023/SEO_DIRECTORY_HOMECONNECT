@@ -55,7 +55,7 @@ export function AuthProvider({
   useEffect(() => {
     let active = true;
     let retry: number | undefined;
-    async function restore() {
+    async function restore(background = false) {
       window.clearTimeout(retry);
       retry = undefined;
       const token = readToken();
@@ -64,7 +64,7 @@ export function AuthProvider({
         setChecking(false);
         return;
       }
-      setChecking(true);
+      if (!background) setChecking(true);
       try {
         const { user } = await loadAccount();
         if (
@@ -81,10 +81,10 @@ export function AuthProvider({
           saveToken("");
           setUser(null);
         } else {
-          retry = window.setTimeout(() => void restore(), 3000);
+          retry = window.setTimeout(() => void restore(true), 3000);
         }
       } finally {
-        if (active && (!readToken() || (token === readToken() && retry === undefined))) setChecking(false);
+        if (active && (!readToken() || token === readToken())) setChecking(false);
       }
     }
     const [path, query] = window.location.hash.slice(1).split("?");
@@ -165,6 +165,10 @@ export function AuthProvider({
     }
     saveToken(result.token);
     setUser(result.user);
+    setChecking(false);
+    if (application === "web" && result.user.role === "owner" &&
+      /^\/workspace\/contractor(?:[/?]|$)/.test(next))
+      window.location.replace("#/workspace/owner");
   }
   return (
     <Context.Provider

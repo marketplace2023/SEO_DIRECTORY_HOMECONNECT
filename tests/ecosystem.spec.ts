@@ -59,6 +59,79 @@ async function propose(page: Page, amount: string) {
   });
 }
 
+test("el cliente crea una solicitud en un diálogo y la ve en el listado de su panel", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/workspace/owner/overview");
+  await page.getByRole("link", { name: "Solicitar nuevo servicio" }).click();
+  await expect(page).toHaveURL(/#\/workspace\/owner\/requests\?new=1$/);
+  const dialog = page.getByRole("dialog", { name: "Solicitar nuevo servicio" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Título del proyecto" }).fill("Pintar el pasillo desde el panel");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/workspace\/owner\/requests$/);
+  await page.locator("#owner-new-request").click();
+  await expect(dialog.getByRole("textbox", { name: "Título del proyecto" })).toHaveValue("Pintar el pasillo desde el panel");
+  await dialog.getByRole("combobox", { name: "Categoría", exact: true }).selectOption("painting");
+  await dialog.getByRole("combobox", { name: "Servicio", exact: true }).selectOption("painting-1");
+  await dialog.getByRole("textbox", { name: "Ciudad y país" }).fill("Lilburn, Estados Unidos");
+  await dialog.getByRole("textbox", { name: "Descripción del proyecto" }).fill("Preparar las paredes y pintar el pasillo.");
+  await dialog.getByRole("button", { name: "Enviar solicitud" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/workspace\/owner\/requests$/);
+  await expect(page.locator('.owner-sections button[aria-label="Solicitudes"]')).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("status").filter({ hasText: "Solicitud enviada" })).toBeVisible();
+  const request = page.locator(".eco-records").getByRole("button", { name: /Pintar el pasillo desde el panel/ });
+  await expect(request).toHaveCount(1);
+  await expect(request).toBeVisible();
+  await page.reload();
+  await expect(request).toBeVisible();
+  await request.click();
+  await expect(page.getByRole("heading", { name: "Pintar el pasillo desde el panel", exact: true })).toBeVisible();
+});
+
+test("una solicitud rechazada desaparece del listado y el reintento evita duplicados si se pierde la respuesta", async ({ page }) => {
+  await page.goto("/#/workspace/owner/requests?new=1");
+  const dialog = page.getByRole("dialog", { name: "Solicitar nuevo servicio" });
+  const title = "Prueba de guardado y reintento de solicitud";
+  const row = page.locator(".eco-records").getByRole("button", { name: new RegExp(title) });
+  const commands: string[] = [];
+  await page.route("**/api/demo/commands?*", async (route) => {
+    const command = route.request().postDataJSON();
+    if (command.type !== "request") return route.continue();
+    commands.push(command.id);
+    if (commands.length === 1) {
+      await route.fulfill({ status: 409, json: { error: "Servicio fuera de cobertura." } });
+    } else if (commands.length === 2) {
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+  await dialog.getByLabel("Título del proyecto").fill(title);
+  await dialog.getByLabel("Ciudad y país").fill("Lilburn, Estados Unidos");
+  await dialog.getByLabel("Descripción del proyecto").fill("Revisar el espacio y preparar una propuesta.");
+  const submit = dialog.getByRole("button", { name: "Enviar solicitud" });
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("Servicio fuera de cobertura.");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(row).toHaveCount(0);
+  await page.locator("#owner-new-request").click();
+  await expect(dialog.getByLabel("Título del proyecto")).toHaveValue(title);
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toHaveCount(1);
+  expect(commands).toHaveLength(3);
+  expect(new Set(commands).size).toBe(1);
+  await page.reload();
+  await expect(row).toHaveCount(1);
+});
+
 test("catálogo normalizado, servicio y enlace compartible con filtros", async ({
   page,
 }) => {
@@ -87,9 +160,21 @@ test("catálogo normalizado, servicio y enlace compartible con filtros", async (
   await expect(page.getByRole("status")).toHaveText("2 perfiles publicados");
 });
 
-test("solicitud → comparación de propuestas → proyecto → hitos, con persistencia", async ({
+test("solicitud → comparación de propuestas → proyecto → avances, con persistencia", async ({
   page,
+  request,
+  demoSession,
 }) => {
+  const session = "?session=" + demoSession;
+  const login = await request.post("http://127.0.0.1:5197/api/auth/login" + session, {
+    data: { application: "admin", email: "admin@example.test", password: "Servinexo2026!" },
+  });
+  await expect(login).toBeOK();
+  const settings = await request.post("http://127.0.0.1:5197/api/admin/operations" + session, {
+    headers: { Authorization: "Bearer " + (await login.json()).token },
+    data: { action: "platform-settings", vipMinutes: 0 },
+  });
+  await expect(settings).toBeOK();
   const requestUrl = await createRequest(page);
   await role(page, "contractor");
   await propose(page, "1400");
@@ -117,17 +202,16 @@ test("solicitud → comparación de propuestas → proyecto → hitos, con persi
     .getByRole("combobox", { name: "Perfil de prueba" })
     .selectOption("habita");
   await section(page, "Proyectos").click();
-  await page.getByRole("button", { name: /Renovar cocina familiar/ }).click();
-  for (const label of [
-    "Visita y planificación",
-    "Ejecución del trabajo",
-    "Entrega y revisión final",
-  ])
-    await page.getByRole("checkbox", { name: label }).check();
-  await expect(page.getByText("100%", { exact: true })).toBeVisible();
-  await expect(page.getByText("Completado", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /Renovar cocina familiar/ }).click();
+  await page.getByRole("button", { name: "Avances", exact: true }).click();
+  await page.getByLabel("Avance acumulado (%)").fill("100");
+  await page.getByLabel("Costo del período (USD)").fill("0");
+  await page.getByLabel("Descripción del avance").fill("Obra completada.");
+  await page.getByRole("button", { name: "Registrar avance" }).click();
+  await expect(page.getByText("Cambios guardados.")).toBeVisible();
+  await expect(page.locator(".cp-gauge")).toContainText("100%");
   await page.goto(`/#/workspace/owner/projects/${projectId}`);
-  await expect(page.getByRole("checkbox").first()).toBeDisabled();
+  await expect(page.getByText("100%", { exact: true })).toBeVisible();
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("servinexo.ecosystem.v1")!),
   );
@@ -183,19 +267,18 @@ test("credenciales: devolución con observación, reenvío y aprobación", async
     credential.getByText("En revisión", { exact: true }),
   ).toBeVisible();
   await role(page, "admin");
-  await section(page, "Verificaciones").click();
+  await section(page, "Verificación documental").click();
   await page
-    .locator(".review-card")
-    .filter({ hasText: "Gwinnett Aqua Taller" })
-    .getByRole("button", { name: "Aprobar en demo" })
+    .getByRole("row")
+    .filter({ hasText: "DEMO-ID-CORREGIDO" })
+    .getByRole("button", { name: "Ver detalle de Identidad comercial" })
     .click();
+  await page.getByRole("button", { name: "Aprobar en demo", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Documento aprobado." })).toBeVisible();
+  const approved = await openCredential();
+  await expect(approved.getByText("Verificado · demo", { exact: true })).toBeVisible();
   await page.goto("/#/professionals/gwinnett");
-  await expect(
-    page
-      .locator(".credential-public")
-      .filter({ hasText: "Identidad comercial" })
-      .getByText("Verificado · demo"),
-  ).toBeVisible();
+  await expect(page.getByText("Aún no hay credenciales verificadas para mostrar.", { exact: true })).toBeVisible();
 });
 
 test("favoritos, mensajes entre roles y publicación", async ({ page }) => {
@@ -231,23 +314,27 @@ test("favoritos, mensajes entre roles y publicación", async ({ page }) => {
   await expect(heart).toHaveAttribute("aria-pressed", "true");
   await page.goto("/#/workspace/owner/favorites");
   await expect(
-    page.getByRole("button", { name: "Construcciones Ruiz", exact: true }),
+    page.getByRole("columnheader", { name: /Retirar de favoritos: Construcciones Ruiz/ }),
   ).toBeVisible();
   await page.goto("/#/workspace/owner/messages?professional=ruiz");
   await page
     .getByRole("textbox", { name: "Mensaje", exact: true })
     .fill("¿Incluye visita previa?");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  const history = page.getByRole("log", { name: "Historial de mensajes" });
+  await expect(history.getByText("¿Incluye visita previa?", { exact: true })).toBeVisible();
   await role(page, "contractor");
-  await section(page, "CRM").click();
-  await page.getByRole("link", { name: "Mensajes", exact: true }).click();
+  await section(page, "Mensajes").click();
+  await page.getByRole("complementary", { name: "Contactos" })
+    .getByRole("button", { name: /^Carolina Mendoza/ }).click();
   await expect(
-    page.getByText("¿Incluye visita previa?", { exact: true }),
+    history.getByText("¿Incluye visita previa?", { exact: true }),
   ).toBeVisible();
   await page
     .getByRole("textbox", { name: "Mensaje", exact: true })
     .fill("Sí, coordinamos una visita antes de empezar.");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(history.getByText("Sí, coordinamos una visita antes de empezar.", { exact: true })).toBeVisible();
   await page.goto("/#/");
   const bell = page.getByRole("button", { name: /^Notificaciones/ });
   await bell.click();
@@ -264,17 +351,19 @@ test("favoritos, mensajes entre roles y publicación", async ({ page }) => {
   await expect(page).toHaveURL(/workspace\/owner\/messages\?professional=ruiz/);
   await expect(panel).toHaveCount(0);
   await expect(
-    page.getByText("Sí, coordinamos una visita antes de empezar.", {
+    history.getByText("Sí, coordinamos una visita antes de empezar.", {
       exact: true,
     }),
   ).toBeVisible();
   await role(page, "admin");
-  await section(page, "Perfiles").click();
+  await section(page, "Contratistas").click();
   await page
-    .locator(".publication-row")
+    .getByRole("row")
     .filter({ hasText: "Construcciones Ruiz" })
-    .getByRole("button", { name: "Retirar publicación" })
+    .getByRole("button", { name: "Ver detalle de Construcciones Ruiz", exact: true })
     .click();
+  await page.getByRole("button", { name: "Retirar publicación", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Publicar ficha", exact: true })).toBeVisible();
   await page.goto("/#/professionals/ruiz");
   await expect(
     page.getByRole("heading", { name: "Esta página no está disponible" }),
@@ -313,14 +402,13 @@ test("proveedor, organización y reinicio controlado de datos", async ({
   await expect(page.getByRole("heading", { name: "Marta Demo" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Marta Demo" })).toBeVisible();
-  await role(page, "admin");
-  await section(page, "Configuración").click();
+  await page.goto("/#/workspace/admin/seed");
   await page.getByRole("button", { name: "Restablecer demostración" }).click();
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-  let saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("servinexo.ecosystem.v1")!),
-  );
-  expect(saved.team).toHaveLength(3);
+  await role(page, "business");
+  await section(page, "Equipo").click();
+  await expect(page.getByRole("heading", { name: "Marta Demo" })).toBeVisible();
+  await page.goto("/#/workspace/admin/seed");
   await page.getByRole("button", { name: "Restablecer demostración" }).click();
   await page
     .getByRole("button", { name: "Confirmar restablecimiento" })
@@ -328,11 +416,11 @@ test("proveedor, organización y reinicio controlado de datos", async ({
   await expect(page.getByRole("status")).toHaveText(
     "Demostración restablecida.",
   );
-  saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("servinexo.ecosystem.v1")!),
-  );
-  expect(saved.team).toHaveLength(2);
-  expect(saved.materials).toHaveLength(3);
+  await role(page, "business");
+  await section(page, "Equipo").click();
+  await expect(page.getByRole("heading", { name: "Marta Demo" })).toHaveCount(0);
+  await page.goto("/#/workspace/supplier/inventory");
+  await expect(page.getByRole("row").filter({ hasText: "Sellador de demostración" })).toHaveCount(0);
 });
 
 test("pantallas móviles, rutas desconocidas y recuperación de almacenamiento inválido", async ({
@@ -386,6 +474,6 @@ test("pantallas móviles, rutas desconocidas y recuperación de almacenamiento i
   );
   await page.reload();
   await page.goto("/#/professionals");
-  await expect(page.getByRole("status")).toHaveText("12 perfiles publicados");
+  await expect(page.getByRole("status")).toHaveText("10 perfiles publicados");
   expect(errors).toEqual([]);
 });

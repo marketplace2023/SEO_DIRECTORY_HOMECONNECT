@@ -470,3 +470,71 @@ test("el cliente conserva la campana y los favoritos al salir de su panel", asyn
   await header.getByRole("button", { name: /^Favoritos/ }).click();
   await expect(page).toHaveURL(/\/workspace\/owner\/favorites$/);
 });
+
+test("el registro refleja la disponibilidad indicada por la API", async ({ page, request, demoSession }) => {
+  const response = await request.get("http://127.0.0.1:5197/api/auth/registration-status?session=" + demoSession);
+  expect(response.ok()).toBeTruthy();
+  expect(await response.json()).toEqual({ enabled: true });
+  await page.route("**/api/auth/registration-status?*", (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
+  await page.goto(origins.web + "/#/register");
+  await expect(page.getByRole("status")).toContainText("correo de confirmación");
+  await expect(page.getByRole("button", { name: "Crear cuenta", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Iniciar sesión", exact: true })).toBeVisible();
+});
+
+test("un fallo al restaurar la sesión permite volver a iniciar sesión", async ({ page, demoSession }) => {
+  await page.addInitScript((session) => {
+    localStorage.setItem("servinexo.auth." + session, "sesion-anterior");
+  }, demoSession);
+  await page.route("**/api/auth/me?*", async (route) => {
+    if (route.request().headers().authorization === "Bearer sesion-anterior")
+      await route.fulfill({ status: 503, contentType: "text/html", body: "Servicio temporalmente ocupado" });
+    else await route.continue();
+  });
+  await page.goto(origins.web + "/#/login");
+  await login(page, "carolina@example.test");
+  await expect(page).toHaveURL(origins.web + "/#/workspace/owner");
+});
+
+test("la sesión transferida abre el panel aunque siga pendiente la comprobación anterior", async ({
+  page,
+  request,
+  demoSession,
+}) => {
+  const response = await request.post("http://127.0.0.1:5197/api/auth/login?session=" + demoSession, {
+    data: { application: "public", email: "ruiz@example.test", password: "Servinexo2026!" },
+  });
+  expect(response.ok()).toBeTruthy();
+  const { handoff } = await response.json();
+  await page.addInitScript((session) => {
+    localStorage.setItem("servinexo.auth." + session, "sesion-anterior");
+  }, demoSession);
+
+  let finishRestore!: () => void;
+  const pendingRestore = new Promise<void>((resolve) => { finishRestore = resolve; });
+  await page.route("**/api/auth/me?*", async (route) => {
+    if (route.request().headers().authorization !== "Bearer sesion-anterior") {
+      await route.continue();
+      return;
+    }
+    await pendingRestore;
+    await route.fulfill({ status: 401, json: { error: "Sesión anterior vencida." } });
+  });
+
+  try {
+    const oldSession = page.waitForRequest((req) =>
+      req.url().includes("/api/auth/me?") && req.headers().authorization === "Bearer sesion-anterior",
+    );
+    await page.goto(origins.contractor + "/#/login?" + new URLSearchParams({
+      handoff,
+      next: "/workspace/contractor/proposals",
+    }));
+    await oldSession;
+    await expect(page).toHaveURL(origins.contractor + "/#/workspace/contractor/proposals");
+    await expect(page.getByRole("button", { name: "Cerrar sesión", exact: true })).toBeVisible();
+  } finally {
+    finishRestore();
+  }
+});

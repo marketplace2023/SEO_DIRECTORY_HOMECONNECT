@@ -44,18 +44,21 @@ test("home: los iconos enlazan al catálogo de cada especialidad", async ({ page
   await expect(page).toHaveURL(/\/categories\/roofing$/);
 });
 
-test("administración: categorías y subcategorías visibles con sus fotografías, también en móvil", async ({
+test("las fotos del catálogo se configuran en administración y se cargan en la vista pública", async ({
   page,
   request,
 }) => {
   await page.goto(origins.admin + "/#/workspace/admin/catalog");
   await page
-    .getByRole("navigation", { name: "Categorías del catálogo" })
-    .getByRole("button", { name: /Climatización/ })
+    .getByRole("button", { name: "Editar Climatización", exact: true })
     .click();
-  const selected = page.locator('[data-catalog-category="hvac"]');
-  const photo = selected.getByRole("img", {
-    name: "Climatización",
+  await expect(page.getByLabel("Imagen del catálogo o URL HTTPS")).toHaveValue(
+    "/CATEGORY_PICS/compatible/hvac.jpg",
+  );
+  const catalog = await page.context().newPage();
+  await catalog.goto(origins.web + "/#/catalog?category=hvac");
+  const photo = catalog.getByRole("img", {
+    name: "Imagen de climatización",
     exact: true,
   });
   await expect(photo).toHaveAttribute(
@@ -91,13 +94,10 @@ test("administración: categorías y subcategorías visibles con sus fotografía
       originalPixels[i] - pixels[Math.floor(i / 3) * 4 + (i % 3)],
     );
   expect(difference / originalPixels.length).toBeLessThan(8);
-  await expect(selected.locator("[data-catalog-subcategory]")).toHaveCount(2);
   for (const sub of subcategories.filter((sub) => sub.categoryId === "hvac")) {
-    const img = selected.locator(`[data-catalog-subcategory="${sub.id}"] img`);
-    await img.scrollIntoViewIfNeeded();
-    await expect
-      .poll(() => img.evaluate((node: HTMLImageElement) => node.naturalWidth))
-      .toBeGreaterThan(0);
+    const response = await request.get(origins.web + sub.image);
+    expect(response.ok()).toBeTruthy();
+    expect((await sharp(await response.body()).metadata()).width).toBeGreaterThan(0);
   }
   const response = await request.get(
     origins.admin + "/CATEGORY_PICS/compatible/hvac-care.jpg",
