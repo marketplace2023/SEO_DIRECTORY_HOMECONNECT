@@ -12,7 +12,9 @@ import { ProfileDirectory, ProfileVipAds } from "./profile-directory";
 import { DirectoryServices, DirectorySponsored, DirectoryTools, directoryQuoteHref } from "./directory-support";
 import { verificationBadgeKinds, verificationBadgeNames, verifiedBadgeKinds } from "@/domain/credentials";
 import { useStickyColumns } from "./use-sticky-columns";
+import { SearchBar, type SearchBarProps } from "@/components/search-bar";
 import "@/styles/directory.css";
+import "@/styles/public-profile.css";
 import { useEffect, useState, useRef } from "react";
 import { trackSeoEvent } from "@/lib/seo-events";
 import {
@@ -26,6 +28,9 @@ import {
   PiEnvelope,
   PiTarget,
   PiBinoculars,
+  PiChatCircleDots,
+  PiShoppingCart,
+  PiCheck,
 } from "react-icons/pi";
 import {
   publicCategories as categories,
@@ -178,9 +183,11 @@ export function PersonCard({
 export function DirectoryPage({
   route,
   language,
+  search,
 }: {
   route: Route;
   language: Language;
+  search: SearchBarProps;
 }) {
   const { state } = useStore();
   const t = copy(language);
@@ -316,6 +323,9 @@ export function DirectoryPage({
       : t("Encuentra contratistas", "Find contractors");
   return (
     <div className="directory-page">
+      <div className="directory-search">
+        <SearchBar {...search} compact />
+      </div>
       <div className="directory-layout" ref={layout}>
         <aside
           className="directory-filters"
@@ -577,12 +587,14 @@ export function ProfilePage({
   id,
   language,
   resumeReview = false,
+  showPortfolio = false,
 }: {
   id: string;
   language: Language;
   resumeReview?: boolean;
+  showPortfolio?: boolean;
 }) {
-  const { state, role, send } = useStore();
+  const { state, send } = useStore();
   const cart = useCart();
   const { checking, user: profileUser } = useAuth();
   const t = copy(language);
@@ -591,6 +603,7 @@ export function ProfilePage({
   );
   const viewed = useRef("");
   const profileLayout = useRef<HTMLDivElement>(null);
+  const portfolioSection = useRef<HTMLDivElement>(null);
   useStickyColumns(profileLayout, person?.id);
   useEffect(() => {
     if (
@@ -604,6 +617,9 @@ export function ProfilePage({
       trackSeoEvent(person.id, "profile_view");
     }
   }, [checking, person?.id, profileUser?.role, profileUser?.professionalId]);
+  useEffect(() => {
+    if (showPortfolio) portfolioSection.current?.scrollIntoView({ block: "start" });
+  }, [showPortfolio, person?.id, person?.portfolio.length]);
   if (!person) return <Missing language={language} />;
   const serviceAreas = new Set(
     [person.city, ...person.coverage].map(normalize),
@@ -639,9 +655,9 @@ export function ProfilePage({
   const publicPhone = person.publicProfile?.phone;
   const publicEmail = person.publicProfile?.email;
   const coverImage = profileCover(person);
-  const portfolio = person.portfolio.filter(
-    (work) => work.image !== coverImage,
-  );
+  const portfolio = showPortfolio
+    ? person.portfolio
+    : person.portfolio.filter((work) => work.image !== coverImage);
   const favorite = state.favorites.includes(id);
   const socialLinks = socialPlatforms.map(([key, es, en]) => {
     const url = person.socialLinks?.[key];
@@ -652,9 +668,9 @@ export function ProfilePage({
     };
   });
   return (
-    <>
+    <div className="market-profile-page">
       <button
-        className="eco-back"
+        className="eco-back profile-back"
         onClick={() =>
           window.history.length > 1
             ? window.history.back()
@@ -667,12 +683,12 @@ export function ProfilePage({
       <div className="fur-layout" ref={profileLayout}>
         <ProfileDirectory language={language} />
         <div className="profile-main">
-          <div className="fur-hero">
+          <header className="fur-hero">
             <img
               src={coverImage}
               alt={categoryName(person.categoryId, language)}
             />
-            <div>
+            <div className="profile-identity">
               {person.publicProfile?.photoId && (
                 <img
                   className="fur-custom-avatar"
@@ -696,17 +712,20 @@ export function ProfilePage({
                 </p>
               )}
               <ContractorBadges person={person} language={language} />
-              <p>
-                <PiMapPin />
-                {person.city}, {person.country}
-              </p>
-              <p>
-                <PiStarFill />
-                {person.rating.toFixed(1)} · {person.years}{" "}
-                {t("años de experiencia", "years of experience")}
-              </p>
-              <div className="eco-actions">
+              <ul className="profile-facts">
+                <li>
+                  <PiMapPin aria-hidden="true" />
+                  {person.city}, {person.country}
+                </li>
+                <li>
+                  <PiStarFill aria-hidden="true" />
+                  {person.rating.toFixed(1)} · {person.years}{" "}
+                  {t("años de experiencia", "years of experience")}
+                </li>
+              </ul>
+              <div className="eco-actions profile-contact-actions">
                 <Button
+                  className="profile-quote-action"
                   onClick={() => {
                     recordContact();
                     navigate(
@@ -719,7 +738,7 @@ export function ProfilePage({
                   }}
                 >
                   {t("Solicitar presupuesto", "Request a quote")}
-                  <PiArrowUpRight />
+                  <PiArrowUpRight aria-hidden="true" />
                 </Button>
                 <Button
                   variant="outline"
@@ -731,9 +750,10 @@ export function ProfilePage({
                     );
                   }}
                 >
+                  <PiChatCircleDots aria-hidden="true" />
                   {t("Escribir un mensaje", "Send a message")}
                 </Button>
-                {role === "owner" && (
+                {(!profileUser || profileUser.role === "owner" || profileUser.role === "contractor") && (
                   <Button
                     variant="outline"
                     disabled={checking}
@@ -742,7 +762,11 @@ export function ProfilePage({
                       send({ type: "favorite", professionalId: id })
                     }
                   >
-                    {favorite ? <PiHeartFill /> : <PiHeart />}
+                    {favorite ? (
+                      <PiHeartFill aria-hidden="true" />
+                    ) : (
+                      <PiHeart aria-hidden="true" />
+                    )}
                     {favorite
                       ? t("En favoritos", "In favorites")
                       : t("Añadir a favoritos", "Add to favorites")}
@@ -750,7 +774,7 @@ export function ProfilePage({
                 )}
               </div>
             </div>
-          </div>
+          </header>
           <Panel title={t("Conoce nuestro trabajo", "Explore our work")}>
             <div className="profile-about">
               {person.bio[language].trim() && <p>{person.bio[language]}</p>}
@@ -788,7 +812,10 @@ export function ProfilePage({
               </div>
             </div>
             {portfolio.length > 0 && (
-              <div className="fur-portfolio">
+              <div
+                className="fur-portfolio scroll-mt-48"
+                ref={portfolioSection}
+              >
                 {portfolio.map((work) => (
                   <figure key={work.id}>
                     <img
@@ -823,38 +850,42 @@ export function ProfilePage({
               </p>
             )}
             <div className="service-grid profile-services-grid">
-              {person.serviceIds.map((service) => (
-                <div key={service} className="profile-service-choice">
-                  <ServiceTile
-                    serviceId={service}
-                    language={language}
-                    compact
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={cart.items.some(
-                      (item) =>
-                        item.professionalId === person.id &&
-                        item.serviceId === service,
-                    )}
-                    onClick={() =>
-                      cart.add({
-                        professionalId: person.id,
-                        serviceId: service,
-                      })
-                    }
-                  >
-                    {cart.items.some(
-                      (item) =>
-                        item.professionalId === person.id &&
-                        item.serviceId === service,
-                    )
-                      ? t("En el carrito", "In your cart")
-                      : t("Añadir al carrito", "Add to cart")}
-                  </Button>
-                </div>
-              ))}
+              {person.serviceIds.map((service) => {
+                const inCart = cart.items.some(
+                  (item) =>
+                    item.professionalId === person.id &&
+                    item.serviceId === service,
+                );
+                return (
+                  <div key={service} className="profile-service-choice">
+                    <ServiceTile
+                      serviceId={service}
+                      language={language}
+                      compact
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={inCart}
+                      onClick={() =>
+                        cart.add({
+                          professionalId: person.id,
+                          serviceId: service,
+                        })
+                      }
+                    >
+                      {inCart ? (
+                        <PiCheck aria-hidden="true" />
+                      ) : (
+                        <PiShoppingCart aria-hidden="true" />
+                      )}
+                      {inCart
+                        ? t("En el carrito", "In your cart")
+                        : t("Añadir al carrito", "Add to cart")}
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           </Panel>
           <Panel
@@ -1014,7 +1045,7 @@ export function ProfilePage({
           <ProfileVipAds person={person} language={language} />
         </aside>
       </div>
-    </>
+    </div>
   );
 }
 export function Missing({ language }: { language: Language }) {

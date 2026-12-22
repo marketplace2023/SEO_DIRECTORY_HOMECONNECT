@@ -14,6 +14,13 @@ test("SQL: nombres Odoo, migración conservadora, relaciones y persistencia tras
   const seed = createSeed();
   seed.favoritesByOwner = { "another-owner": ["ruiz"], empty: [] };
   writeFileSync(legacy, JSON.stringify({ default: seed }));
+  const normalizedSeed = {
+    ...seed,
+    professionals: seed.professionals.map((person) => ({
+      ...person,
+      secondaryCategoryIds: person.secondaryCategoryIds ?? [],
+    })),
+  };
   const account = {
     id: "existing",
     namespace: "default",
@@ -41,7 +48,7 @@ test("SQL: nombres Odoo, migración conservadora, relaciones y persistencia tras
     expect(
       names.some((n) => n.startsWith("servinexo_") || n.startsWith("yelp_")),
     ).toBe(false);
-    expect((await db.loadStates()).get("default")).toEqual(seed);
+    expect((await db.loadStates()).get("default")).toEqual(normalizedSeed);
     expect(await db.loadAccounts()).toEqual([account]);
     expect(
       (await db.sql.query("SELECT * FROM contractor_credential")).rows.length,
@@ -54,7 +61,7 @@ test("SQL: nombres Odoo, migración conservadora, relaciones y persistencia tras
         throw Error("rollback-test");
       }),
     ).rejects.toThrow("rollback-test");
-    expect((await db.loadStates()).get("default")).toEqual(seed);
+    expect((await db.loadStates()).get("default")).toEqual(normalizedSeed);
     const changed = structuredClone(seed);
     changed.professionals[0].name = "Persisted modification";
     changed.professionals[0].location = {
@@ -75,7 +82,7 @@ test("SQL: nombres Odoo, migración conservadora, relaciones y persistencia tras
     expect((await db.loadStates()).get("default")?.professionals[0].name).toBe(
       "Persisted modification",
     );
-    expect((await db.loadStates()).get("isolated")).toEqual(seed);
+    expect((await db.loadStates()).get("isolated")).toEqual(normalizedSeed);
     expect(
       (await db.loadStates()).get("default")?.professionals[0].location,
     ).toEqual(changed.professionals[0].location);

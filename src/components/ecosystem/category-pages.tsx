@@ -92,6 +92,7 @@ export function CategoryPages({
       (!area || serviceInSubcategory(service, area.id)),
   );
   const context = area && (area.when ?? subcategoryWhen(area.id));
+  const CategoryIcon = category ? categoryIcon(category.id) : null;
   return (
     <div
       className="services-catalog space-y-9 pb-10 md:space-y-12"
@@ -138,6 +139,7 @@ export function CategoryPages({
       </nav>
 
       <div className="services-heading">
+        {CategoryIcon && <CategoryIcon className="services-heading-icon" aria-hidden="true" />}
         <h1 className="text-[clamp(2rem,4vw,3.5rem)] leading-[1.15] font-bold tracking-[-0.04em] text-balance">
           {title}
         </h1>
@@ -167,7 +169,7 @@ export function CategoryPages({
             <p className="mt-5 text-sm text-neutral-500 tabular-nums">
               {`${area ? "" : `${areas.length} ${t("subcategorías", "subcategories")} · `}${selectedServices.length} ${t("servicios", "services")}`}
             </p>
-              <Button asChild className="mt-7 h-11 rounded-lg">
+              <Button asChild className="services-specialty-action mt-7 h-11 rounded-lg">
                 <a
                   href={`#/professionals?${new URLSearchParams({ category: category.id, ...(area ? { subcategory: area.id } : {}) })}`}
                 >
@@ -194,15 +196,15 @@ export function CategoryPages({
         <section
           aria-label={t("Directorio de categorías", "Category directory")}
         >
-          <div className="mb-7 flex flex-wrap items-center justify-between gap-5 border-y border-neutral-200 py-5">
-            <p role="status" className="text-sm text-neutral-500">
+          <div className="services-directory-toolbar">
+            <p role="status" className="services-directory-count">
               {visible.length}{" "}
               {t("categorías disponibles", "categories available")}
             </p>
             <div className="relative w-full sm:w-96">
               <PiMagnifyingGlass
                 aria-hidden="true"
-                className="pointer-events-none absolute top-3 left-3 size-4 text-neutral-400"
+                className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
               />
               <Input
                 type="search"
@@ -214,7 +216,7 @@ export function CategoryPages({
                   "Ej. pintura, jardines, fugas…",
                   "E.g. painting, gardens, leaks…",
                 )}
-                className="h-10 rounded-lg pl-10"
+                className="services-directory-search h-11 rounded-lg pl-10"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -243,7 +245,7 @@ export function CategoryPages({
                 "Search by trade, subcategory or type of work.",
               )}
             >
-              <Button variant="outline" onClick={() => setQuery("")}>
+              <Button className="services-specialty-action" onClick={() => setQuery("")}>
                 {t("Limpiar búsqueda", "Clear search")}
               </Button>
             </Empty>
@@ -394,7 +396,7 @@ export function CategoryPages({
           </a>
         </>
       )}
-      {!category && <CredentialOverview language={language} />}
+      {!category && <CredentialOverview language={language} marketIcons />}
       <CatalogCoverage route={route} language={language} category={category?.id} subcategory={area?.id} />
     </div>
   );

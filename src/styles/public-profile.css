@@ -1,0 +1,310 @@
+﻿.market-profile-page {
+  --profile-ink: #0b1933;
+  --profile-navy: #092849;
+  --profile-line: #dce5ef;
+  --profile-blue-tint: #edf4fa;
+  --profile-orange-tint: #fff3e8;
+  color: var(--profile-ink);
+}
+
+.market-profile-page .profile-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 38px;
+  margin-bottom: 1rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--profile-line);
+  border-radius: 0.55rem;
+  background: #fff;
+  color: var(--profile-navy);
+  font-weight: 700;
+}
+
+.market-profile-page .profile-back:hover {
+  border-color: var(--brand-orange-action);
+  color: var(--brand-orange-action-hover);
+}
+
+.market-profile-page .fur-hero {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--profile-navy);
+  box-shadow: 0 10px 26px #09284924;
+}
+
+.market-profile-page .fur-hero > img {
+  height: clamp(190px, 22vw, 310px);
+  border-radius: 0;
+}
+
+.market-profile-page .profile-identity {
+  position: relative;
+  padding: clamp(1.15rem, 2.6vw, 2rem);
+  border-top: 4px solid var(--brand-orange);
+  background: linear-gradient(115deg, var(--profile-navy), #17456c);
+  color: #fff;
+}
+
+.market-profile-page .profile-identity .eyebrow {
+  color: #dbe9f5;
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.market-profile-page .profile-identity h1 {
+  margin-block: 0.45rem 0.85rem;
+  color: #fff;
+  font-size: clamp(1.85rem, 3.5vw, 3.3rem);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.market-profile-page .fur-hero > .profile-identity > p:not(.eyebrow) {
+  color: #e3eef7;
+  margin-block: 0.65rem;
+}
+
+.market-profile-page .fur-hero > .profile-identity > p.fur-specialty {
+  display: inline-flex;
+  margin-top: 0;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: var(--profile-orange-tint);
+  color: var(--brand-orange-action-hover);
+  font-weight: 750;
+}
+
+.market-profile-page .fur-custom-avatar {
+  width: 74px;
+  height: 74px;
+  margin-top: -3.25rem;
+  margin-bottom: 0.7rem;
+  border: 3px solid #fff;
+  box-shadow: 0 3px 10px #0b193359;
+}
+
+.market-profile-page .profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: #f0f6fc;
+  font-size: 0.87rem;
+}
+
+.market-profile-page .profile-facts li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.market-profile-page .profile-facts svg {
+  flex: none;
+  color: #ffbf79;
+}
+
+.market-profile-page .profile-contact-actions {
+  gap: 0.55rem;
+  margin-top: 1.15rem;
+}
+
+.market-profile-page .profile-contact-actions button {
+  min-height: 42px;
+  border-radius: 0.5rem;
+  border: 1px solid #bed2e6;
+  background: #fff;
+  color: var(--profile-navy);
+  font-weight: 700;
+  white-space: normal;
+}
+
+.market-profile-page .profile-contact-actions button:hover,
+.market-profile-page .profile-contact-actions button[aria-pressed="true"] {
+  border-color: #ffc18d;
+  background: var(--profile-orange-tint);
+  color: var(--brand-orange-action-hover);
+}
+
+.market-profile-page .profile-contact-actions .profile-quote-action {
+  border-color: var(--brand-orange-action);
+  background: var(--brand-orange-action);
+  color: var(--brand-on-orange);
+}
+
+.market-profile-page .profile-contact-actions .profile-quote-action:hover {
+  border-color: var(--brand-orange-action-hover);
+  background: var(--brand-orange-action-hover);
+  color: var(--brand-on-orange);
+}
+
+.market-profile-page .eco-panel {
+  border-color: var(--profile-line);
+  box-shadow: 0 3px 12px #0928490d;
+}
+
+.market-profile-page .eco-panel-title {
+  flex-wrap: wrap;
+  border-bottom-color: var(--profile-line);
+  border-radius: 0.7rem 0.7rem 0 0;
+  background: var(--profile-blue-tint);
+  color: var(--profile-ink);
+}
+
+.market-profile-page .eco-panel-title h2 {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--brand-orange);
+  color: var(--profile-ink);
+  font-weight: 750;
+}
+
+.market-profile-page .profile-main .eco-panel-title h2 {
+  font-size: clamp(1rem, 1.65vw, 1.25rem) !important;
+}
+
+.market-profile-page .profile-main .eco-panel-title button,
+.market-profile-page .profile-directory [data-variant="outline"],
+.market-profile-page .profile-service-choice > button:last-child {
+  border-color: #e9bc99;
+  background: var(--profile-orange-tint);
+  color: var(--brand-orange-action-hover);
+  font-weight: 700;
+}
+
+.market-profile-page .profile-main .eco-panel-title button:hover,
+.market-profile-page .profile-directory [data-variant="outline"]:hover,
+.market-profile-page .profile-service-choice > button:last-child:enabled:hover {
+  border-color: var(--brand-orange-action);
+  background: var(--brand-orange-action);
+  color: var(--brand-on-orange);
+}
+
+.market-profile-page
+  .profile-directory-fields
+  :is(input[type="search"], select) {
+  border-color: #b7c8da;
+  background: #fff;
+  color: var(--profile-navy);
+}
+
+.market-profile-page .profile-directory-fields input[type="search"] {
+  min-height: 36px;
+  padding: 0 0.65rem;
+  border: 1px solid #b7c8da;
+  border-radius: 0.55rem;
+}
+
+.market-profile-page .profile-directory-results a:hover,
+.market-profile-page .profile-vip-list a:hover {
+  border-color: #e9bc99;
+  background: var(--profile-orange-tint);
+}
+
+.market-profile-page .profile-purpose > div {
+  border-color: var(--profile-line);
+  background: var(--profile-blue-tint);
+}
+
+.market-profile-page .profile-purpose > div + div {
+  border-color: #f0d4be;
+  background: var(--profile-orange-tint);
+}
+
+.market-profile-page
+  :is(.profile-purpose h3 svg, .profile-map-caption svg, .public-office > svg) {
+  color: var(--brand-orange-action);
+}
+
+.market-profile-page .profile-services-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.market-profile-page .profile-service-choice {
+  gap: 0.35rem;
+  padding: 0.4rem;
+  border: 1px solid var(--profile-line);
+  border-radius: 0.65rem;
+  background: #fbfdff;
+}
+
+.market-profile-page .profile-service-choice .service-tile {
+  background: transparent;
+  color: var(--profile-navy);
+}
+
+.market-profile-page .profile-service-choice .service-tile:hover {
+  background: var(--profile-blue-tint);
+}
+
+.market-profile-page .profile-service-choice .service-tile > span,
+.market-profile-page .profile-service-choice .service-tile > svg {
+  color: var(--brand-orange-action-hover);
+}
+
+.market-profile-page .profile-service-choice > button:last-child {
+  min-height: 36px;
+}
+
+.market-profile-page .profile-service-choice > button:last-child:disabled {
+  opacity: 1;
+  border-color: #b9d9c7;
+  background: #eaf8ef;
+  color: #215b3f;
+}
+
+.market-profile-page a.profile-social-item:hover {
+  border-color: #e9bc99;
+  background: var(--profile-orange-tint);
+}
+
+.market-profile-page .coverage-chips li {
+  background: var(--profile-blue-tint);
+  color: var(--profile-navy);
+}
+
+.market-profile-page .profile-main a.text-link {
+  color: var(--brand-orange-action-hover);
+  text-underline-offset: 0.18em;
+}
+
+.market-profile-page .public-related-heading h2 {
+  font-size: clamp(1.35rem, 2.6vw, 2rem);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.market-profile-page :is(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--brand-orange-action);
+  outline-offset: 3px;
+}
+
+.market-profile-page .profile-contact-actions button:focus-visible {
+  outline-color: #ffbf79;
+}
+
+@media (max-width: 520px) {
+  .market-profile-page .profile-contact-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .market-profile-page .profile-contact-actions .profile-quote-action {
+    grid-column: 1 / -1;
+  }
+
+  .market-profile-page .fur-hero .profile-contact-actions button {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 0.5rem 0.4rem;
+    line-height: 1.25;
+  }
+
+  .market-profile-page .profile-services-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+}

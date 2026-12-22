@@ -54,7 +54,7 @@ El script guarda el avance de la infraestructura en `.local/aws/deployment.json`
 
 Si el comando remoto terminó correctamente pero el cliente local no pudo leer la respuesta, `node scripts/aws/deploy.mjs finalize` comprueba el resultado del comando SSM registrado y completa la limpieza de las credenciales temporales sin volver a publicar. La CLI se ejecuta con salida UTF-8 para admitir los mensajes de Linux desde Windows.
 
-Para habilitar el registro se debe preparar SMTP, añadir su configuración al entorno privado de la API y actualizar la configuración del despliegue para compilar con `HOME_CONNECT_REGISTRATION_ENABLED=true`. No poner contraseñas SMTP en variables `VITE_*` ni en Git. La integración de Google Places es una entrega pendiente independiente.
+Para habilitar el registro, configura SMTP y un remitente válido en el entorno privado de la API. Si el entorno define `HOME_CONNECT_REGISTRATION_ENABLED=false`, retira ese valor o cámbialo a `true` y reinicia la API. El formulario consulta la disponibilidad de la API al abrir el registro. Guarda las credenciales SMTP en el entorno privado de la API. La integración de Google Places es una entrega pendiente independiente.
 
 ## Respaldos y recuperación
 

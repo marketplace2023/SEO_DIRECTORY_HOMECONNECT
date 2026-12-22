@@ -196,24 +196,74 @@ test("HVAC explica el concepto, cuándo se necesita y sus dos áreas sin concate
   );
 });
 
+test("el menú de Servicios abre las subcategorías de una categoría a la vez", async ({ page }) => {
+  await page.goto("/");
+  const services = page.getByRole("button", { name: "Servicios", exact: true });
+  const menu = page.locator("#header-services-menu");
+  await services.click();
+  const main = menu.getByRole("list", { name: "Categorías principales" });
+  await expect(main.getByRole("button")).toHaveCount(categories.length);
+  await expect(menu.getByRole("link")).toHaveCount(0);
+
+  const plumbing = main.getByRole("button", { name: "Plomería", exact: true });
+  await plumbing.press("Enter");
+  await expect(menu.getByRole("heading", { name: "Plomería" })).toBeVisible();
+  await expect(main).toHaveCount(0);
+  const plumbingAreas = menu.getByRole("list", { name: "Subcategorías", exact: true });
+  await expect(plumbingAreas.getByRole("link")).toHaveText([
+    "Redes y aparatos sanitarios",
+    "Fugas y desagües",
+  ]);
+  const back = menu.getByRole("button", { name: "Volver a categorías" });
+  await expect(back).toBeFocused();
+  await back.press("Enter");
+  await expect(plumbing).toBeFocused();
+  await main.getByRole("button", { name: "Techos y cubiertas", exact: true }).click();
+  await expect(menu.getByRole("link", { name: "Cubiertas y reemplazos", exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Fugas y desagües", exact: true })).toHaveCount(0);
+  await back.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(services).toBeFocused();
+});
+
+test("el menú de categorías en móvil abre la subcategoría en el idioma elegido", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 768 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await page.getByRole("button", { name: "Services", exact: true }).click();
+  const menu = page.locator("#header-services-menu");
+  const bounds = await menu.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  await menu.getByRole("button", { name: "Plumbing", exact: true }).click();
+  await menu.getByRole("link", { name: "Leaks and drains", exact: true }).click();
+  await expect(page).toHaveURL(/#\/categories\/plumbing\/[^/]+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Leaks and drains");
+  await expect(menu).toHaveCount(0);
+});
+
 test("páginas dedicadas: categorías, búsqueda por subcategoría y alcance exclusivo", async ({
   page,
 }) => {
   await page.goto("/");
-  await page
-    .locator(".main-nav")
-    .getByRole("button", { name: "Servicios", exact: true })
-    .click();
-  await page
-    .locator("#header-services-menu")
-    .getByRole("link", { name: "Categorías y subcategorías", exact: true })
-    .click();
+  const homeIcon = await page
+    .locator('.market-services a[href="#/categories/plumbing"] svg')
+    .innerHTML();
+  await page.getByRole("link", { name: "Ver todos los servicios", exact: true }).click();
   await expect(page).toHaveURL(/#\/categories$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Categorías y subcategorías",
   );
-  await expect(page.locator("[data-category-summary]")).toHaveCount(49);
-  await expect(page.locator("[data-category-summary] svg")).toHaveCount(49);
+  await expect(page.locator("[data-category-summary]")).toHaveCount(
+    categories.length,
+  );
+  await expect(page.locator("[data-category-summary] svg")).toHaveCount(
+    categories.length,
+  );
+  const plumbingIcon = page.locator(
+    '[data-category-summary="plumbing"] .category-icon',
+  );
+  expect(await plumbingIcon.innerHTML()).toBe(homeIcon);
   await expect(page.locator("[data-category-summary] img")).toHaveCount(0);
   await page
     .getByRole("searchbox", { name: "Buscar categorías o subcategorías" })
@@ -310,7 +360,9 @@ test("categorías en móvil: imágenes completas, búsqueda vacía y enlaces com
     page.getByRole("heading", { name: "No encontramos esa especialidad" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
-  await expect(page.locator("[data-category-summary]")).toHaveCount(49);
+  await expect(page.locator("[data-category-summary]")).toHaveCount(
+    categories.length,
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

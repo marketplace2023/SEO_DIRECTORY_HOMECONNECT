@@ -33,37 +33,32 @@ test("las 144 imágenes usan derivados JPEG válidos y conservan sus originales 
   }
 });
 
-test("home: cajas con icono y nombre conectadas con la búsqueda", async ({
-  page,
-}) => {
+test("home: los iconos enlazan al catálogo de cada especialidad", async ({ page }) => {
   await page.goto("/");
-  const categories = page.locator(".home-category-grid");
-  const roofing = categories.getByRole("button", { name: "Techos y cubiertas" });
+  const categories = page.getByRole("region", { name: "Explora servicios para el hogar" });
+  const roofing = categories.getByRole("link", { name: "Techos y cubiertas" });
   await expect(roofing).toHaveText("Techos y cubiertas");
   await expect(roofing.locator("svg")).toHaveCount(1);
   await expect(categories.locator("img")).toHaveCount(0);
-  await page
-    .getByRole("combobox", { name: "Categoría para ver subcategorías" })
-    .selectOption("hvac");
-  const area = page.locator('[data-subcategory="hvac-installation"]');
-  await expect(area.locator("img")).toHaveCount(0);
-  await expect(area.locator("svg")).toHaveCount(1);
-  await area.getByRole("button").click();
-  await expect(page).toHaveURL(/category=hvac&subcategory=hvac-installation/);
+  await roofing.click();
+  await expect(page).toHaveURL(/\/categories\/roofing$/);
 });
 
-test("administración: categorías y subcategorías visibles con sus fotografías, también en móvil", async ({
+test("las fotos del catálogo se configuran en administración y se cargan en la vista pública", async ({
   page,
   request,
 }) => {
   await page.goto(origins.admin + "/#/workspace/admin/catalog");
   await page
-    .getByRole("navigation", { name: "Categorías del catálogo" })
-    .getByRole("button", { name: /Climatización/ })
+    .getByRole("button", { name: "Editar Climatización", exact: true })
     .click();
-  const selected = page.locator('[data-catalog-category="hvac"]');
-  const photo = selected.getByRole("img", {
-    name: "Climatización",
+  await expect(page.getByLabel("Imagen del catálogo o URL HTTPS")).toHaveValue(
+    "/CATEGORY_PICS/compatible/hvac.jpg",
+  );
+  const catalog = await page.context().newPage();
+  await catalog.goto(origins.web + "/#/catalog?category=hvac");
+  const photo = catalog.getByRole("img", {
+    name: "Imagen de climatización",
     exact: true,
   });
   await expect(photo).toHaveAttribute(
@@ -99,13 +94,10 @@ test("administración: categorías y subcategorías visibles con sus fotografía
       originalPixels[i] - pixels[Math.floor(i / 3) * 4 + (i % 3)],
     );
   expect(difference / originalPixels.length).toBeLessThan(8);
-  await expect(selected.locator("[data-catalog-subcategory]")).toHaveCount(2);
   for (const sub of subcategories.filter((sub) => sub.categoryId === "hvac")) {
-    const img = selected.locator(`[data-catalog-subcategory="${sub.id}"] img`);
-    await img.scrollIntoViewIfNeeded();
-    await expect
-      .poll(() => img.evaluate((node: HTMLImageElement) => node.naturalWidth))
-      .toBeGreaterThan(0);
+    const response = await request.get(origins.web + sub.image);
+    expect(response.ok()).toBeTruthy();
+    expect((await sharp(await response.body()).metadata()).width).toBeGreaterThan(0);
   }
   const response = await request.get(
     origins.admin + "/CATEGORY_PICS/compatible/hvac-care.jpg",

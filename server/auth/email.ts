@@ -17,7 +17,9 @@ export class EmailService {
     purpose: "verify" | "reset",
     application: string,
     invitation: boolean | "portal" = false,
+    language = account.registrationLanguage ?? "es",
   ) {
+    const t = (es: string, en: string) => language === "en" ? en : es;
     const token = randomBytes(32).toString("hex"),
       id = randomUUID();
     await this.db.sql.query(
@@ -40,22 +42,26 @@ export class EmailService {
           : process.env.PUBLIC_SITE_URL ||
             process.env.SERVINEXO_WEB_ORIGIN ||
             "http://127.0.0.1:5175";
-    const link = `${origin}/#/${purpose === "verify" ? "verify-email" : "reset-password"}?token=${token}&session=${encodeURIComponent(account.namespace)}`;
+    const link = `${origin}/#/${purpose === "verify" ? "verify-email" : "reset-password"}?${new URLSearchParams({
+      token, session: account.namespace, lang: language,
+    })}`;
     const subject =
-      invitation === "portal" ? "Invitación a HOME CONNECT" : invitation ? "Invitación al equipo de HOME CONNECT" : purpose === "verify"
-        ? "Confirma tu correo en HOME CONNECT"
-        : "Restablece tu contraseña de HOME CONNECT";
-    const action = invitation ? "Aceptar invitación" : purpose === "verify" ? "Confirmar correo" : "Restablecer contraseña";
+      invitation === "portal" ? t("Invitación a HOME CONNECT", "Invitation to HOME CONNECT") : invitation ? t("Invitación al equipo de HOME CONNECT", "Invitation to the HOME CONNECT team") : purpose === "verify"
+        ? t("Confirma tu correo en HOME CONNECT", "Verify your email for HOME CONNECT")
+        : t("Restablece tu contraseña de HOME CONNECT", "Reset your HOME CONNECT password");
+    const action = invitation ? t("Aceptar invitación", "Accept invitation") : purpose === "verify" ? t("Confirmar correo", "Verify email") : t("Restablecer contraseña", "Reset password");
     const instructions = invitation
-      ? "Usa el enlace para activar tu acceso a Home Connect."
+      ? t("Usa el enlace para activar tu acceso a Home Connect.", "Use this link to activate your Home Connect account.")
       : purpose === "verify"
-        ? "Confirma tu dirección de correo para habilitar las acciones de tu cuenta."
-        : "Usa el enlace para elegir una contraseña nueva. Al hacerlo se cerrarán tus sesiones anteriores.";
-    const expiry = purpose === "reset" && !invitation ? "30 minutos" : "24 horas";
+        ? t("Confirma tu dirección de correo para habilitar las acciones de tu cuenta.", "Verify your email address to activate your account features.")
+        : t("Usa el enlace para elegir una contraseña nueva. Al hacerlo se cerrarán tus sesiones anteriores.", "Use this link to choose a new password. This will sign you out of your previous sessions.");
+    const expiry = purpose === "reset" && !invitation ? t("30 minutos", "30 minutes") : t("24 horas", "24 hours");
+    const expires = t(`El enlace vence en ${expiry} y se puede usar una vez.`, `This link expires in ${expiry} and can only be used once.`);
+    const ignore = t("Si no solicitaste esta acción, ignora este mensaje.", "If you did not request this action, ignore this message.");
     const record = {
       to: account.email,
       subject,
-      text: `${subject}\n\n${instructions}\n\n${action}: ${link}\n\nEl enlace vence en ${expiry} y se puede usar una vez. Si no solicitaste esta acción, ignora este mensaje.`,
+      text: `${subject}\n\n${instructions}\n\n${action}: ${link}\n\n${expires} ${ignore}`,
       createdAt: new Date().toISOString(),
       status: this.local ? "local" : "pending",
       userId: account.id,
@@ -77,7 +83,7 @@ export class EmailService {
           to: record.to,
           subject: record.subject,
           text: record.text,
-          html: `<!doctype html><html lang="es"><body style="margin:0;background:#eaf2fa;color:#173451;font-family:Arial,sans-serif"><main style="max-width:560px;margin:24px auto;padding:28px;background:#fff;border-top:6px solid #5c8cbd"><p style="font-weight:bold;color:#2e5378">HOME CONNECT</p><h1 style="font-size:23px">${html(subject)}</h1><p>${html(instructions)}</p><p><a href="${html(link)}" style="display:inline-block;padding:12px 20px;background:#5c8cbd;color:#101d2f;font-weight:bold;text-decoration:none;border-radius:6px">${html(action)}</a></p><p>El enlace vence en ${expiry} y se puede usar una vez.</p><p style="font-size:13px">Si no solicitaste esta acción, ignora este mensaje.</p></main></body></html>`,
+          html: `<!doctype html><html lang="${language}"><body style="margin:0;background:#eaf2fa;color:#173451;font-family:Arial,sans-serif"><main style="max-width:560px;margin:24px auto;padding:28px;background:#fff;border-top:6px solid #5c8cbd"><p style="font-weight:bold;color:#2e5378">HOME CONNECT</p><h1 style="font-size:23px">${html(subject)}</h1><p>${html(instructions)}</p><p><a href="${html(link)}" style="display:inline-block;padding:12px 20px;background:#5c8cbd;color:#101d2f;font-weight:bold;text-decoration:none;border-radius:6px">${html(action)}</a></p><p>${html(expires)}</p><p style="font-size:13px">${html(ignore)}</p></main></body></html>`,
         });
         record.status = "sent";
       } catch {

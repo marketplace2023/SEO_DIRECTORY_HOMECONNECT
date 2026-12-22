@@ -2,12 +2,15 @@ import { useEffect, type ReactNode } from "react";
 import { useAuth } from "./auth-provider";
 import type { AccountRole } from "./types";
 import { VerificationNotice } from "./email-pages";
+import type { Language } from "@/domain/types";
 export function RequireAccount({
   role,
   children,
+  language = "es",
 }: {
   role: AccountRole;
   children: ReactNode;
+  language?: Language;
 }) {
   const { user, checking } = useAuth();
   const authorized =
@@ -26,16 +29,16 @@ export function RequireAccount({
   if (checking)
     return (
       <p className="account-loading" role="status">
-        Comprobando sesión…
+        {language === "en" ? "Checking your session…" : "Comprobando sesión…"}
       </p>
     );
   if (!user || !authorized)
     return (
       <p className="account-loading" role="status">
-        Abriendo inicio de sesión…
+        {language === "en" ? "Opening sign-in…" : "Abriendo inicio de sesión…"}
       </p>
     );
   if (!user.emailVerified && window.location.hash.startsWith("#/quote"))
-    return <VerificationNotice />;
+    return <VerificationNotice language={language} />;
   return children;
 }

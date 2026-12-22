@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { PiDownloadSimple } from "react-icons/pi";
 import { apiRequest } from "@/lib/http";
 import { apiEndpoint } from "@/lib/api";
 import { readToken } from "@/auth/auth-client";
@@ -40,13 +41,11 @@ function ReferencePreview({ id, name }: { id: string; name: string }) {
       if (object) URL.revokeObjectURL(object);
     };
   }, [id]);
-  return src ? (
-    <img
-      className="max-h-48 max-w-full rounded-lg object-contain"
-      alt={name}
-      src={src}
-    />
-  ) : null;
+  return (
+    <div className="request-reference-preview">
+      {src && <img alt={name} src={src} />}
+    </div>
+  );
 }
 
 export function AttachmentsPanel({
@@ -147,12 +146,32 @@ export function AttachmentsPanel({
             ? "El cliente autoriza compartirlos con profesionales elegibles para esta solicitud."
             : "Solo tu cuenta y administración pueden descargarlos. Subir un documento no lo verifica automáticamente."}
       </p>
-      {files.map((file) => (
+      {purpose === "reference" && files.length > 0 && (
+        <ul className="request-reference-gallery" aria-label="Imágenes adjuntas">
+          {files.map((file) => (
+            <li key={file.id} className="request-reference-card">
+              <ReferencePreview id={file.id} name={file.name} />
+              <div className="request-reference-caption">
+                <strong title={file.name}>{file.name}</strong>
+                <small>{Math.ceil(file.size / 1024)} KB</small>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`Descargar archivo ${file.name}`}
+                onClick={() => void download(file.id)}
+              >
+                <PiDownloadSimple aria-hidden="true" />
+                Descargar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {purpose !== "reference" && files.map((file) => (
         <div key={file.id} className="eco-record">
           <div>
-            {purpose === "reference" && (
-              <ReferencePreview id={file.id} name={file.name} />
-            )}
             <strong>{file.name}</strong>
             <p>
               {Math.ceil(file.size / 1024)} KB · {file.id}

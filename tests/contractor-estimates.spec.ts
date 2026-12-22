@@ -364,6 +364,8 @@ test("Presupuestos API: comprador acepta total congelado, valuaciones por perío
       password: "Prueba2026!",
       categoryId: "roofing",
       city: "Lawrenceville",
+      registrationCounty: "gwinnett",
+      coverageCityIds: ["lawrenceville-ga"],
     },
   });
   expect(registered.status()).toBe(201);

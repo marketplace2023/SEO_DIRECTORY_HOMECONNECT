@@ -24,6 +24,8 @@ import {
   PiChatCircleDots,
 } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
+import { VerificationNotice } from "@/auth/email-pages";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { navigate, type Route } from "@/lib/navigation";
 import type { Language } from "@/domain/types";
 import { PageTitle, copy } from "./primitives";
@@ -36,6 +38,7 @@ import { OwnerProjects } from "./owner-projects";
 import { OwnerQuotes } from "./owner-quotes";
 import { OwnerRequests } from "./owner-requests";
 import { RequestList, RequestDetail, Projects } from "./workflows";
+import { RequestForm } from "./request-page";
 import { Messages, CoveragePanel } from "./operations";
 const sections = [
   { key: "overview", es: "Inicio", en: "Home", icon: PiHouse },
@@ -83,6 +86,56 @@ const sections = [
     icon: PiGear,
   },
 ];
+
+function OwnerRequestSection({ route, language }: { route: Route; language: Language }) {
+  const { user } = useAuth();
+  const t = copy(language);
+  const [submitting, setSubmitting] = useState(false);
+  const [created, setCreated] = useState(false);
+  const open = route.params.get("new") === "1";
+  function close() {
+    window.location.replace("#/workspace/owner/requests");
+  }
+  return (
+    <>
+      {created && !open && (
+        <p className="eco-success" role="status">
+          {t("Solicitud enviada. Ya aparece en Mis solicitudes.", "Request submitted. You can find it in My requests.")}
+        </p>
+      )}
+      <RequestList language={language} />
+      <OwnerRequests language={language} />
+      <Dialog open={open} onOpenChange={(next) => { if (!next && !submitting) close(); }}>
+        <DialogContent
+          className="max-w-2xl gap-4"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            document.getElementById("owner-new-request")?.focus();
+          }}
+        >
+          <div className="pr-10">
+            <DialogTitle className="text-xl font-bold">{t("Solicitar nuevo servicio", "Request a new service")}</DialogTitle>
+            <DialogDescription className="mt-1 text-sm text-slate-600">
+              {t("Elige el servicio y describe el trabajo que necesitas.", "Choose a service and describe the work you need.")}
+            </DialogDescription>
+          </div>
+          {user?.emailVerified ? (
+            <RequestForm
+              route={route}
+              language={language}
+              onSubmittingChange={setSubmitting}
+              onCreated={() => {
+                setCreated(true);
+                close();
+              }}
+            />
+          ) : <VerificationNotice language={language} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function Workspace({
   route,
   language,
@@ -193,7 +246,7 @@ export function Workspace({
             (id ? (
               <RequestDetail key={id} id={id} language={language} selectedProposal={route.params.get("proposal")} />
             ) : (
-              <><OwnerRequests language={language}/><RequestList language={language} /></>
+              <OwnerRequestSection route={route} language={language} />
             ))}
           {tab === "projects" && (id ? <Projects id={id} language={language} /> : <OwnerProjects language={language} />)}
           {tab === "messages" && <Messages route={route} language={language} />}

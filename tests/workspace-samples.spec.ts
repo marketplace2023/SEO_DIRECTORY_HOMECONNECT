@@ -23,37 +23,18 @@ test("las campañas de muestra hacen visible la navegación del carrusel en escr
   await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBe(0);
 });
 
-test("Inicio intercala los accesos entre patrocinados y las dos filas de más cotizados sin cabecera azul", async ({ page }) => {
+test("Inicio conserva las campañas de muestra junto a los perfiles y proyectos", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("servinexo.demo-session", "default"));
   await page.goto(origins.web + "/#/");
   const sponsored = page.getByRole("region", { name: "Contratistas patrocinados" });
-  const requested = page.getByRole("region", { name: "Contratistas más cotizados" });
-  await expect(requested.locator(".contractor-carousel-heading")).toHaveCSS("background-image", "none");
-  await expect(requested).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.locator(".market-featured-grid article")).toHaveCount(3);
   await expect.poll(() => sponsored.getByRole("article").count()).toBeGreaterThan(4);
   const quote = sponsored.getByRole("link", { name: "Solicitar cotización" }).first();
   await expect(quote).toHaveAttribute("href", /source=marketplace/);
-  await expect(quote).toHaveCSS("background-color", "rgb(194, 83, 0)");
-  await expect(quote).toHaveCSS("color", "rgb(255, 255, 255)");
-  const order = await page.evaluate(() =>
-    [...document.querySelectorAll(".categories-section, .home-sponsored-carousel, .home-requested-carousel, .home-audiences, #how-it-works")]
-      .map((element) => element.id || [...element.classList].find((name) =>
-        ["categories-section", "home-sponsored-carousel", "home-requested-carousel", "home-audiences"].includes(name),
-      )),
+  const order = await page.locator(".market-featured, .home-sponsored-carousel, .market-projects").evaluateAll(
+    (sections) => sections.map((section) => ["market-featured", "home-sponsored-carousel", "market-projects"].find((name) => section.classList.contains(name))),
   );
-  expect(order).toEqual(["categories-section", "home-sponsored-carousel", "home-audiences", "home-requested-carousel", "how-it-works"]);
-  const track = requested.locator(".home-professional-grid");
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect.poll(() => track.locator(":scope > div").evaluateAll((cards) =>
-      new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
-    )).toBe(2);
-    await requested.getByRole("button", { name: "Contratistas siguientes" }).click();
-    await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-    await requested.getByRole("button", { name: "Contratistas anteriores" }).click();
-    await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBe(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  }
+  expect(order).toEqual(["market-featured", "home-sponsored-carousel", "market-projects"]);
 });
 
 test("El directorio de muestra presenta contratistas con cero, una, dos y tres insignias", async ({

@@ -7,11 +7,13 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Database } from "../database/database";
 import type { AuthUser } from "../../src/auth/types";
-import type { DemoState } from "../../src/domain/types";
+import { normalize, type DemoState } from "../../src/domain/types";
+import { matchesTerritory, resolveTerritory } from "../../src/domain/coverage-network";
 import { readSetting, writeSetting } from "../seo/routes";
 import {
   reviewScores,
   type ContractorReview,
+  type ModeratedReview,
 } from "../../src/domain/reputation";
 import { isGuestOwner } from "../../src/domain/guest-quotes";
 import { safeUrl } from "../local-seo/management";
@@ -42,6 +44,10 @@ function managedReview(row: ContractorReview): ContractorReview {
     replyHistory: row.replyHistory,
   };
 }
+
+const sampleReview = (row: { id: string; sample?: boolean }) =>
+  row.sample === true || row.id === sampleId(93);
+
 export async function pilotRoutes(
   path: string,
   method: string,
@@ -57,6 +63,7 @@ export async function pilotRoutes(
   if (
     ![
       "/api/reviews",
+      "/api/public/review-activity",
       "/api/public/profile-trust",
       "/api/reviews/mine",
       "/api/reviews/manage",
@@ -73,6 +80,52 @@ export async function pilotRoutes(
     ].includes(path)
   )
     return false;
+  if (method === "GET" && path === "/api/public/review-activity") {
+    const scope = query.get("scope");
+    const location = (query.get("location") || "Gwinnett, GA").trim();
+    const place = resolveTerritory(location, state.territory);
+    const locationName = normalize(location.split(",")[0].trim());
+    const favorites = new Set(
+      user?.role !== "owner" && user?.role !== "contractor" ? [] :
+        user.id === "demo-owner" ? state.favorites :
+          state.favoritesByOwner?.[user.id] ?? [],
+    );
+    const ids = state.professionals.filter((person) => {
+      if (person.publication !== "published" || !isMarketplaceProfessional(person))
+        return false;
+      if (scope === "favorites") return favorites.has(person.id);
+      if (scope !== "nearby") return true;
+      if (place.blocked) return false;
+      return place.area
+        ? matchesTerritory(person, place.area, state.territory)
+        : [person.city, ...person.coverage].some((city) => normalize(city) === locationName);
+    }).map(({ id }) => id);
+    if (!ids.length) {
+      send(200, { reviews: [] });
+      return true;
+    }
+    const showSamples = process.env.NODE_ENV !== "production" && namespace === "default";
+    const { rows } = await db.sql.query<{ data: ModeratedReview & { sample?: boolean } }>(
+      `SELECT data FROM rating_rating WHERE namespace=$1
+        AND data->>'status'='published' AND data->>'professionalId'=ANY($2::text[])
+        AND ($3::boolean OR (data->>'sample' IS DISTINCT FROM 'true' AND data->>'id' IS DISTINCT FROM $4))
+        ORDER BY data->>'createdAt' DESC, data->>'id' DESC LIMIT 12`,
+      [namespace, ids, showSamples, sampleId(93)],
+    );
+    send(200, {
+      reviews: rows.map(({ data }) => ({
+        id: data.id,
+        professionalId: data.professionalId,
+        authorName: ownerName(data.ownerId)?.trim(),
+        rating: data.rating,
+        text: data.text,
+        createdAt: data.createdAt,
+        sample: sampleReview(data),
+        verifiedInteraction: Boolean(data.projectId) && !sampleReview(data),
+      })),
+    });
+    return true;
+  }
   if (method === "GET" && path === "/api/public/profile-trust") {
     const person = state.professionals.find((row) => row.id === query.get("professional") && row.publication === "published" && isMarketplaceProfessional(row));
     if (!person) {
@@ -95,7 +148,6 @@ export async function pilotRoutes(
   if (method === "GET" && path === "/api/reviews") {
     const admin = user?.role === "admin" && query.get("moderation") === "1";
     const showSamples = process.env.NODE_ENV !== "production" && namespace === "default";
-    const sample = (row: { id: string; sample?: boolean }) => row.sample === true || row.id === sampleId(93);
     const rows = (
       await db.sql.query<{ data: any }>(
         `SELECT data FROM rating_rating WHERE namespace=$1 ${admin ? "" : "AND data->>'status'='published'"} ORDER BY data->>'createdAt' DESC`,
@@ -103,7 +155,7 @@ export async function pilotRoutes(
       )
     ).rows
       .map((r) => r.data)
-      .filter((r) => (showSamples || !sample(r)) && (admin || r.professionalId === query.get("professional")))
+      .filter((r) => (showSamples || !sampleReview(r)) && (admin || r.professionalId === query.get("professional")))
       .sort((a, b) =>
         admin ? 0 : Number(Boolean(b.featured)) - Number(Boolean(a.featured)),
       );
@@ -120,8 +172,8 @@ export async function pilotRoutes(
               reply: r.reply,
               featured: Boolean(r.featured),
               createdAt: r.createdAt,
-              sample: sample(r),
-              verifiedInteraction: Boolean(r.projectId) && !sample(r),
+              sample: sampleReview(r),
+              verifiedInteraction: Boolean(r.projectId) && !sampleReview(r),
               ...(user?.role === "contractor" &&
               user.professionalId === r.professionalId
                 ? { projectId: r.projectId, aspects: r.aspects }

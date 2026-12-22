@@ -5,11 +5,12 @@ import { normalize, type Language } from "@/domain/types";
 import { serviceCities, serviceCity } from "@/domain/service-cities";
 import "@/styles/coverage-city-picker.css";
 
-export function CoverageCityPicker({ ids, onChange, language = "es", preferredCountry }: {
+export function CoverageCityPicker({ ids, onChange, language = "es", preferredCountry, errorId }: {
   ids: string[];
   onChange: (ids: string[]) => void;
   language?: Language;
   preferredCountry?: string;
+  errorId?: string;
 }) {
   const es = language === "es";
   const list = useId();
@@ -33,6 +34,7 @@ export function CoverageCityPicker({ ids, onChange, language = "es", preferredCo
       <label htmlFor={list + "-input"}>{es ? "Buscar ciudad de cobertura" : "Search for a service city"}</label>
       <div className="coverage-city-field">
         <Input id={list + "-input"} role="combobox" aria-autocomplete="list"
+          aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
           aria-expanded={open} aria-controls={list}
           aria-activedescendant={open && options[active] ? list + "-" + active : undefined}
           autoComplete="off" value={query}
@@ -57,7 +59,9 @@ export function CoverageCityPicker({ ids, onChange, language = "es", preferredCo
           {options.map((city, index) => (
             <li key={city.id} id={list + "-" + index} role="option" aria-selected={index === active}
               onMouseDown={(event) => event.preventDefault()} onClick={() => select(city.id)}>
-              {city.name} <small>{city.region} · {city.country}</small>
+              {city.name} <small>{city.region} · {city.country === "España"
+                ? (es ? "España" : "Spain")
+                : (es ? "Estados Unidos" : "United States")}</small>
             </li>
           ))}
         </ul>

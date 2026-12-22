@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -15,19 +16,32 @@ import {
   redeemContractorHandoff,
   saveToken,
 } from "./auth-client";
-import type { AuthResult, AuthUser, RegisterInput } from "./types";
+import type { AuthResult, AuthSession, AuthUser, RegisterInput } from "./types";
 import { portalHref } from "@/lib/portals";
 type Auth = {
+  application: "web" | "contractor" | "admin";
   user: AuthUser | null;
   checking: boolean;
   login: (email: string, password: string, code?: string, next?: string) => Promise<void>;
   register: (input: Omit<RegisterInput, "role">, role?: RegisterInput["role"], next?: string) => Promise<void>;
   completeHandoff: (handoff: string) => Promise<void>;
+  openPortal: (target: "contractor" | "web", next?: string) => Promise<void>;
   logout: () => Promise<void>;
   closeAccount: (password: string, code?: string) => Promise<void>;
   refresh: () => Promise<void>;
 };
 const Context = createContext<Auth | null>(null);
+
+function transferParams(handoff: string) {
+  const params = new URLSearchParams({ handoff });
+  params.set("session", localStorage.getItem("servinexo.demo-session") || "default");
+  return params;
+}
+
+function handoffNamespace(params: URLSearchParams) {
+  const value = params.get("session");
+  return value && /^[\w-]{1,80}$/.test(value) ? value : undefined;
+}
 export function AuthProvider({
   application,
   children,
@@ -37,10 +51,11 @@ export function AuthProvider({
 }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checking, setChecking] = useState(true);
+  const webTransfer = useRef<{ code: string; session: Promise<AuthSession> } | null>(null);
   useEffect(() => {
     let active = true;
     let retry: number | undefined;
-    async function restore() {
+    async function restore(background = false) {
       window.clearTimeout(retry);
       retry = undefined;
       const token = readToken();
@@ -49,11 +64,12 @@ export function AuthProvider({
         setChecking(false);
         return;
       }
-      setChecking(true);
+      if (!background) setChecking(true);
       try {
         const { user } = await loadAccount();
         if (
           user.role !== (application === "web" ? "owner" : application) &&
+          !(application === "web" && user.role === "contractor") &&
           !(application === "admin" && user.role === "seo")
         )
           throw Object.assign(Error("Wrong application"), { status: 403 });
@@ -65,13 +81,39 @@ export function AuthProvider({
           saveToken("");
           setUser(null);
         } else {
-          retry = window.setTimeout(() => void restore(), 3000);
+          retry = window.setTimeout(() => void restore(true), 3000);
         }
       } finally {
-        if (active && (!readToken() || (token === readToken() && retry === undefined))) setChecking(false);
+        if (active && (!readToken() || token === readToken())) setChecking(false);
       }
     }
-    if (readToken()) void restore();
+    const [path, query] = window.location.hash.slice(1).split("?");
+    if (application === "web" && path === "/session") {
+      const params = new URLSearchParams(query);
+      const code = params.get("handoff");
+      const namespace = handoffNamespace(params);
+      if (!code) {
+        window.location.replace("#/login?transfer=failed");
+        void restore();
+      } else {
+        if (webTransfer.current?.code !== code)
+          webTransfer.current = { code, session: redeemContractorHandoff(code, "web", namespace) };
+        void webTransfer.current.session
+        .then((session) => {
+          if (!active) return;
+          if (namespace) localStorage.setItem("servinexo.demo-session", namespace);
+          saveToken(session.token);
+          setUser(session.user);
+          window.location.replace("#/");
+        })
+        .catch(() => {
+          if (!active) return;
+          window.location.replace("#/login?transfer=failed");
+          void restore();
+        })
+        .finally(() => { if (active) setChecking(false); });
+      }
+    } else if (readToken()) void restore();
     else setChecking(false);
     const onStorage = (event: StorageEvent) => {
       if (event.key === authKey()) void restore();
@@ -116,17 +158,22 @@ export function AuthProvider({
   }, [application, accountId, refreshInterval]);
   function accept(result: AuthResult, next = "") {
     if ("handoff" in result) {
-      const params = new URLSearchParams({ handoff: result.handoff });
+      const params = transferParams(result.handoff);
       if (/^\/workspace\/contractor(?:[/?]|$)/.test(next)) params.set("next", next);
       window.location.replace(portalHref("contractor", "/login?" + params));
       return;
     }
     saveToken(result.token);
     setUser(result.user);
+    setChecking(false);
+    if (application === "web" && result.user.role === "owner" &&
+      /^\/workspace\/contractor(?:[/?]|$)/.test(next))
+      window.location.replace("#/workspace/owner");
   }
   return (
     <Context.Provider
       value={{
+        application,
         user,
         checking,
         refresh: async () => {
@@ -157,7 +204,17 @@ export function AuthProvider({
         },
         completeHandoff: async (handoff) => {
           if (application !== "contractor") throw Error("El acceso corresponde al portal profesional.");
-          accept(await redeemContractorHandoff(handoff));
+          const namespace = handoffNamespace(new URLSearchParams(window.location.hash.split("?")[1]));
+          const session = await redeemContractorHandoff(handoff, "contractor", namespace);
+          if (namespace) localStorage.setItem("servinexo.demo-session", namespace);
+          accept(session);
+        },
+        openPortal: async (target, next) => {
+          const { handoff } = await authRequest<{ handoff: string }>("portal-handoff", { target });
+          const params = transferParams(handoff);
+          if (target === "contractor" && next && /^\/workspace\/contractor(?:[/?]|$)/.test(next))
+            params.set("next", next);
+          window.location.assign(portalHref(target, (target === "web" ? "/session?" : "/login?") + params));
         },
         closeAccount: async (password, code) => {
           await authRequest("close", { password, code });

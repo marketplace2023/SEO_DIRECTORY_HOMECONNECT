@@ -13,7 +13,12 @@ async function verifiedAccount(
       data: {
         role,
         ...(role === "contractor"
-          ? { categoryId: "roofing", city: "Lawrenceville" }
+          ? {
+              categoryId: "roofing",
+              city: "Lawrenceville",
+              registrationCounty: "gwinnett",
+              coverageCityIds: ["lawrenceville-ga"],
+            }
           : {}),
         name: "Cliente de prueba",
         email,
@@ -115,8 +120,10 @@ test("piloto Georgia: negocio publicado, propuesta, entrega y respuesta a una re
     type: "request",
     value: {
       title: "Georgia roof project",
+      professionalId: pro.user.professionalId,
       categoryId: "roofing",
       serviceId: "roofing-1",
+      professionalId: pro.user.professionalId,
       location: "Lawrenceville, Georgia",
       description: "Repair the roof following an on-site assessment.",
       budget: null,
@@ -317,6 +324,8 @@ test("administración puede guardar páginas SEO y contratistas ven el estado re
   page,
 }) => {
   await page.goto(origins.admin + "/#/workspace/admin/seo");
+  const pages = page.getByRole("button", { name: "Páginas del directorio", exact: true });
+  await pages.click();
   await expect(
     page.getByRole("heading", { name: "SEO local · Georgia" }),
   ).toBeVisible();
@@ -349,6 +358,7 @@ test("administración puede guardar páginas SEO y contratistas ven el estado re
     "Configuración SEO guardada.",
   );
   await page.reload();
+  await pages.click();
   await expect(
     page.getByRole("button", {
       name: /Roofing professionals in Lawrenceville/,

@@ -11,7 +11,7 @@ import type { Language } from "@/domain/types";
 import { categoryName } from "@/data/catalog";
 import { profilePhoto } from "@/domain/public-profile";
 import { defaultContractorPreferences } from "@/domain/contractor-settings";
-import { ContractorNotices } from "./contractor-notices";
+import { ContractorNotices } from "@/components/dashboard/contractor-notices";
 import { isUnreadMessage } from "@/domain/notifications";
 import { allows, teamRoleNames, type TeamModule } from "@/domain/contractor-team";
 import { credentialAlerts, credentialDate, credentialIsVerified } from "@/domain/credentials";

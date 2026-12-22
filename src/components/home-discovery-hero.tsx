@@ -1,38 +1,69 @@
-import { PiArrowRight } from "react-icons/pi";
-import type { Language } from "@/domain/types";
+﻿import { PiArrowRight } from "react-icons/pi";
+import { SearchBar, type SearchBarProps } from "./search-bar";
 
-export function DiscoveryHero({ language, onExplore, onQuote }: {
-  language: Language;
-  onExplore: () => void;
-  onQuote: () => void;
-}) {
-  const es = language === "es";
+export function DiscoveryHero({ search }: { search: SearchBarProps }) {
+  const es = search.language === "es";
+  const popular = [
+    ["roofing", "Techos", "Roofing"],
+    ["plumbing", "Plomería", "Plumbing"],
+    ["hvac", "Climatización", "HVAC"],
+    ["remodeling", "Renovación de cocina", "Kitchen renovation"],
+    ["landscaping", "Jardinería", "Landscaping"],
+  ];
+
   return (
-    <section className="home-welcome" aria-labelledby="hero-title">
-      <div className="site-container home-welcome-inner">
-        <div className="home-welcome-copy">
-          <h1 id="hero-title">
-            {es ? "Empieza tu proyecto con contratistas locales " : "Start your home project with trusted local "}
-            <span>{es ? "de confianza." : "contractors."}</span>
-          </h1>
-          <p>{es
-            ? "Encuentra profesionales, consulta sus credenciales y solicita cotizaciones para tu próximo proyecto."
-            : "Find professionals, check business credentials, and request quotes for your next project."}</p>
-          <div className="home-welcome-actions">
-            <button type="button" className="home-quote-action" onClick={onQuote}>
-              {es ? "Cuéntanos tu proyecto" : "Tell us about your project"}
-            </button>
-            <button type="button" className="home-directory-action" onClick={onExplore}>
-              {es ? "Encontrar contratistas" : "Find contractors"}
-              <PiArrowRight aria-hidden="true" />
-            </button>
-          </div>
+    <section className="market-hero" aria-labelledby="hero-title">
+      <img
+        className="market-hero-photo"
+        src="/images/home-connect-hero.webp"
+        alt=""
+        fetchPriority="high"
+        width={2000}
+        height={667}
+      />
+      <div className="site-container market-hero-content">
+        <h1 id="hero-title">
+          {es ? "Profesionales cerca de ti." : "Find local pros."}
+          <br />
+          {es ? "Construye con confianza." : "Build with confidence."}
+        </h1>
+        <p>
+          {es
+            ? "Descubre especialistas para tu hogar cerca de ti."
+            : "Discover home service professionals in your community."}
+        </p>
+        <SearchBar {...search} compact showSubmitText />
+        <div className="market-popular">
+          <strong>{es ? "Búsquedas populares:" : "Popular searches:"}</strong>
+          {popular.map(([id, spanish, english]) => (
+            <a
+              key={id}
+              href={
+                id === "remodeling"
+                  ? "#/services/remodeling-1"
+                  : `#/professionals?category=${id}`
+              }
+            >
+              {es ? spanish : english}
+            </a>
+          ))}
         </div>
-        <img className="home-welcome-image" src="/images/home-project.webp" width={1200} height={675}
-          fetchPriority="high" alt={es
-            ? "Un contratista y una propietaria revisan su proyecto en una tableta"
-            : "A contractor and a homeowner review a project on a tablet"} />
       </div>
     </section>
+  );
+}
+
+export function HomeSectionLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: string;
+}) {
+  return (
+    <a className="market-section-link" href={href}>
+      {children}
+      <PiArrowRight aria-hidden="true" />
+    </a>
   );
 }

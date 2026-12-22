@@ -1,10 +1,11 @@
 import { EmailPage } from "@/auth/email-pages";
 import { useEffect, useState } from "react";
+import type { Language } from "@/domain/types";
 import { AuthProvider } from "@/auth/auth-provider";
 import { RequireAccount } from "@/auth/require-account";
 import { StoreProvider } from "@/domain/store";
 import { useRoute } from "@/lib/navigation";
-import type { Language } from "@/domain/types";
+import { usePortalLanguage } from "@/lib/portal-language";
 import { LoadBoundary } from "@/components/load-boundary";
 import { Missing } from "@/components/ecosystem/public-pages";
 import { LoginPage } from "../modules/auth/login-page";
@@ -19,10 +20,11 @@ export function AdminApp() {
   );
 }
 function Application() {
-  const route = useRoute(),
-    [language, setLanguage] = useState<Language>("es");
+  const route = useRoute();
+  const [defaultLanguage, setDefaultLanguage] = useState<Language>("es");
+  const [language, setLanguage] = usePortalLanguage(route.params, defaultLanguage);
   useEffect(() => {
-    document.title = "HOME CONNECT · Administración";
+    document.title = (language === "en" ? "HOME CONNECT · Administration" : "HOME CONNECT · Administración");
     document.documentElement.lang = language;
   }, [language]);
   if (
@@ -31,7 +33,7 @@ function Application() {
     )
   )
     return (
-      <EmailPage
+      <EmailPage language={language} onLanguage={setLanguage}
         mode={route.path.slice(1) as "verify-email"}
         application="admin"
       />
@@ -39,15 +41,16 @@ function Application() {
   return (
     <LoadBoundary key={route.path} language={language}>
       {route.path === "/login" || route.path === "/" ? (
-        <LoginPage />
+        <LoginPage language={language} onLanguage={setLanguage} />
       ) : route.path === "/register" ? (
         <Missing language={language} />
       ) : (
-        <RequireAccount role="admin">
+        <RequireAccount role="admin" language={language}>
           <AdminLayout
             route={route}
             language={language}
             onLanguage={setLanguage}
+            onDefaultLanguage={setDefaultLanguage}
           />
         </RequireAccount>
       )}

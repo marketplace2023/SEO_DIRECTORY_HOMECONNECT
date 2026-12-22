@@ -11,13 +11,13 @@ test("el registro conecta las nueve combinaciones de ciudad y profesión y permi
   await page.getByLabel("Correo electrónico").fill("cobertura@example.test");
   await page.locator('input[name="password"]').fill("Prueba2026!");
   await page.locator('input[name="confirmation"]').fill("Prueba2026!");
+  await page.getByLabel("Condado de registro").selectOption("gwinnett");
   await page.getByRole("combobox", { name: "Especialidad", exact: true }).selectOption("electrical");
-  await page.getByLabel("País de residencia").selectOption("España");
-  await page.getByLabel("Ciudad de residencia o sede").fill("Alcalá de Henares");
-  await page.getByText("Profesiones secundarias", { exact: true }).click();
+  await page.getByLabel("Ciudad de la sede").selectOption("Lawrenceville");
+  await page.getByText("Profesiones secundarias (opcional)", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Plomería", exact: true }).check();
   await page.getByRole("checkbox", { name: "Pintura", exact: true }).check();
-  await page.getByText("Subcategorías profesionales", { exact: true }).click();
+  await page.getByText("Subcategorías profesionales (opcional)", { exact: true }).click();
   const categories = ["electrical", "plumbing", "painting"];
   const areas = categories.map((category) => subcategories.find((area) => area.categoryId === category)!);
   for (const area of areas)
@@ -28,7 +28,6 @@ test("el registro conecta las nueve combinaciones de ciudad y profesión y permi
     await picker.fill(city);
     await page.getByRole("option", { name: new RegExp("^" + city + ".*España") }).click();
   }
-  await page.getByRole("checkbox", { name: /Entiendo/ }).check();
   const registering = page.waitForResponse((response) => response.url().includes("/api/auth/register"));
   await page.getByRole("button", { name: "Crear cuenta", exact: true }).click();
   const registered = await registering;
@@ -64,7 +63,7 @@ test("el registro conecta las nueve combinaciones de ciudad y profesión y permi
   }));
   await expect(card).toHaveCount(0);
   await directory.goto(origins.web + "/#/professionals?" + new URLSearchParams({
-    city: "Alcalá de Henares", category: "electrical",
+    city: "Lawrenceville", category: "electrical",
   }));
   await expect(card).toHaveCount(0);
   await directory.goto(origins.web + "/#/professionals/" + user.professionalId);
@@ -72,7 +71,7 @@ test("el registro conecta las nueve combinaciones de ciudad y profesión y permi
   await expect(directory.getByText(/Especialidades secundarias.*Plomería.*Pintura/)).toBeVisible();
   const coverage = directory.getByRole("list", { name: "Zonas de servicio" });
   for (const city of cities) await expect(coverage.getByText(city, { exact: true })).toBeVisible();
-  await expect(coverage.getByText("Alcalá de Henares")).toHaveCount(0);
+  await expect(coverage.getByText("Lawrenceville")).toHaveCount(0);
 
   await directory.goto(origins.web + "/#/professionals?category=painting&city=Legan%C3%A9s");
   await expect(card).toHaveCount(1);

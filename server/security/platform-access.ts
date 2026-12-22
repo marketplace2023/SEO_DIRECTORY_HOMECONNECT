@@ -68,6 +68,7 @@ const sharedRead = new Set([
   "/api/demo/events",
   "/api/public/marketplace",
   "/api/public/profile-trust",
+  "/api/public/review-activity",
   "/api/public/county-registrations",
   "/api/admin/operations",
 ]);

@@ -485,3 +485,20 @@ main:has(.directory-page) {
   .inner-page:has(.directory-page) { width: calc(100% - 24px); }
   .directory-tools > section { margin-top: 10px; }
 }
+.directory-search {
+  width: min(100%, 48rem);
+  margin: 0 auto 1.1rem;
+}
+
+.directory-search .search-bar.search-autocomplete {
+  border-color: var(--brand-blue);
+}
+
+.directory-search .search-bar .search-submit {
+  background: var(--brand-orange-action);
+  color: var(--brand-on-orange);
+}
+
+.directory-search .search-bar .search-submit:hover {
+  background: var(--brand-orange-action-hover);
+}

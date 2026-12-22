@@ -1,26 +1,53 @@
 import { useId } from "react";
-import { PiCheckBold, PiShield } from "react-icons/pi";
+import {
+  PiCheckBold,
+  PiShield,
+  PiShieldCheck,
+  PiShieldPlus,
+  PiStorefront,
+} from "react-icons/pi";
 import { CredentialBadgeIcon } from "@/components/credential-badge-icon";
 import type { VerificationBadgeKind } from "@/domain/credentials";
 import type { Language } from "@/domain/types";
+import type { IconType } from "react-icons";
 import "@/styles/credential-overview.css";
 
-const credentials: { kind: VerificationBadgeKind; es: string; en: string }[] = [
+const credentialOverviewItems: {
+  kind: VerificationBadgeKind;
+  es: string;
+  en: string;
+  Icon: IconType;
+}[] = [
   {
     kind: "business-registration",
     es: "Empresa registrada",
     en: "Registered business",
+    Icon: PiStorefront,
   },
-  { kind: "license", es: "Licencia verificada", en: "Verified license" },
-  { kind: "insurance", es: "Seguro verificado", en: "Verified insurance" },
+  {
+    kind: "license",
+    es: "Licencia verificada",
+    en: "Verified license",
+    Icon: PiShieldCheck,
+  },
+  {
+    kind: "insurance",
+    es: "Seguro verificado",
+    en: "Verified insurance",
+    Icon: PiShieldPlus,
+  },
 ];
 
 export function CredentialOverview({
   language,
   className = "",
+  marketIcons = false,
+  linkToGuide = false,
 }: {
   language: Language;
   className?: string;
+  marketIcons?: boolean;
+  linkToGuide?: boolean;
 }) {
   const titleId = useId();
   const es = language === "es";
@@ -41,8 +68,10 @@ export function CredentialOverview({
           : "Review each company’s credentials before choosing your next contractor."}
       </p>
       <ul>
-        {credentials.map(({ kind, ...label }) => (
-          <li key={kind}>
+        {credentialOverviewItems.map(({ kind, Icon, ...label }) => {
+          const badge = marketIcons ? (
+            <Icon aria-hidden="true" />
+          ) : (
             <span className="credential-overview-symbol" aria-hidden="true">
               <PiShield className="credential-overview-shield" />
               <CredentialBadgeIcon kind={kind} />
@@ -50,9 +79,30 @@ export function CredentialOverview({
                 <PiCheckBold />
               </span>
             </span>
-            <span>{label[language]}</span>
-          </li>
-        ))}
+          );
+          return (
+            <li key={kind}>
+              {marketIcons || linkToGuide ? (
+                <a
+                  className={
+                    marketIcons
+                      ? "credential-overview-market-link"
+                      : "credential-overview-classic-link"
+                  }
+                  href="#/resources/credenciales"
+                >
+                  {badge}
+                  {label[language]}
+                </a>
+              ) : (
+                <>
+                  {badge}
+                  <span>{label[language]}</span>
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <p className="credential-overview-note">
         {es

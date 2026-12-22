@@ -714,7 +714,6 @@ async function release() {
     SERVINEXO_API_ORIGIN: "/",
     PUBLIC_SITE_URL: state.sites.web.url,
     SEO_INDEXING_ENABLED: "false",
-    HOME_CONNECT_REGISTRATION_ENABLED: "false",
   };
   await processRun(
     process.platform === "win32" ? "cmd.exe" : "npm",

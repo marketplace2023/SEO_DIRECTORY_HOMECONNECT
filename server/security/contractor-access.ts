@@ -87,6 +87,8 @@ const personal = new Set([
   "/api/auth/contractor-settings",
   "/api/auth/me",
   "/api/auth/logout",
+  "/api/auth/portal-handoff",
+  "/api/auth/contractor-handoff",
   "/api/auth/close",
 ]);
 
@@ -143,6 +145,7 @@ export function teamCanRequest(
         return may(user, ["projects", "valuations"], true);
     if (path === "/api/demo/commands" && type === "readMessages")
       return allows(user, "crm");
+    if (path === "/api/demo/commands" && type === "favorite") return true;
     if (path === "/api/demo/commands")
     return Object.hasOwn(commands, type) && allows(user, commands[type], true);
   if (path === "/api/files/credentials")

@@ -5,19 +5,81 @@ import { searchLocations, searchParams } from "@/domain/search";
 import { portalHref } from "@/lib/portals";
 import { navigate } from "@/lib/navigation";
 import type { Language } from "@/domain/types";
+import { publicCategories } from "@/data/catalog";
 import "@/styles/footer.css";
 
 export function SiteFooter({
   language,
   onLanguage,
   onNavigate,
+  home = false,
 }: {
   language: Language;
   onLanguage: (language: Language) => void;
   onNavigate: (path: string) => void;
+  home?: boolean;
 }) {
   const es = language === "es";
   const { state } = useStore();
+  if (home) {
+    const tradeIds = ["roofing", "plumbing", "hvac", "electrical", "painting", "landscaping", "flooring", "remodeling"];
+    const columns = [
+      {
+        title: es ? "Servicios" : "Services",
+        links: tradeIds.flatMap((id) => {
+          const category = publicCategories.find((item) => item.id === id);
+          return category ? [[`#/categories/${id}`, category.name[language]]] : [];
+        }),
+      },
+      {
+        title: es ? "Encontrar profesionales" : "Find a pro",
+        links: [
+          ["#/professionals", es ? "Ver profesionales" : "Browse professionals"],
+          ["#/categories", es ? "Por servicio" : "By service"],
+          ["#/areas", es ? "Por ciudad" : "By city"],
+          ["#/coverage", es ? "Mapa de profesionales" : "Professional map"],
+        ],
+      },
+      {
+        title: es ? "Proyectos" : "Projects",
+        links: [
+          ["#/quote", es ? "Publicar un proyecto" : "Post a project"],
+          ["#/resources/planificar", es ? "Ideas para el hogar" : "Home project ideas"],
+        ],
+      },
+      {
+        title: es ? "Recursos" : "Resources",
+        links: [
+          ["#/resources", es ? "Guías para propietarios" : "Homeowner guides"],
+          ["#/resources/comparar", es ? "Comparar presupuestos" : "Compare quotes"],
+          ["#/resources/credenciales", es ? "Verificar credenciales" : "Check credentials"],
+        ],
+      },
+      {
+        title: es ? "Para empresas" : "For businesses",
+        links: [
+          ["#/register?role=contractor", es ? "Registrar mi empresa" : "Register your company"],
+          [portalHref("contractor", "/login"), es ? "Portal de contratistas" : "Contractor portal"],
+        ],
+      },
+    ];
+    return (
+      <footer className="market-footer">
+        <div className="site-container market-footer-grid">
+          <div className="market-footer-brand">
+            <Brand language={language} onClick={() => window.scrollTo({ top: 0, behavior: "instant" })} />
+            <p>{es ? "Tu directorio de servicios para el hogar. Encuentra profesionales en tu comunidad." : "Your local home services directory for finding professionals in your community."}</p>
+          </div>
+          {columns.map(({ title, links }, index) => (
+            <nav key={title} aria-label={index === 1 ? (es ? "Explora HOME CONNECT" : "Explore HOME CONNECT") : title}>
+              <h2>{title}</h2>
+              <ul>{links.map(([href, label]) => <li key={href}><a href={href}>{label}</a></li>)}</ul>
+            </nav>
+          ))}
+        </div>
+      </footer>
+    );
+  }
   const locations = searchLocations(state.professionals, language).sort(
     (a, b) => a.label.localeCompare(b.label, language),
   );
@@ -166,7 +228,7 @@ export function SiteFooter({
           </div>
         </div>
         <div className="footer-directory-bottom">
-          <Brand full onClick={() => onNavigate("/")} />
+          <Brand language={language} full onClick={() => onNavigate("/")} />
           <div>
             <p>© {new Date().getFullYear()} HOME CONNECT</p>
             <p>

@@ -1,15 +1,19 @@
+import type { Language } from "@/domain/types";
+
 export function Brand({
   onClick,
   full = false,
+  language = "es",
 }: {
   onClick: () => void;
   full?: boolean;
+  language?: Language;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="HOME CONNECT — Inicio"
+      aria-label={language === "en" ? "HOME CONNECT — Home" : "HOME CONNECT — Inicio"}
       className="brand"
     >
       {full ? (

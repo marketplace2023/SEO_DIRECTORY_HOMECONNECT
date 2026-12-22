@@ -21,7 +21,10 @@ export async function demoPost(
     keepalive: path.endsWith("/commands"),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw Error("Demo service unavailable");
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw Error(typeof result?.error === "string" && result.error ? result.error : "Demo service unavailable");
+  }
   const parsed = stateSchema.parse(await response.json());
   if (!hasValidRelations(parsed, true)) throw Error("Invalid shared demo state");
   return parsed;

@@ -285,7 +285,7 @@ test("Facturación SaaS, ZIP y publicidad se conectan con el panel y el marketpl
   await marketplace.goto(origins.web + "/#/");
   await expect(
     marketplace
-      .getByRole("region", { name: "Publicidad" })
+      .getByRole("region", { name: "Contratistas patrocinados" })
       .getByText("Reformas para hogares de prueba"),
   ).toBeVisible();
   await page.goto(base);

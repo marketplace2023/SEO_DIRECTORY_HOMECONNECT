@@ -28,10 +28,12 @@ test("catálogo: categorías, áreas y mapa conservan la selección", async ({
     .click();
   await expect(page).toHaveURL(/professionals\?category=siding&region=Georgia/);
   await page.goto("/#/catalog?category=siding");
-  await page
-    .getByRole("button", { name: "Explorar en el mapa", exact: true })
-    .click();
-  await expect(page).toHaveURL(/coverage\?category=siding&region=Georgia/);
+  const coverage = page.getByRole("region", { name: "Mapa de cobertura por categoría" });
+  await expect(coverage).toBeVisible();
+  await coverage.getByLabel("Condado en el mapa").selectOption("gwinnett");
+  await expect(page).toHaveURL(/catalog\?category=siding&coverageCounty=gwinnett/);
+  await expect(coverage.getByLabel("Condado en el mapa")).toHaveValue("gwinnett");
+  await expect(coverage.locator(".services-coverage-summary a[href^='#/categories/siding/']")).toHaveCount(2);
   await page.goto("/#/catalog?category=siding");
   await page
     .getByRole("searchbox", { name: "Buscar categoría" })
@@ -68,7 +70,7 @@ test("catálogo móvil: selector, servicio y búsqueda sin resultados", async ({
     page.getByRole("heading", { name: "No encontramos esa categoría" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
-  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(49);
+  await expect(page.locator("[data-catalog-category-tile]")).toHaveCount(48);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

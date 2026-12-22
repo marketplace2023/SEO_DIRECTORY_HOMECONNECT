@@ -100,10 +100,12 @@ export function AdminLayout({
   route,
   language,
   onLanguage,
+  onDefaultLanguage,
 }: {
   route: Route;
   language: Language;
   onLanguage: (language: Language) => void;
+  onDefaultLanguage: (language: Language) => void;
 }) {
   const { user } = useAuth(),
     { state, role, setRole } = useStore();
@@ -143,7 +145,7 @@ export function AdminLayout({
     );
   return (
     <AdminOperationsProvider key={JSON.stringify(delegated) ?? "master"}>
-      <PlatformAppearance onLanguage={onLanguage}>
+      <PlatformAppearance onLanguage={onDefaultLanguage}>
       <DashboardFrame
         application="admin"
         title={
