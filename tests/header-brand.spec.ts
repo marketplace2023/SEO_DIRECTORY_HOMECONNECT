@@ -51,7 +51,7 @@ test.describe("visitante", () => {
       await fits(page, ".site-header");
       await expect(page.getByRole("link", { name: "Registra tu negocio gratis" })).toBeInViewport();
       await expect(
-        page.getByRole("button", { name: "Mi cuenta", exact: true }),
+        page.getByRole("button", { name: "Iniciar sesión", exact: true }),
       ).toBeVisible();
     }
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -59,18 +59,26 @@ test.describe("visitante", () => {
   });
   test("el llamado público al registro profesional funciona en español e inglés", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of ["/", "/categories", "/professionals", "/professionals/ruiz"]) {
+    for (const route of ["/", "/categories", "/professionals", "/professionals/ruiz", "/resources"]) {
       await page.goto("/#" + route);
-      const action = page.getByRole("link", { name: "Registra tu negocio gratis" });
+      const header = page.locator(".site-header.market-header");
+      await expect(header).toHaveCount(1);
+      await expect(page.locator(".header-search, .announcement, .ecosystem-strip")).toHaveCount(0);
+      await expect(header.getByRole("button", { name: "Proyectos", exact: true })).toBeVisible();
+      await expect(header.getByRole("button", { name: "Recursos", exact: true })).toBeVisible();
+      const action = header.getByRole("link", { name: "Registra tu negocio gratis" });
       await expect(action).toBeInViewport();
       await expect(action).toHaveAttribute("href", "#/register?role=contractor");
     }
+    await page.locator(".market-header").getByRole("button", { name: "Proyectos", exact: true }).click();
+    await expect(page).toHaveURL(/#\/\?section=projects$/);
+    await expect(page.getByRole("region", { name: "Proyectos populares para el hogar" })).toBeInViewport();
     await page.goto("/#/professionals");
     await page.getByRole("button", { name: "English", exact: true }).click();
-    await page.getByRole("link", { name: "List your business for free" }).click();
+    await page.getByRole("link", { name: "List your business", exact: true }).click();
     await expect(page).toHaveURL(/#\/register\?role=contractor$/);
-    await expect(page.getByRole("button", { name: "Contratista", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByLabel("Nombre profesional o empresa")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Contractor", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Professional or business name")).toBeVisible();
   });
 });
 test("marca y encabezados con sesión en las tres aplicaciones", async ({

@@ -10,16 +10,16 @@ test("El marketplace y los tres paneles aplican el azul corporativo", async ({
   const onOrange = "rgb(255, 255, 255)";
 
   await page.goto(origins.web + "/#/professionals");
-  await expect(page.locator(".header-search .search-submit")).toHaveCSS(
+  await expect(page.locator(".directory-search .search-submit")).toHaveCSS(
     "background-color",
     actionOrange,
   );
-  await expect(page.locator(".header-search .search-submit")).toHaveCSS(
+  await expect(page.locator(".directory-search .search-submit")).toHaveCSS(
     "color",
     onOrange,
   );
   await expect(page.locator(".directory-quote .directory-orange")).toHaveCSS("color", onOrange);
-  await expect(page.locator(".header-search .search-bar")).toHaveCSS(
+  await expect(page.locator(".directory-search .search-bar")).toHaveCSS(
     "border-top-color",
     corporate,
   );
@@ -44,9 +44,7 @@ test("El marketplace y los tres paneles aplican el azul corporativo", async ({
   const registration = page.getByRole("link", { name: "Registra tu negocio gratis" });
   await expect(registration).toHaveCSS("background-color", actionOrange);
   await expect(registration).toHaveCSS("color", onOrange);
-  await expect(registration.locator("svg").first()).toHaveCSS("color", onOrange);
-  await expect(page.locator(".home-audiences a:first-child .home-audience-arrow")).toHaveCSS("color", onOrange);
-  await expect(page.locator(".home-quote-action")).toHaveCSS("color", onOrange);
+  await expect(page.locator(".market-hero .search-submit")).toHaveCSS("color", onOrange);
   await registration.hover();
   await expect(registration).toHaveCSS("background-color", "rgb(163, 63, 0)");
   await expect(registration).toHaveCSS("color", onOrange);

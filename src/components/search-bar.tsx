@@ -39,7 +39,8 @@ export function SearchBar({
   onCountry,
   onSearch,
   compact = false,
-}: SearchBarProps & { compact?: boolean }) {
+  showSubmitText = false,
+}: SearchBarProps & { compact?: boolean; showSubmitText?: boolean }) {
   const es = language === "es";
   const { state } = useStore();
   const id = useId();
@@ -478,8 +479,8 @@ export function SearchBar({
         className="search-submit"
         aria-label={es ? "Buscar profesionales" : "Find professionals"}
       >
-        <PiMagnifyingGlass aria-hidden="true" />
-        <span className="sr-only">{es ? "Buscar" : "Search"}</span>
+        {!showSubmitText && <PiMagnifyingGlass aria-hidden="true" />}
+        <span className={showSubmitText ? undefined : "sr-only"}>{es ? "Buscar" : "Search"}</span>
       </Button>
     </form>
   );

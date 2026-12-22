@@ -562,16 +562,15 @@ export function reducer(state: DemoState, action: StoreAction): DemoState {
       );
     }
     case "favorite": {
-      if (
-        action.actor !== "owner" ||
-        !state.professionals.some((p) => p.id === action.professionalId)
-      )
-        return state;
+      if (action.actor !== "owner" && action.actor !== "contractor") return state;
       const ownerId = action.actorId || "demo-owner";
       const favorites =
         ownerId === "demo-owner"
           ? state.favorites
           : state.favoritesByOwner?.[ownerId] || [];
+      if (!favorites.includes(action.professionalId) &&
+          !state.professionals.some((p) => p.id === action.professionalId &&
+            p.publication === "published" && isMarketplaceProfessional(p))) return state;
       const next = favorites.includes(action.professionalId)
         ? favorites.filter((id) => id !== action.professionalId)
         : [...favorites, action.professionalId];
@@ -909,9 +908,15 @@ export function StoreProvider({
   children: ReactNode;
   initialRole?: Role;
 }) {
-  const { user, checking, refresh } = useAuth();
-  const [state, dispatch] = useReducer(reducer, undefined, () =>
-    initialRole === "admin" || user?.team ? createSeed() : load());
+  const { application, user, checking, refresh } = useAuth();
+  const marketplaceContractor = initialRole === "contractor" && application === "web";
+  const [state, dispatch] = useReducer(reducer, undefined, () => {
+    if (marketplaceContractor) {
+      const seed = createSeed();
+      return { ...seed, requests: [], proposals: [], projects: [], favorites: [], messages: [], audit: [] };
+    }
+    return initialRole === "admin" || user?.team ? createSeed() : load();
+  });
   const [role, setRole] = useState<Role>(initialRole);
   const [professionalId, setProfessionalId] = useState(
     state.professionals[0]?.id ?? "",
@@ -1006,14 +1011,14 @@ export function StoreProvider({
   }, [initialRole, user]);
   useEffect(() => {
     try {
-      if (user?.team || initialRole === "admin") return;
+      if (marketplaceContractor || user?.team || initialRole === "admin") return;
       const { estimating, ...cacheable } = state;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cacheable, messages: [] }));
       setStorageError(false);
     } catch {
       setStorageError(true);
     }
-  }, [state, user?.team, initialRole]);
+  }, [state, user?.team, initialRole, marketplaceContractor]);
   return (
     <Context.Provider
       value={{
@@ -1061,7 +1066,7 @@ export function StoreProvider({
           const id = crypto.randomUUID();
           const action: Action = {
             ...command,
-            actor: role,
+            actor: command.type === "favorite" && user.role === "contractor" ? "contractor" : role,
             actingProfessional: professionalId,
             id,
             at: new Date().toISOString(),

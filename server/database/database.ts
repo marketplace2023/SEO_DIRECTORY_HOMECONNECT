@@ -12,6 +12,9 @@ import type { AuthUser } from "../../src/auth/types";
 export type StoredAccount = AuthUser & {
   delegatedAdmin?: boolean;
   registrationCounty?: string;
+  registrationLanguage?: "es" | "en";
+  registrationCity?: string;
+  registrationZip?: string;
   namespace: string;
   salt: string;
   hash: string;

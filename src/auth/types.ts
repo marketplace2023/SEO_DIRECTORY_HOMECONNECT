@@ -27,7 +27,9 @@ export type RegisterInput = {
   email: string;
   password: string;
   role: "owner" | "contractor";
+  language?: import("@/domain/types").Language;
   registrationCounty?: string;
+  registrationZip?: string;
   categoryId?: string;
   city?: string;
   residenceCityId?: string;

@@ -1,43 +1,22 @@
 import { test, expect } from "./fixtures";
 
-test("portada y cuadrículas de categorías y profesionales navegan sin errores", async ({
-  page,
-}) => {
+test("la portada muestra las fotografías y secciones principales sin errores", async ({ page }) => {
   const errors: string[] = [];
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Empieza tu proyecto",
-  );
-  await expect(page.locator(".home-category-grid .category-tile")).toHaveCount(
-    32,
-  );
-  await expect(page.locator(".home-professional-grid article").first()).toBeVisible();
-  await page.locator(".category-footnote").scrollIntoViewIfNeeded();
-  await expect(page.locator(".category-footnote")).toContainText(
-    "32 de 32 categorías",
-  );
-  await page.locator("#how-it-works").scrollIntoViewIfNeeded();
-  await expect(page.locator(".how-step").first().locator("..")).toHaveCSS(
-    "opacity",
-    "1",
-  );
-  await expect
-    .poll(() =>
-      page
-        .locator(".how-image img")
-        .evaluate((img) => (img as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Profesionales cerca de ti.");
+  await expect(page.locator(".market-services li")).toHaveCount(8);
+  await expect(page.locator(".market-featured-grid article")).toHaveCount(3);
+  await expect(page.locator(".market-project-grid a")).toHaveCount(4);
+  for (const img of await page.locator(".market-hero-photo, .market-featured-grid img, .market-project-grid img").all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
     window.scrollTo({ top: 0, behavior: "instant" });
   });
-  await page.screenshot({
-    path: ".artifacts/home-desktop.png",
-    fullPage: true,
-  });
+  await page.screenshot({ path: ".artifacts/home-desktop.png", fullPage: true });
   expect(errors).toEqual([]);
 });
 
@@ -88,11 +67,11 @@ test("móvil sin desbordamiento y cambio de idioma", async ({ page }) => {
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
   expect(fits).toBeTruthy();
-  await page.locator("#how-it-works").scrollIntoViewIfNeeded();
+  await page.locator("#home-projects").scrollIntoViewIfNeeded();
   await expect
     .poll(() =>
       page
-        .locator(".how-image img")
+        .locator(".market-project-grid img").first()
         .evaluate((img) => (img as HTMLImageElement).naturalWidth),
     )
     .toBeGreaterThan(0);
@@ -105,7 +84,7 @@ test("móvil sin desbordamiento y cambio de idioma", async ({ page }) => {
     .getByRole("button", { name: "English", exact: true })
     .click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Start your home project",
+    "Find local pros.",
   );
   await page
     .getByRole("button", { name: "Find professionals", exact: true })

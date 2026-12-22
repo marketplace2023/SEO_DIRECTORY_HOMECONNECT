@@ -551,6 +551,11 @@ export class Accounts {
       email: input.email.toLowerCase(),
       role: input.role,
       registrationCounty: input.registrationCounty,
+      registrationLanguage: input.language,
+      ...(input.role === "contractor" && {
+        registrationCity: input.city,
+        registrationZip: input.registrationZip,
+      }),
       registeredAt: new Date().toISOString(),
       professionalId,
       demo: false,
@@ -849,14 +854,14 @@ export class Accounts {
           await this.revoke(namespace, member.id);
     return true;
   }
-  async resend(user: AuthUser, application: string) {
+  async resend(user: AuthUser, application: string, language?: "es" | "en") {
     const account = this.accounts.find((a) => a.id === user.id);
     if (account && !account.team && !account.emailVerified && !account.demo) {
-      const status = await this.email.issue(account, "verify", application);
+      const status = await this.email.issue(account, "verify", application, false, language);
       if (status === "failed") throw Error("No se pudo enviar el correo. Inténtalo más tarde.");
     }
   }
-  async forgot(namespace: string, email: string, application: string) {
+  async forgot(namespace: string, email: string, application: string, language?: "es" | "en") {
     await this.seed(namespace);
     const account = this.accounts.find(
       (a) =>
@@ -875,6 +880,7 @@ export class Accounts {
         "reset",
         application === "public" ? (account.role === "owner" ? "web" : "contractor") : application,
         account.adminInvited ? "portal" : Boolean(account.team && !account.emailVerified),
+        language,
       );
   }
   async verify(token: string) {

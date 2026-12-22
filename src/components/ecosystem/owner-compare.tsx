@@ -168,7 +168,7 @@ export function CompareProfessionals({
     ? t("Comparar favoritos", "Compare favorites")
     : t("Comparar perfiles de contratistas", "Compare contractor profiles");
   const searchLink = (
-    <a className="oc-find" href="#/workspace/owner/search">
+    <a className="oc-find" href={route.path === "/favorites" ? "#/professionals" : "#/workspace/owner/search"}>
       {t("Buscar contratistas", "Find contractors")} →
     </a>
   );

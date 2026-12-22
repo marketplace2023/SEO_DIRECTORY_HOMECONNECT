@@ -42,6 +42,7 @@ export function ContactAccountDialog({
   onDismiss,
   person,
   language,
+  contractorSignedIn = false,
 }: {
   next: string;
   message?: boolean;
@@ -49,6 +50,7 @@ export function ContactAccountDialog({
   onDismiss?: () => void;
   person?: Professional;
   language: Language;
+  contractorSignedIn?: boolean;
 }) {
   const t = copy(language);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -111,7 +113,12 @@ export function ContactAccountDialog({
         </h1>
         {person && <p className="contact-account-person">{person.name}</p>}
         <p className="contact-account-description">
-          {review
+          {contractorSignedIn
+            ? t(
+                "Tu sesión de contratista sigue activa. Para continuar con esta acción, usa una cuenta de cliente.",
+                "You’re still signed in as a contractor. Use a customer account to continue with this action.",
+              )
+            : review
             ? t(
                 "Crea una cuenta o inicia sesión para reseñar un trabajo completado.",
                 "Create an account or sign in to review completed work.",

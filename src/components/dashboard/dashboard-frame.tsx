@@ -6,7 +6,7 @@ import { GoogleNotice } from "./google-notice";
 import { VerificationNotice } from "@/auth/email-pages";
 import { useAuth } from "@/auth/auth-provider";
 import { useStore } from "@/domain/store";
-import { portalHref } from "@/lib/portals";
+import { SessionPortalLink } from "@/auth/session-portal-link";
 import { navigate } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -62,13 +62,13 @@ export function DashboardFrame({
         <div className="site-container portal-header-inner">
           <button
             className="portal-menu-toggle"
-            aria-label={open ? "Cerrar menú" : "Abrir menú"}
+            aria-label={language === "en" ? (open ? "Close menu" : "Open menu") : (open ? "Cerrar menú" : "Abrir menú")}
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
             {open ? <PiX /> : <PiList />}
           </button>
-          <Brand onClick={() => navigate(path)} />
+          <Brand language={language} onClick={() => navigate(path)} />
           <span className="portal-product">
             <Icon />
             {title}
@@ -89,8 +89,10 @@ export function DashboardFrame({
                 <option value="en">EN</option>
               </select>
             </label>
-            <a
-              href={portalHref("web", "/")}
+            <SessionPortalLink
+              target="web"
+              route="/"
+              language={language}
               aria-label={
                 language === "es"
                   ? "Volver al marketplace"
@@ -103,7 +105,7 @@ export function DashboardFrame({
                   : "Back to marketplace"}
               </span>
               <PiArrowUpRight />
-            </a>
+            </SessionPortalLink>
             <button
               className="portal-logout"
               onClick={() =>
@@ -111,10 +113,10 @@ export function DashboardFrame({
                   window.location.hash = "/login";
                 })
               }
-              aria-label="Cerrar sesión"
+              aria-label={language === "en" ? "Sign out" : "Cerrar sesión"}
             >
               <PiSignOut />
-              <span>Cerrar sesión</span>
+              <span>{language === "en" ? "Sign out" : "Cerrar sesión"}</span>
             </button>
           </div>
         </div>
@@ -122,7 +124,7 @@ export function DashboardFrame({
       {open && (
         <button
           className="portal-sidebar-backdrop"
-          aria-label="Cerrar menú lateral"
+          aria-label={language === "en" ? "Close sidebar" : "Cerrar menú lateral"}
           onClick={() => setOpen(false)}
         />
       )}
@@ -183,23 +185,23 @@ export function DashboardFrame({
         </nav>
         {syncError && (
           <p role="alert" className="eco-error">
-            No hay conexión con el servicio local de datos.
+            {language === "en" ? "The data service is unavailable." : "No hay conexión con el servicio local de datos."}
           </p>
         )}
         {storageError && (
           <p role="alert" className="eco-error">
-            Este navegador no permite guardar cambios.
+            {language === "en" ? "This browser cannot save changes." : "Este navegador no permite guardar cambios."}
           </p>
         )}
         <div className={`workspace-content workspace-${application}`}>
-          <VerificationNotice />
+          <VerificationNotice language={language} />
           {children}
         </div>
       </main>
       <footer className="portal-footer site-container">
         <span>HOME CONNECT · {title}</span>
         {import.meta.env.DEV && user?.demo && (
-          <span>Prototipo local · Datos de prueba</span>
+          <span>{language === "en" ? "Local prototype · Sample data" : "Prototipo local · Datos de prueba"}</span>
         )}
       </footer>
     </div>

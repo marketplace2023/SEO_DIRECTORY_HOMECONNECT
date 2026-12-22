@@ -13,7 +13,12 @@ async function verifiedAccount(
       data: {
         role,
         ...(role === "contractor"
-          ? { categoryId: "roofing", city: "Lawrenceville" }
+          ? {
+              categoryId: "roofing",
+              city: "Lawrenceville",
+              registrationCounty: "gwinnett",
+              coverageCityIds: ["lawrenceville-ga"],
+            }
           : {}),
         name: "Cliente de prueba",
         email,
@@ -117,6 +122,7 @@ test("piloto Georgia: negocio publicado, propuesta, entrega y respuesta a una re
       title: "Georgia roof project",
       categoryId: "roofing",
       serviceId: "roofing-1",
+      professionalId: pro.user.professionalId,
       location: "Lawrenceville, Georgia",
       description: "Repair the roof following an on-site assessment.",
       budget: null,

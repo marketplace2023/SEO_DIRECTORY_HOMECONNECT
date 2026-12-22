@@ -18,8 +18,10 @@ export function saveToken(token: string) {
     /* The current session remains in memory. */
   }
 }
-export async function authRequest<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(apiEndpoint("/api/auth/" + path), {
+export async function authRequest<T>(path: string, body?: unknown, namespace?: string): Promise<T> {
+  const endpoint = new URL(apiEndpoint("/api/auth/" + path));
+  if (namespace) endpoint.searchParams.set("session", namespace);
+  const response = await fetch(endpoint, {
     method: body === undefined ? "GET" : "POST",
     headers: {
       "Content-Type": "application/json",
@@ -32,7 +34,7 @@ export async function authRequest<T>(path: string, body?: unknown): Promise<T> {
   if (!response.ok)
     throw Object.assign(new Error(
       data.error || "No se pudo conectar con el servicio de cuentas.",
-    ), { status: response.status, secondFactor: data.secondFactor === true });
+    ), { status: response.status, secondFactor: data.secondFactor === true, field: data.field });
   return data;
 }
 export const loginAccount = (
@@ -43,6 +45,9 @@ export const loginAccount = (
 ) => authRequest<AuthResult>("login", { email, password, application, code });
 export const registerAccount = (input: RegisterInput, marketplace = false) =>
   authRequest<AuthResult>("register", { ...input, marketplace });
-export const redeemContractorHandoff = (handoff: string) =>
-  authRequest<AuthSession>("contractor-handoff", { handoff });
+export const redeemContractorHandoff = (
+  handoff: string,
+  target: "contractor" | "web" = "contractor",
+  namespace?: string,
+) => authRequest<AuthSession>("contractor-handoff", { handoff, target }, namespace);
 export const loadAccount = () => authRequest<{ user: AuthUser }>("me");

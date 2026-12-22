@@ -17,19 +17,26 @@ import type { Language } from "@/domain/types";
 import { useAuth } from "@/auth/auth-provider";
 import { isUnreadMessage } from "@/domain/notifications";
 import { apiRequest } from "@/lib/http";
+import { SessionPortalLink } from "@/auth/session-portal-link";
+import "@/styles/contractor-notices.css";
 
-const base = "#/workspace/contractor/";
+const base = "/workspace/contractor/";
 type Notice = { id: string; name: string; detail: string; href: string };
 export function ContractorNotices({
   language,
   today,
+  onOpen,
+  marketplace = false,
 }: {
   language: Language;
   today: string;
+  onOpen?: () => void;
+  marketplace?: boolean;
 }) {
   const t = copy(language);
   const { user } = useAuth();
-  const { state, professionalId } = useStore();
+  const { state, professionalId: selectedProfessional } = useStore();
+  const professionalId = marketplace ? user?.professionalId ?? "" : selectedProfessional;
   const [open, setOpen] = useState(false);
   const [invoiceNotes, setInvoiceNotes] = useState<Notice[]>([]);
   const [visitNotes, setVisitNotes] = useState<Notice[]>([]);
@@ -143,7 +150,7 @@ export function ContractorNotices({
     professionalId,
     language,
   ]);
-  if (!settings.inApp) return null;
+  if (!settings.inApp && !marketplace) return null;
   const recent = (value: string) =>
     Date.parse(value) > Date.now() - 7 * 86_400_000;
   const person = state.professionals.find((item) => item.id === professionalId);
@@ -250,7 +257,7 @@ export function ContractorNotices({
               new URLSearchParams({ owner: message.ownerId ?? "demo-owner" }),
           }))
       : [];
-  const rows = [
+  const rows = !settings.inApp ? [] : [
     ...decisions,
     ...licenses,
     ...(billing ? invoiceNotes : []),
@@ -263,10 +270,17 @@ export function ContractorNotices({
     <details
       className="contractor-alert-menu"
       open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        const isOpen = event.currentTarget.open;
+        setOpen(isOpen);
+        if (isOpen) onOpen?.();
+      }}
     >
-      <summary aria-label={t("Alertas del panel", "Dashboard alerts")}>
+      <summary aria-label={marketplace ? t("Notificaciones", "Notifications") : t("Alertas del panel", "Dashboard alerts")}>
         <PiBell aria-hidden="true" />
+        {marketplace && rows.length > 0 && (
+          <span className="header-action-count" aria-hidden="true">{rows.length}</span>
+        )}
       </summary>
       <div>
         <strong>{t("Alertas del panel", "Dashboard alerts")}</strong>
@@ -274,10 +288,11 @@ export function ContractorNotices({
           <ul>
             {rows.map((item) => (
               <li key={item.href + item.id}>
-                <a href={item.href} onClick={() => setOpen(false)}>
+                <SessionPortalLink target="contractor" route={item.href} language={language}
+                  onClick={() => { if (!marketplace) setOpen(false); }}>
                   <b>{item.name}</b>
                   <span>{item.detail}</span>
-                </a>
+                </SessionPortalLink>
               </li>
             ))}
           </ul>

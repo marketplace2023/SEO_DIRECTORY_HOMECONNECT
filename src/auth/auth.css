@@ -252,6 +252,13 @@
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+.account-form .registration-field-error {
+  color: #a51e25;
+  font-weight: 650;
+}
+.account-form [aria-invalid="true"] {
+  border-color: #a51e25;
+}
 .account-error {
   background: #fff1f1;
   border: 1px solid #efcccc;
@@ -302,4 +309,24 @@
   .account-form-row {
     grid-template-columns: 1fr;
   }
+}
+
+.account-language {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+.account-language button {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.45rem;
+  color: var(--brand-navy-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.account-language button[aria-pressed="true"] {
+  border-color: var(--brand-navy-deep);
+  background: var(--brand-navy-deep);
+  color: white;
 }

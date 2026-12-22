@@ -85,11 +85,12 @@ export function ContractorBadges({ person, language }: {
 export function ContractorFavorite({ id, name, language }: { id: string; name: string; language: Language }) {
   const { user, checking } = useAuth();
   const { state, send } = useStore();
-  const favorite = user?.role === "owner" && state.favorites.includes(id);
+  const canSave = user?.role === "owner" || user?.role === "contractor";
+  const favorite = canSave && state.favorites.includes(id);
   const label = language === "es" ? "Favorito" : "Favorite";
   return <button type="button" className="professional-card-favorite"
     aria-pressed={favorite} aria-label={`${label}: ${name}`}
-    disabled={checking || (!!user && user.role !== "owner")}
+    disabled={checking || (!!user && !canSave)}
     onClick={() => {
       if (!user) navigate("/login", new URLSearchParams({ next: window.location.hash.slice(1) || "/" }));
       else send({ type: "favorite", professionalId: id });

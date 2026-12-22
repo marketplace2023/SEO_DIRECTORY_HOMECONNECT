@@ -1,107 +1,11 @@
 import { PiArrowLeft, PiArrowUpRight } from "react-icons/pi";
-import type { Language, Localized } from "@/domain/types";
+import type { Language } from "@/domain/types";
+import { guides } from "@/data/homeowner-guides";
+import { Button } from "@/components/ui/button";
 import { navigate } from "@/lib/navigation";
 import { PageTitle, Panel, copy } from "./primitives";
 import { Missing } from "./public-pages";
 
-const guides: {
-  id: string;
-  title: Localized;
-  intro: Localized;
-  image: string;
-  steps: Localized[];
-}[] = [
-  {
-    id: "planificar",
-    title: {
-      es: "De una idea a un proyecto claro",
-      en: "From an idea to a clear project",
-    },
-    intro: {
-      es: "Un poco de preparación ayuda a que todos entiendan el mismo resultado.",
-      en: "A little preparation helps everyone understand the same result.",
-    },
-    image: "/images/process.jpg",
-    steps: [
-      {
-        es: "Describe el resultado que buscas y qué problema quieres resolver.",
-        en: "Describe the result you want and the problem you want to solve.",
-      },
-      {
-        es: "Anota las medidas aproximadas y las condiciones del espacio. No compartas documentos personales para pedir una cotización.",
-        en: "Write down approximate dimensions and the condition of the space. Do not share personal documents to request a quote.",
-      },
-      {
-        es: "Distingue lo imprescindible de lo opcional y acuerda un rango de presupuesto.",
-        en: "Separate essentials from optional items and agree on a budget range.",
-      },
-      {
-        es: "Confirma si necesitas visita previa, materiales o permisos antes de iniciar.",
-        en: "Confirm whether a site visit, materials or permits are needed before starting.",
-      },
-    ],
-  },
-  {
-    id: "comparar",
-    title: {
-      es: "Cómo comparar dos propuestas",
-      en: "How to compare two proposals",
-    },
-    intro: {
-      es: "El precio es una parte del acuerdo. El alcance y las condiciones importan también.",
-      en: "Price is one part of the agreement. Scope and terms matter too.",
-    },
-    image: "/images/hero.jpg",
-    steps: [
-      {
-        es: "Comprueba que ambas propuestas describan el mismo trabajo.",
-        en: "Check that both proposals describe the same work.",
-      },
-      {
-        es: "Revisa materiales incluidos, preparación, retiro de residuos y acabados.",
-        en: "Review included materials, preparation, debris removal and finishes.",
-      },
-      {
-        es: "Contrasta el plazo, la disponibilidad y las condiciones de cambios.",
-        en: "Compare timeframe, availability and change conditions.",
-      },
-      {
-        es: "En este prototipo, aceptar una propuesta crea un proyecto de demostración; no genera cobros ni contratos reales.",
-        en: "In this prototype, accepting a proposal creates a demo project; it does not create charges or real contracts.",
-      },
-    ],
-  },
-  {
-    id: "credenciales",
-    title: {
-      es: "Leer una ficha con más contexto",
-      en: "Read a profile with more context",
-    },
-    intro: {
-      es: "Una información declarada no es lo mismo que una evidencia revisada.",
-      en: "Declared information is different from reviewed evidence.",
-    },
-    image: "/images/professional-1.jpg",
-    steps: [
-      {
-        es: "La sede indica dónde se encuentra el profesional; la cobertura muestra las ciudades que declara atender.",
-        en: "The office shows where a professional is based; coverage lists the cities they declare serving.",
-      },
-      {
-        es: "Las credenciales pueden estar declaradas, en revisión, verificadas en demo o requerir cambios.",
-        en: "Credentials can be declared, under review, verified in demo or need changes.",
-      },
-      {
-        es: "Consulta servicios y portafolio para entender su especialidad.",
-        en: "Check services and portfolio to understand their specialty.",
-      },
-      {
-        es: "Todos los perfiles de HOME CONNECT son ficticios en esta versión. Los distintivos no representan verificaciones reales.",
-        en: "All HOME CONNECT profiles in this version are fictional. Badges do not represent real verifications.",
-      },
-    ],
-  },
-];
 export function Resources({
   language,
   id,
@@ -135,6 +39,27 @@ export function Resources({
             ))}
           </ol>
         </Panel>
+        {guide.category && (
+          <div className="eco-actions">
+            <Button asChild className="market-orange-action">
+              <a
+                href={`#/quote?${new URLSearchParams(
+                  guide.service
+                    ? { service: guide.service }
+                    : { category: guide.category },
+                )}`}
+              >
+                {t("Solicitar presupuesto", "Request a quote")}
+                <PiArrowUpRight aria-hidden="true" />
+              </a>
+            </Button>
+            <Button asChild variant="outline">
+              <a href={`#/professionals?category=${guide.category}`}>
+                {t("Ver profesionales", "Find professionals")}
+              </a>
+            </Button>
+          </div>
+        )}
       </div>
     </>
   ) : (

@@ -1,6 +1,8 @@
 import { registrationCounties } from "../src/data/us-areas";
 import { isMarketplaceProfessional } from "../src/domain/us-area";
-import { namesOfServiceCities, serviceCity, validServiceCities } from "../src/domain/service-cities";
+import { namesOfServiceCities, validServiceCities } from "../src/domain/service-cities";
+import { registrationLocations, registrationPhysicalZips } from "../src/data/contractor-registration-geography";
+import { countyById } from "../src/domain/us-area";
 import { validSpecialties } from "../src/domain/professional-specialties";
 import { Attachments } from "../server/files/attachments";
 import "../server/config/env";
@@ -62,7 +64,7 @@ import { automaticLead } from "../server/auth/lead-distribution";
 import type { LeadRules } from "../src/domain/lead-distribution";
 import { visibleState } from "../server/security/visibility";
 import { RateLimit } from "../server/security/rate-limit";
-import type { AuthSession, AuthUser } from "../src/auth/types";
+import type { AuthUser } from "../src/auth/types";
 import {
   GoogleBusiness,
   googleConfiguration,
@@ -186,13 +188,13 @@ const streamTickets = new Map<
   { token: string; session: string; expires: number; professional?: string }
 >();
 const rateLimit = new RateLimit();
-const contractorTransfers = new Map<string, { namespace: string; token: string; expires: number }>();
-function contractorTransfer(namespace: string, login: AuthSession) {
+const portalTransfers = new Map<string, { namespace: string; token: string; target: "contractor" | "web"; expires: number }>();
+function createPortalTransfer(namespace: string, token: string, target: "contractor" | "web") {
   const now = Date.now();
-  for (const [id, transfer] of contractorTransfers)
-    if (transfer.expires <= now) contractorTransfers.delete(id);
+  for (const [id, transfer] of portalTransfers)
+    if (transfer.expires <= now) portalTransfers.delete(id);
   const handoff = randomUUID();
-  contractorTransfers.set(handoff, { namespace, token: login.token, expires: now + 60_000 });
+  portalTransfers.set(handoff, { namespace, token, target, expires: now + 60_000 });
   return { handoff };
 }
 function viewUser(user: AuthUser | null, professional?: string) {
@@ -1056,7 +1058,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         send(401, { error: "Inicia sesión." });
         return;
       }
-      await accounts.resend(user, user.role === "owner" ? "web" : user.role);
+      const language = z.enum(["es", "en"]).optional().parse(data.language);
+      await accounts.resend(user, user.role === "owner" ? "web" : user.role, language);
       send(200, { ok: true });
       return;
     }
@@ -1070,9 +1073,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         .object({
           email: z.string().trim().email().max(160),
           application: z.enum(["web", "contractor", "admin", "public"]),
+          language: z.enum(["es", "en"]).optional(),
         })
         .parse(data);
-      await accounts.forgot(session, input.email, input.application);
+      await accounts.forgot(session, input.email, input.application, input.language);
       send(200, { ok: true });
       return;
     }
@@ -1105,23 +1109,38 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         const portal = input.application === "public" ? (login.user.role === "contractor" ? "contractor" : "web") : input.application;
         await recordLogin(database, session, "accepted", portal, req.socket.remoteAddress, login.user.id);
         send(200, input.application === "public" && login.user.role === "contractor"
-          ? contractorTransfer(session, login) : login);
+          ? createPortalTransfer(session, login.token, "contractor") : login);
       } catch (error) {
         await recordLogin(database, session, error instanceof SecondFactorError && !input.code ? "challenge" : "rejected", input.application, req.socket.remoteAddress);
         send(401, { error: (error as Error).message, secondFactor: error instanceof SecondFactorError });
       }
       return;
     }
+    if (url.pathname === "/api/auth/portal-handoff") {
+      if (user?.role !== "contractor") {
+        send(403, { error: "Esta cuenta no tiene acceso a esa operación." });
+        return;
+      }
+      if (!rateLimit.allow(session + ":portal-handoff:" + user.id, 30)) {
+        send(429, { error: "Demasiadas operaciones de acceso. Intenta más tarde." });
+        return;
+      }
+      const target = z.enum(["contractor", "web"]).parse(data.target);
+      send(200, createPortalTransfer(session, token, target));
+      return;
+    }
     if (url.pathname === "/api/auth/contractor-handoff") {
-      const code = z.uuid().parse(data.handoff);
-      const transfer = contractorTransfers.get(code);
-      const contractor = transfer?.namespace === session && transfer.expires > Date.now()
+      const { handoff, target } = z.object({
+        handoff: z.uuid(), target: z.enum(["contractor", "web"]).default("contractor"),
+      }).parse(data);
+      const transfer = portalTransfers.get(handoff);
+      const contractor = transfer?.namespace === session && transfer.target === target && transfer.expires > Date.now()
         ? accounts.user(session, transfer.token) : null;
       if (!transfer || contractor?.role !== "contractor") {
         send(401, { error: "El acceso ha caducado. Inicia sesión de nuevo." });
         return;
       }
-      contractorTransfers.delete(code);
+      portalTransfers.delete(handoff);
       send(200, { token: transfer.token, user: contractor });
       return;
     }
@@ -1137,7 +1156,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
         });
         return;
       }
-      const input = z
+      const registration = z
         .object({
           name: z.string().trim().min(2).max(100),
           email: z.string().email().max(160),
@@ -1147,8 +1166,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
             .max(128)
             .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/),
           role: z.enum(["owner", "contractor"]),
+          language: z.enum(["es", "en"]).optional(),
           marketplace: z.boolean().optional(),
           registrationCounty: z.enum(registrationCounties).optional(),
+          registrationZip: z.string().regex(/^\d{5}$/).optional(),
           categoryId: z.string().optional(),
           city: z.string().trim().max(100).optional(),
           residenceCityId: z.string().max(100).optional(),
@@ -1157,17 +1178,57 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
           secondaryCategoryIds: z.array(z.string().max(100)).max(100).optional(),
           subcategoryIds: z.array(z.string().max(100)).max(250).optional(),
         })
-        .parse(data);
-      if (
-        input.role === "contractor" &&
-        (!input.city || !input.categoryId || !categoryAvailable(input.categoryId, input.registrationCounty))
-      ) {
-        send(400, { error: "Selecciona una especialidad y una ciudad." });
+        .safeParse(data);
+      if (!registration.success) {
+        const field = String(registration.error.issues[0]?.path[0] ?? "");
+        const messages: Record<string, string> = {
+          name: "Ingresa el nombre de la cuenta.",
+          email: "Ingresa un correo electrónico válido.",
+          password: "Usa al menos 8 caracteres, una letra y un número.",
+          registrationCounty: "Selecciona un condado del catálogo de Georgia.",
+          registrationZip: "Selecciona un código ZIP válido.",
+        };
+        send(400, { field, error: messages[field] ?? "Revisa los datos del registro." });
         return;
       }
-      const residence = input.residenceCityId ? serviceCity(input.residenceCityId) : undefined;
-      const country = residence?.country ?? input.residenceCountry ?? "United States";
-      const region = residence?.region ?? (country === "España" ? "Madrid" : "Georgia");
+      const input = registration.data;
+      let city = "";
+      if (input.role === "contractor") {
+        const county = input.registrationCounty ?? "";
+        const zip = input.registrationZip;
+        const locations = registrationLocations(county);
+        if (!locations.length) {
+          send(400, { field: "registrationCounty", error: "Selecciona el condado de tu sede." });
+          return;
+        }
+        const selected = locations.find((location) => location.city === input.city);
+        if ((input.city && !selected) || (!input.city && !input.registrationZip)) {
+          send(400, { field: "city", error: "Selecciona una ciudad o un ZIP del condado elegido." });
+          return;
+        }
+        const matchingZip = zip
+          ? locations.filter(({ zips }) => registrationPhysicalZips(zips).includes(zip))
+          : [];
+        if (input.registrationZip && (!matchingZip.length || (selected && !matchingZip.includes(selected)))) {
+          send(400, { field: "registrationZip", error: "Este ZIP no corresponde al condado y la ciudad seleccionados." });
+          return;
+        }
+        if (input.residenceCountry && input.residenceCountry !== "United States") {
+          send(400, { field: "registrationCounty", error: "Selecciona una sede de Georgia, Estados Unidos." });
+          return;
+        }
+        if (!input.categoryId || !categoryAvailable(input.categoryId, input.registrationCounty)
+          || input.secondaryCategoryIds?.some((id) => !categoryAvailable(id, input.registrationCounty))) {
+          send(400, { field: "categoryId", error: "Selecciona especialidades disponibles en este condado." });
+          return;
+        }
+        if (!input.coverageCityIds?.length || !validServiceCities(input.coverageCityIds)) {
+          send(400, { field: "coverage", error: "Añade al menos una ciudad de cobertura válida." });
+          return;
+        }
+        // A shared ZIP establishes the selected county, without guessing a city.
+        city = selected?.city ?? (matchingZip.length === 1 ? matchingZip[0].city : countyById.get(county) ?? county);
+      }
       const categoryIds = [input.categoryId, ...(input.secondaryCategoryIds ?? [])];
       const specialties = {
         categoryId: input.categoryId ?? "",
@@ -1177,9 +1238,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
           serviceAvailable(service.id, input.registrationCounty)).map(({ id }) => id),
       };
       if (input.role === "contractor" &&
-        (!validSpecialties(specialties) || (input.coverageCityIds && !validServiceCities(input.coverageCityIds)) ||
-          (input.residenceCityId && (!residence || (input.residenceCountry && residence.country !== input.residenceCountry))))) {
-        send(400, { error: "Revisa las profesiones, subcategorías y ciudades seleccionadas." });
+        !validSpecialties(specialties)) {
+        send(400, { field: "categoryId", error: "Revisa las profesiones y subcategorías seleccionadas." });
         return;
       }
       const professionalId =
@@ -1193,12 +1253,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
             fur: "SN-" + professionalId.slice(4, 12).toUpperCase(),
             name: input.name,
             ...specialties,
-            city: input.city!,
-            region,
-            country,
-            location: cityLocation(input.city!, region, country),
+            city,
+            region: "Georgia",
+            country: "United States",
+            location: cityLocation(city, "Georgia", "United States"),
             coverageCityIds: input.coverageCityIds,
-            coverage: input.coverageCityIds ? namesOfServiceCities(input.coverageCityIds) : [input.city!],
+            coverage: namesOfServiceCities(input.coverageCityIds ?? []),
             years: 0,
             rating: 0,
             img: "/images/professional-1.jpg",
@@ -1223,7 +1283,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
           publish(session, state);
         }
         send(201, input.marketplace && input.role === "contractor"
-          ? contractorTransfer(session, result) : result);
+          ? createPortalTransfer(session, result.token, "contractor") : result);
       } catch (error) {
         send(409, { error: (error as Error).message });
       }

@@ -1,253 +1,302 @@
-﻿import {
+﻿import { useState } from "react";
+import {
   PiArrowUpRight,
-  PiGlobeHemisphereWest,
-  PiUserCircle,
+  PiCaretDown,
   PiHeart,
   PiShoppingCart,
-  PiCaretDown,
-  PiStorefront,
+  PiUserCircle,
 } from "react-icons/pi";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Brand } from "@/components/brand";
-import type { Language } from "@/domain/types";
 import { useAuth } from "@/auth/auth-provider";
-import { SearchBar, type SearchBarProps } from "@/components/search-bar";
+import { Brand } from "@/components/brand";
+import { Button } from "@/components/ui/button";
 import { publicCategories as categories } from "@/data/catalog";
-import { useStore } from "@/domain/store";
 import { useCart } from "@/domain/cart";
+import { useStore } from "@/domain/store";
+import type { Language } from "@/domain/types";
 import { NotificationBell } from "./notification-bell";
+import { ContractorNotices } from "./dashboard/contractor-notices";
+import { credentialDate } from "@/domain/credentials";
+import { SessionPortalLink } from "@/auth/session-portal-link";
 import "@/styles/customer-actions.css";
 import "@/styles/home-entry.css";
+import "@/styles/market-home.css";
 
 export function SiteHeader({
   language,
   onLanguage,
   path,
   onNavigate,
-  search,
 }: {
   language: Language;
   onLanguage: (value: Language) => void;
   path: string;
   onNavigate: (path: string) => void;
-  search?: SearchBarProps;
 }) {
   const es = language === "es";
-  const compact = Boolean(search);
-  const servicesActive = /^\/(?:categories|catalog|services)(?:\/|$)/.test(path);
-  const showBusinessRegistration = !/^\/(?:workspace|cart|notifications)(?:\/|$)/.test(path);
+  const servicesActive = /^\/(?:categories|catalog|services)(?:\/|$)/.test(
+    path,
+  );
   const { user, logout } = useAuth();
   const { state } = useStore();
   const { items } = useCart();
-  const showCart = user && (
-    items.length > 0 || path.startsWith("/workspace/owner") || path === "/cart"
-  );
-  const [servicesOpen, setServicesOpen] = useState(false);
-  const links = compact ? [
-    ["/professionals", es ? "Buscar contratistas" : "Find contractors"],
-    ["/quote", es ? "Solicitar cotización" : "Request a quote"],
-  ] : [
-    ["/", es ? "Descubre" : "Discover"],
-    ["/professionals", es ? "Profesionales" : "Professionals"],
-    ["/workspace/owner", es ? "Mi dashboard" : "My dashboard"],
+  const showCart =
+    user?.role === "owner" &&
+    (items.length > 0 ||
+      path.startsWith("/workspace/owner") ||
+      path === "/cart");
+  const [menu, setMenu] = useState<"services" | "resources" | null>(null);
+  const actions = [
+    {
+      href:
+        user?.role === "contractor"
+          ? "/favorites"
+          : "/workspace/owner/favorites",
+      label: es ? "Favoritos" : "Favorites",
+      Icon: PiHeart,
+      count: state.favorites.length,
+    },
+    {
+      href: "/cart",
+      label: es ? "Carrito" : "Cart",
+      Icon: PiShoppingCart,
+      count: items.length,
+    },
   ];
   return (
-    <>
-      {!compact && <div className="announcement">
-        <span className="status-dot" />
-        {es
-          ? "Buenas ideas. Gente que las hace realidad."
-          : "Good ideas. People who make them happen."}
-        <span className="announcement-note">
-          {es ? "Una nueva forma de conectar" : "A new way to connect"}
-        </span>
-      </div>}
-      <header className={`site-header${search ? " has-search" : ""}${compact ? " home-header" : ""}${showBusinessRegistration ? " has-business-registration" : ""}`}>
-        <div className="site-container header-inner">
-          <Brand onClick={() => onNavigate("/")} />
-          {search && (
-            <div className="header-search">
-              <SearchBar {...search} compact={compact} />
-            </div>
-          )}
-          <nav
-            aria-label={es ? "Navegación principal" : "Main navigation"}
-            className="main-nav"
-          >
-            <div
-              className="header-services"
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node))
-                  setServicesOpen(false);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setServicesOpen(false);
-              }}
+    <header className="site-header market-header">
+      <div className="site-container header-inner">
+        <Brand
+          language={language}
+          onClick={() => {
+            setMenu(null);
+            if (path === "/") window.scrollTo({ top: 0 });
+            onNavigate("/");
+          }}
+        />
+        <nav
+          className="main-nav"
+          aria-label={es ? "Navegación principal" : "Main navigation"}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node))
+              setMenu(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !menu) return;
+            event.currentTarget
+              .querySelector<HTMLButtonElement>(
+                `[aria-controls="header-${menu}-menu"]`,
+              )
+              ?.focus();
+            setMenu(null);
+          }}
+        >
+          <div className="header-services">
+            <button
+              type="button"
+              aria-expanded={menu === "services"}
+              aria-controls="header-services-menu"
+              aria-current={servicesActive ? "page" : undefined}
+              className={servicesActive ? "is-active" : undefined}
+              onClick={() => setMenu(menu === "services" ? null : "services")}
             >
-              <button
-                type="button"
-                aria-expanded={servicesOpen}
-                aria-controls="header-services-menu"
-                aria-current={
-                  servicesActive
-                    ? "page"
-                    : undefined
-                }
-                className={
-                  servicesActive
-                    ? "is-active"
-                    : undefined
-                }
-                onClick={() => setServicesOpen(!servicesOpen)}
-              >
-                {es ? "Servicios" : "Services"}
-                <PiCaretDown aria-hidden="true" />
-              </button>
-              {servicesOpen && (
-                <div className="header-services-menu" id="header-services-menu">
-                  <a
-                    className="header-all-services"
-                    href="#/categories"
-                    onClick={() => setServicesOpen(false)}
-                  >
-                    {es
-                      ? "Categorías y subcategorías"
-                      : "Categories and subcategories"}
-                    <PiArrowUpRight />
-                  </a>
-                  <div>
-                    {categories.map((category) => (
-                      <a
-                        key={category.id}
-                        href={`#/categories/${category.id}`}
-                        onClick={() => setServicesOpen(false)}
-                      >
-                        {category.name[language]}
-                      </a>
-                    ))}
-                  </div>
+              {es ? "Servicios" : "Services"} <PiCaretDown aria-hidden="true" />
+            </button>
+            {menu === "services" && (
+              <div className="header-services-menu" id="header-services-menu">
+                <a
+                  className="header-all-services"
+                  href="#/categories"
+                  onClick={() => setMenu(null)}
+                >
+                  {es
+                    ? "Categorías y subcategorías"
+                    : "Categories and subcategories"}
+                  <PiArrowUpRight aria-hidden="true" />
+                </a>
+                <a href="#/catalog" onClick={() => setMenu(null)}>
+                  {es ? "Catálogo de servicios" : "Service catalog"}
+                </a>
+                <div>
+                  {categories.map((category) => (
+                    <a
+                      key={category.id}
+                      href={`#/categories/${category.id}`}
+                      onClick={() => setMenu(null)}
+                    >
+                      {category.name[language]}
+                    </a>
+                  ))}
                 </div>
-              )}
-            </div>
-            {links.map(([target, text]) => (
-              <button
-                key={target}
-                onClick={() => onNavigate(target)}
-                aria-current={
-                  (
-                    target === "/"
-                      ? path === "/"
-                      : path.startsWith(target.split("/").slice(0, 2).join("/"))
-                  )
-                    ? "page"
-                    : undefined
-                }
-                className={
-                  (
-                    target === "/"
-                      ? path === "/"
-                      : path.startsWith(target.split("/").slice(0, 2).join("/"))
-                  )
-                    ? "is-active"
-                    : ""
-                }
-              >
-                {text}
-              </button>
-            ))}
-            {showBusinessRegistration && (
-              <a className="header-business-cta" href="#/register?role=contractor" onClick={() => setServicesOpen(false)}>
-                <PiStorefront aria-hidden="true" />
-                {es ? "Registra tu negocio gratis" : "List your business for free"}
-                <PiArrowUpRight aria-hidden="true" />
-              </a>
+              </div>
             )}
-          </nav>
-          <div className="header-actions">
-            <NotificationBell
-              key={path}
-              language={language}
-              onOpen={() => setServicesOpen(false)}
-            />
-            {[
-              {
-                href: "/workspace/owner/favorites",
-                label: es ? "Favoritos" : "Favorites",
-                Icon: PiHeart,
-                count: user ? state.favorites.length : 0,
-              },
-              {
-                href: "/cart",
-                label: es ? "Carrito" : "Cart",
-                Icon: PiShoppingCart,
-                count: items.length,
-              },
-            ].filter(({ href }) => href !== "/cart" || showCart).map(({ href, label, Icon, count }) => (
-              <button
-                type="button"
-                className="header-icon-action"
-                key={href}
-                title={label}
-                aria-label={label + (count ? ` (${count})` : "")}
-                onClick={() => {
-                  setServicesOpen(false);
-                  onNavigate(href);
-                }}
+          </div>
+          <a
+            href="#/professionals"
+            onClick={() => setMenu(null)}
+            aria-current={path === "/professionals" ? "page" : undefined}
+          >
+            {es ? "Buscar profesionales" : "Find a pro"}
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(null);
+              if (path === "/")
+                document
+                  .getElementById("home-projects")
+                  ?.scrollIntoView({ block: "start" });
+              else onNavigate("/?section=projects");
+            }}
+          >
+            {es ? "Proyectos" : "Projects"}
+          </button>
+          <div className="market-header-resources">
+            <button
+              type="button"
+              aria-expanded={menu === "resources"}
+              aria-controls="header-resources-menu"
+              onClick={() => setMenu(menu === "resources" ? null : "resources")}
+            >
+              {es ? "Recursos" : "Resources"} <PiCaretDown aria-hidden="true" />
+            </button>
+            {menu === "resources" && (
+              <div id="header-resources-menu">
+                <a href="#/resources" onClick={() => setMenu(null)}>
+                  {es ? "Guías para propietarios" : "Homeowner guides"}
+                </a>
+                <a
+                  href="#/resources/credenciales"
+                  onClick={() => setMenu(null)}
+                >
+                  {es ? "Verificar credenciales" : "Check credentials"}
+                </a>
+                <a href="#/areas" onClick={() => setMenu(null)}>
+                  {es ? "Explorar por zona" : "Explore by area"}
+                </a>
+                <a href="#/coverage" onClick={() => setMenu(null)}>
+                  {es ? "Mapa de profesionales" : "Professional map"}
+                </a>
+              </div>
+            )}
+          </div>
+        </nav>
+        <div className="header-actions">
+          {user && (
+            <>
+              {user.role === "contractor" ? (
+                <ContractorNotices
+                  language={language}
+                  today={credentialDate()}
+                  marketplace
+                  onOpen={() => setMenu(null)}
+                />
+              ) : (
+                <NotificationBell
+                  key={path}
+                  language={language}
+                  onOpen={() => setMenu(null)}
+                />
+              )}
+              {actions
+                .filter(({ href }) => href !== "/cart" || showCart)
+                .map(({ href, label, Icon, count }) => (
+                  <button
+                    type="button"
+                    className="header-icon-action"
+                    key={href}
+                    title={label}
+                    aria-label={label + (count ? ` (${count})` : "")}
+                    onClick={() => {
+                      setMenu(null);
+                      onNavigate(href);
+                    }}
+                  >
+                    <Icon aria-hidden="true" />
+                    {count > 0 && (
+                      <span className="header-action-count" aria-hidden="true">
+                        {count > 99 ? "99+" : count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+            </>
+          )}
+          <div
+            className="language-switch home-language"
+            role="group"
+            aria-label="Idioma / Language"
+          >
+            <button
+              type="button"
+              lang="en"
+              aria-label="English"
+              aria-pressed={!es}
+              onClick={() => onLanguage("en")}
+            >
+              EN
+            </button>
+            <span aria-hidden="true">/</span>
+            <button
+              type="button"
+              lang="es"
+              aria-label="Español"
+              aria-pressed={es}
+              onClick={() => onLanguage("es")}
+            >
+              ES
+            </button>
+          </div>
+          {user?.role === "contractor" ? (
+            <Button asChild variant="ghost" className="account-button">
+              <SessionPortalLink
+                target="contractor"
+                route="/workspace/contractor"
+                language={language}
+                aria-label={es ? "Mi cuenta" : "My account"}
               >
-                <Icon aria-hidden="true" />
-                {count > 0 && (
-                  <span className="header-action-count" aria-hidden="true">
-                    {count > 99 ? "99+" : count}
-                  </span>
-                )}
-              </button>
-            ))}
-            {compact ? <div className="language-switch home-language" role="group" aria-label="Idioma / Language">
-              <button type="button" lang="en" aria-pressed={!es} onClick={() => onLanguage("en")}>English</button>
-              <button type="button" lang="es" aria-pressed={es} onClick={() => onLanguage("es")}>Español</button>
-            </div> : <label className="language-switch">
-              <PiGlobeHemisphereWest />
-              <span className="sr-only">Idioma / Language</span>
-              <select
-                value={language}
-                onChange={(e) => onLanguage(e.target.value as Language)}
-              >
-                <option value="es">ES</option>
-                <option value="en">EN</option>
-              </select>
-            </label>}
+                <PiUserCircle className="size-6" aria-hidden="true" />
+                <span>{user.name.split(" ")[0]}</span>
+              </SessionPortalLink>
+            </Button>
+          ) : (
             <Button
               variant="ghost"
               className="account-button"
               onClick={() => onNavigate(user ? "/workspace/owner" : "/login")}
-              aria-label={es ? "Mi cuenta" : "My account"}
+              aria-label={
+                user
+                  ? es
+                    ? "Mi cuenta"
+                    : "My account"
+                  : es
+                    ? "Iniciar sesión"
+                    : "Log in"
+              }
             >
-              <PiUserCircle className="size-6" />
+              {user && <PiUserCircle className="size-6" aria-hidden="true" />}
               <span>
                 {user
                   ? user.name.split(" ")[0]
                   : es
                     ? "Inicia sesión"
-                    : "Sign in"}
+                    : "Log in"}
               </span>
             </Button>
-            {user && (
-              <button
-                className="web-signout"
-                aria-label="Cerrar sesión"
-                onClick={() => void logout().finally(() => onNavigate("/"))}
-              >
-                {es ? "Salir" : "Sign out"}
-              </button>
-            )}
-            <Button className="header-cta" onClick={() => onNavigate("/quote")}>
-              {es ? "Publica tu proyecto" : "Post a project"}
-              <PiArrowUpRight />
-            </Button>
-          </div>
+          )}
+          {user && (
+            <button
+              className="web-signout"
+              aria-label={es ? "Cerrar sesión" : "Sign out"}
+              onClick={() => void logout().finally(() => onNavigate("/"))}
+            >
+              {es ? "Salir" : "Sign out"}
+            </button>
+          )}
+          <a className="header-business-cta" href="#/register?role=contractor">
+            {es ? "Registra tu negocio gratis" : "List your business"}
+          </a>
         </div>
-      </header>
-    </>
+      </div>
+    </header>
   );
 }

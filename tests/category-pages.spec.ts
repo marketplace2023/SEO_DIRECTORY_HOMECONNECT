@@ -200,6 +200,9 @@ test("páginas dedicadas: categorías, búsqueda por subcategoría y alcance exc
   page,
 }) => {
   await page.goto("/");
+  const homeIcon = await page
+    .locator('.market-services a[href="#/categories/plumbing"] svg')
+    .innerHTML();
   await page
     .locator(".main-nav")
     .getByRole("button", { name: "Servicios", exact: true })
@@ -212,8 +215,16 @@ test("páginas dedicadas: categorías, búsqueda por subcategoría y alcance exc
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Categorías y subcategorías",
   );
-  await expect(page.locator("[data-category-summary]")).toHaveCount(49);
-  await expect(page.locator("[data-category-summary] svg")).toHaveCount(49);
+  await expect(page.locator("[data-category-summary]")).toHaveCount(
+    categories.length,
+  );
+  await expect(page.locator("[data-category-summary] svg")).toHaveCount(
+    categories.length,
+  );
+  const plumbingIcon = page.locator(
+    '[data-category-summary="plumbing"] .category-icon',
+  );
+  expect(await plumbingIcon.innerHTML()).toBe(homeIcon);
   await expect(page.locator("[data-category-summary] img")).toHaveCount(0);
   await page
     .getByRole("searchbox", { name: "Buscar categorías o subcategorías" })
@@ -310,7 +321,9 @@ test("categorías en móvil: imágenes completas, búsqueda vacía y enlaces com
     page.getByRole("heading", { name: "No encontramos esa especialidad" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
-  await expect(page.locator("[data-category-summary]")).toHaveCount(49);
+  await expect(page.locator("[data-category-summary]")).toHaveCount(
+    categories.length,
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

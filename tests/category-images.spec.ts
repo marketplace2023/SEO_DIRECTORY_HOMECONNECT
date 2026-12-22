@@ -33,23 +33,15 @@ test("las 144 imágenes usan derivados JPEG válidos y conservan sus originales 
   }
 });
 
-test("home: cajas con icono y nombre conectadas con la búsqueda", async ({
-  page,
-}) => {
+test("home: los iconos enlazan al catálogo de cada especialidad", async ({ page }) => {
   await page.goto("/");
-  const categories = page.locator(".home-category-grid");
-  const roofing = categories.getByRole("button", { name: "Techos y cubiertas" });
+  const categories = page.getByRole("region", { name: "Explora servicios para el hogar" });
+  const roofing = categories.getByRole("link", { name: "Techos y cubiertas" });
   await expect(roofing).toHaveText("Techos y cubiertas");
   await expect(roofing.locator("svg")).toHaveCount(1);
   await expect(categories.locator("img")).toHaveCount(0);
-  await page
-    .getByRole("combobox", { name: "Categoría para ver subcategorías" })
-    .selectOption("hvac");
-  const area = page.locator('[data-subcategory="hvac-installation"]');
-  await expect(area.locator("img")).toHaveCount(0);
-  await expect(area.locator("svg")).toHaveCount(1);
-  await area.getByRole("button").click();
-  await expect(page).toHaveURL(/category=hvac&subcategory=hvac-installation/);
+  await roofing.click();
+  await expect(page).toHaveURL(/\/categories\/roofing$/);
 });
 
 test("administración: categorías y subcategorías visibles con sus fotografías, también en móvil", async ({

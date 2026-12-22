@@ -176,6 +176,8 @@ test("un negocio nuevo puede guardar su punto público, aparecer en el mapa y re
         role: "contractor",
         categoryId: "cabinetry",
         city: "Lawrenceville",
+        registrationCounty: "gwinnett",
+        coverageCityIds: ["lawrenceville-ga"],
       },
     },
   );

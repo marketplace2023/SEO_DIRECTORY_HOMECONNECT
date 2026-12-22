@@ -72,7 +72,7 @@ export function visibleState(
     proposals.some((q) => q.id === p.proposalId),
   ).filter(() => !user?.team || linked || allows(user, "crm"));
   const ownedFavorites =
-    user?.role === "owner"
+    user?.role === "owner" || user?.role === "contractor"
       ? user.id === "demo-owner"
         ? state.favorites
         : state.favoritesByOwner?.[user.id] || []
@@ -125,12 +125,7 @@ export function visibleState(
               .map(({ id, name, status }) => ({ id, name, status, reference: "", note: "" })),
           } as Professional),
     );
-  const favorites =
-    user?.role === "owner"
-      ? user.id === "demo-owner"
-        ? state.favorites
-        : state.favoritesByOwner?.[user.id] || []
-      : [];
+  const favorites = ownedFavorites;
   return {
     ...state,
     professionals,
@@ -171,7 +166,7 @@ export function visibleState(
     })),
     favorites,
     favoritesByOwner:
-      user?.role === "owner" && user.id !== "demo-owner"
+      (user?.role === "owner" || user?.role === "contractor") && user.id !== "demo-owner"
         ? { [user.id]: favorites }
         : {},
     materials: [],

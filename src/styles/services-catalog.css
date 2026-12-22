@@ -181,3 +181,201 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Public category directory and its detail pages. */
+.services-catalog[data-category-page] {
+  --category-ink: #0b1933;
+  --category-navy: #092849;
+  --category-wash: #edf4fa;
+  --category-warm: #fff3e8;
+  color: var(--category-ink);
+}
+
+[data-category-page] .services-heading {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+  border: 0;
+  border-bottom: 4px solid var(--brand-orange);
+  padding: clamp(1.25rem, 4vw, 3.25rem);
+  background: linear-gradient(115deg, var(--category-navy), #16456c);
+  box-shadow: 0 8px 24px #09284924;
+  color: #fff;
+}
+
+[data-category-page] .services-heading h1 {
+  color: inherit;
+  font-weight: 750;
+}
+
+[data-category-page] .services-heading-description {
+  max-width: 60ch;
+  margin: 0;
+  color: #eef6ff;
+  font-size: clamp(0.9rem, 1.7vw, 1.1rem);
+}
+
+.services-heading-icon {
+  width: 2.85rem;
+  height: 2.85rem;
+  margin-bottom: 0.2rem;
+  color: #ffc189;
+}
+
+.services-directory-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.15rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 0.85rem;
+  background: #fff;
+  color: var(--category-navy);
+}
+
+.services-directory-count {
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: var(--category-wash);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.services-directory-toolbar .services-directory-search {
+  border-color: #a4b8ce;
+  background: #fff;
+  color: var(--category-ink);
+}
+
+[data-category-page] .services-category-card {
+  overflow: hidden;
+  border-color: #dce5ef;
+  box-shadow: 0 2px 6px #0928490d;
+}
+
+[data-category-page] .services-category-card:focus-within,
+[data-category-page] .services-category-card:hover {
+  border-color: #d99f74;
+  box-shadow: 0 5px 16px #09284916;
+}
+
+[data-category-page] .services-category-card .category-tile {
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 120px;
+  border-bottom: 1px solid #dce5ef;
+  border-radius: 0;
+  background: var(--category-wash);
+  color: var(--category-ink);
+}
+
+[data-category-page] .services-category-card .category-icon-circle {
+  width: 3.15rem;
+  height: 3.15rem;
+  border-radius: 0;
+  background: transparent;
+}
+
+[data-category-page] .services-category-card .category-icon {
+  width: 2.7rem;
+  height: 2.7rem;
+  color: currentColor;
+}
+
+[data-category-page] .services-category-card .category-tile-label {
+  font-weight: 750;
+}
+
+[data-category-page]
+  .services-category-card
+  .category-tile:is(:hover, :focus-visible) {
+  background: var(--category-warm);
+  color: var(--brand-orange-action-hover);
+}
+
+[data-category-page] .category-tile:focus-visible {
+  outline-offset: -3px;
+}
+
+[data-category-page] .services-subcategories {
+  padding-inline: 0.65rem;
+}
+
+[data-category-page] .services-subcategories a {
+  min-height: 36px;
+  color: var(--category-navy);
+}
+
+[data-category-page] .services-subcategories a:hover,
+[data-category-page] .services-coverage-summary a:hover,
+[data-category-page] a.credential-overview-market-link:hover {
+  color: var(--brand-orange-action-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+[data-category-page] .services-specialty-action {
+  background: var(--brand-orange-action);
+  color: var(--brand-on-orange);
+}
+
+[data-category-page] .services-specialty-action:hover {
+  background: var(--brand-orange-action-hover);
+  color: var(--brand-on-orange);
+}
+
+[data-category-page] .credential-overview {
+  background: var(--category-wash);
+  color: var(--category-ink);
+}
+
+[data-category-page] .credential-overview-market-link {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem;
+}
+
+.credential-overview-market-link svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--category-navy);
+}
+
+[data-category-page] .services-coverage {
+  border-top: 3px solid var(--brand-orange);
+  box-shadow: 0 3px 12px #0928490d;
+}
+
+[data-category-page] .services-coverage-controls select {
+  border-color: #a4b8ce;
+  background: #fff;
+}
+
+[data-category-page] .services-coverage-summary {
+  background: var(--category-wash);
+}
+
+[data-category-page] .services-coverage .us-county[aria-current] path {
+  fill: #ffd3aa;
+  stroke: var(--brand-orange-action);
+}
+
+[data-category-page] :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--brand-orange-action);
+}
+
+@media (max-width: 480px) {
+  [data-category-page] .services-category-card .category-tile {
+    min-height: 106px;
+    padding-inline: 0.5rem;
+  }
+
+  [data-category-page] .services-category-card .category-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
