@@ -22,6 +22,10 @@ const env = {
   SERVINEXO_API_ORIGIN: "http://127.0.0.1:5197",
   SERVINEXO_API_PORT: "5197",
   SERVINEXO_STATE_FILE: ".artifacts/e2e-state.json",
+  // Never inherit DATABASE_DIR/UPLOAD_DIR from .env: sharing the development
+  // PGlite directory with a running `npm run dev` corrupts its WAL.
+  DATABASE_DIR: ".artifacts/e2e-state.pgdata",
+  UPLOAD_DIR: ".artifacts/uploads",
 };
 export default defineConfig({
   testDir: "./tests",

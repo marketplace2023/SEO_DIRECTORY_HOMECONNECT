@@ -3,6 +3,7 @@ import {
   PiCaretDown,
   PiHeart,
   PiShoppingCart,
+  PiSparkleFill,
   PiUserCircle,
 } from "react-icons/pi";
 import { useAuth } from "@/auth/auth-provider";
@@ -104,6 +105,18 @@ export function SiteHeader({
               <HeaderServicesMenu language={language} onNavigate={() => setMenu(null)} />
             )}
           </div>
+          <button
+            type="button"
+            className={`header-ai-mode${path === "/ai" ? " is-active" : ""}`}
+            aria-current={path === "/ai" ? "page" : undefined}
+            onClick={() => {
+              setMenu(null);
+              onNavigate("/ai");
+            }}
+          >
+            <PiSparkleFill aria-hidden="true" />
+            {es ? "Modo IA" : "AI mode"}
+          </button>
           <a
             href="#/professionals"
             onClick={() => setMenu(null)}

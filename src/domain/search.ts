@@ -23,6 +23,9 @@ const countryTranslations: Record<string, string> = {
 const aliases: Record<string, string[]> = {
   roofing: [
     "techos",
+    "techador",
+    "techadores",
+    "techista",
     "techo",
     "tejado",
     "goteras",

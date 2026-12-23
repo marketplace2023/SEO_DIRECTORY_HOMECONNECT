@@ -51,6 +51,7 @@ export class Database {
       "009_auth_sessions",
       "010_contractor_service_areas",
       "011_service_city_catalog",
+      "006_ai_assistant",
     ]) {
       const migration = await this.sql.query(
         "SELECT id FROM schema_migration WHERE id=$1",

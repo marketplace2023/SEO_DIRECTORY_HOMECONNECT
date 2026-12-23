@@ -400,3 +400,11 @@
     grid-template-columns: 1fr;
   }
 }
+.header-ai-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.header-ai-mode svg {
+  color: var(--primary);
+}

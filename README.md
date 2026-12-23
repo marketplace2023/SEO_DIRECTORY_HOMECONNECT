@@ -12,6 +12,8 @@ La implementación de **SEO local, confirmación de email y Google Business Prof
 
 El [mapa y catálogo ampliado](docs/mapa-y-catalogo.md) incorpora 48 categorías, 96 subcategorías con sus fotografías de `public/CATEGORY_PICS`, definiciones y límites, 240 servicios y búsqueda compartida entre lista y mapa. El administrador consulta la jerarquía con sus imágenes desde Catálogo. Los contratistas pueden configurar una ubicación pública desde su ficha.
 
+El [Modo IA](docs/modo-ia.md) añade un chat embebido en `/#/ai` que busca y compara profesionales, explica servicios y revisa la actividad de la cuenta con los datos del sitio. Usa Codex CLI local (modelo y esfuerzo seleccionables) detrás de una interfaz de proveedor preparada para migrar a una API.
+
 La [composición visual y procedencia de componentes](docs/componentes-visuales.md) identifica dónde se usan shadcn/ui, Magic UI, Aceternity UI y Swiper. La portada incorpora una galería interactiva y filtros por familias de oficios; los paneles comparten controles, tarjetas, navegación y estados shadcn.
 
 | Aplicación | Proyecto | Dirección |

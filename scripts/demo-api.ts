@@ -76,6 +76,7 @@ import { catalogRoutes, loadStoredCatalog } from "../server/catalog";
 import { contractorEstimateRoutes } from "../server/contractor-estimates";
 import { contractorLeadRoute } from "../server/contractor-leads";
 import { stripeWebhook } from "../server/contractor-checkout";
+import { aiRoutes, createAiAssistant } from "../server/ai/routes";
 
 const port = Number(process.env.SERVINEXO_API_PORT || 5190);
 const file = resolve(
@@ -106,6 +107,7 @@ function withdrawClosedProfiles(session: string, state: DemoState) {
   return state;
 }
 await accounts.seed("default");
+const assistant = createAiAssistant(database, port);
 const origins = new Set([
   process.env.SERVINEXO_WEB_ORIGIN || "http://127.0.0.1:5175",
   process.env.SERVINEXO_CONTRACTOR_ORIGIN || "http://127.0.0.1:5180",
@@ -423,6 +425,20 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     send(400, { error: "Invalid demo session" });
     return;
   }
+  if (
+    await aiRoutes({
+      req,
+      res,
+      url,
+      assistant,
+      user,
+      session,
+      state: () =>
+        visibleState(stateFor(session), user, (id) => accounts.ownerName(session, id)),
+      ip: req.socket.remoteAddress || "",
+    })
+  )
+    return;
   const teamPath = url.pathname === "/api/contractor/team";
   const adminPath = url.pathname === "/api/admin/operations";
   const platformRolesPath = url.pathname === "/api/admin/roles";

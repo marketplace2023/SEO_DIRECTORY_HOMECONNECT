@@ -73,6 +73,11 @@ const Workspace = lazy(() =>
     default: module.Workspace,
   })),
 );
+const AiModePage = lazy(() =>
+  import("@/modules/ai-mode/ai-mode-page").then((module) => ({
+    default: module.AiModePage,
+  })),
+);
 const Resources = lazy(() =>
   import("@/components/ecosystem/resources").then((module) => ({
     default: module.Resources,
@@ -175,7 +180,9 @@ function Ecosystem() {
     document.title =
       route.path === "/"
         ? t("HOME CONNECT — Grandes ideas. Las manos correctas.", "HOME CONNECT — Find local pros. Build with confidence.")
-        : `HOME CONNECT · ${route.path.startsWith("/workspace") ? t("Mi espacio", "My workspace") : route.path.startsWith("/catalog") ? t("Catálogo", "Catalog") : t("Conecta con profesionales", "Connect with professionals")}`;
+        : route.path === "/ai"
+          ? `HOME CONNECT · ${t("Modo IA", "AI mode")}`
+          : `HOME CONNECT · ${route.path.startsWith("/workspace") ? t("Mi espacio", "My workspace") : route.path.startsWith("/catalog") ? t("Catálogo", "Catalog") : t("Conecta con profesionales", "Connect with professionals")}`;
     if (parts[0] === "categories") {
       const category = categories.find((category) => category.id === parts[1]);
       const area = subcategories.find(
@@ -301,6 +308,24 @@ function Ecosystem() {
   if (route.path === "/session") return <Loading />;
   if (route.path === "/login" || route.path === "/register")
     return <AccountPage language={language} onLanguage={setLanguage} mode={route.path === "/register" ? "register" : "login"} />;
+  if (route.path === "/ai")
+    return (
+      <div className="ai-shell">
+        <SiteHeader
+          language={language}
+          onLanguage={setLanguage}
+          path={route.path}
+          onNavigate={navigate}
+        />
+        <main id="main-content" tabIndex={-1} data-application="marketplace">
+          <LoadBoundary key={route.path} language={language} scope="page">
+            <Suspense fallback={<Loading />}>
+              <AiModePage route={route} language={language} />
+            </Suspense>
+          </LoadBoundary>
+        </main>
+      </div>
+    );
   if (
     ["/verify-email", "/forgot-password", "/reset-password"].includes(
       route.path,

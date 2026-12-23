@@ -6,6 +6,8 @@ La migración `003_local_seo.sql` incorpora las tablas propias `local_seo_projec
 
 La migración `004_seo_management.sql` añade `local_seo_keyword`, `local_seo_content`, `local_seo_directory` y `local_seo_listing`, con unicidad por keyword normalizada y por asociación negocio/directorio. Son nombres propios sin prefijo de marca. El NAP maestro continúa en `res_partner` y las cuentas del equipo SEO en `res_users`.
 
+La migración `006_ai_assistant.sql` añade las tablas propias `ai_conversation` y `ai_message` para el historial del [modo IA](modo-ia.md). No forman parte del estado que se reemplaza al guardar el directorio.
+
 | Entidad del prototipo | Tabla SQL | Procedencia del nombre |
 |---|---|---|
 | Cuentas | `res_users` | Odoo: `res.users` |
